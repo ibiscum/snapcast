@@ -50,6 +50,12 @@
 #if !defined(WINDOWS) && !defined(FREEBSD)
 #include <sys/sysinfo.h>
 #endif
+#ifdef OPENBSD
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <net/if_dl.h>
+#include <ifaddrs.h>
+#endif
 #ifdef MACOS
 #include <IOKit/IOCFPlugIn.h>
 #include <IOKit/IOTypes.h>
@@ -423,7 +429,7 @@ static std::string getMacAddress(int sock)
         {
             if (!(ifr.ifr_flags & IFF_LOOPBACK)) // don't count loopback
             {
-#ifdef MACOS
+#if defined(MACOS) || defined(OPENBSD)
                 /// Dirty Mac version
                 struct ifaddrs *ifap, *ifaptr;
                 unsigned char* ptr;
@@ -449,7 +455,7 @@ static std::string getMacAddress(int sock)
                     freeifaddrs(ifap);
                 }
 #endif
-
+#if !defined(OPENBSD)
 #ifdef FREEBSD
                 if (ioctl(sock, SIOCGIFMAC, &ifr) == 0)
 #else
@@ -472,6 +478,10 @@ static std::string getMacAddress(int sock)
                             return line;
                     }
                 }
+#else
+                success  = 1;
+                break;
+#endif
             }
         }
         else
