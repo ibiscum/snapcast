@@ -88,19 +88,19 @@ void OggEncoder::encode(const msg::PcmChunk& chunk)
         {
             const auto* chunkBuffer = reinterpret_cast<int8_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 128.f;
+                buffer[channel][i] = chunkBuffer[static_cast<size_t>(sampleFormat_.channels()) * static_cast<size_t>(i) + channel] / 128.f;
         }
         else if (sampleFormat_.sampleSize() == 2)
         {
             const auto* chunkBuffer = reinterpret_cast<int16_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 32768.f;
+                buffer[channel][i] = chunkBuffer[static_cast<size_t>(sampleFormat_.channels()) * static_cast<size_t>(i) + channel] / 32768.f;
         }
         else if (sampleFormat_.sampleSize() == 4)
         {
             const auto* chunkBuffer = reinterpret_cast<int32_t*>(chunk.payload);
             for (int i = 0; i < frames; i++)
-                buffer[channel][i] = chunkBuffer[sampleFormat_.channels() * i + channel] / 2147483648.f;
+                buffer[channel][i] = chunkBuffer[static_cast<size_t>(sampleFormat_.channels()) * static_cast<size_t>(i) + channel] / 2147483648.f;
         }
     }
 
