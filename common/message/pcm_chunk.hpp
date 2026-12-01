@@ -86,7 +86,9 @@ public:
 
         // logd << ", from: " << format.frameSize()*idx << ", to: " << format.frameSize()*idx + format.frameSize()*result;
         if (output_buffer != nullptr)
-            memcpy(static_cast<char*>(output_buffer), static_cast<char*>(payload) + format.frameSize() * idx_, format.frameSize() * result);
+            memcpy(static_cast<char*>(output_buffer),
+                   static_cast<char*>(payload) + static_cast<size_t>(format.frameSize()) * static_cast<size_t>(idx_),
+                   static_cast<size_t>(format.frameSize()) * static_cast<size_t>(result));
 
         idx_ += result;
         // logd << ", new idx: " << idx << ", result: " << result << ", wireChunk->length: " << wireChunk->length << ", format.frameSize(): " <<
