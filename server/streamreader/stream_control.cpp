@@ -22,6 +22,7 @@
 // local headers
 #include "common/aixlog.hpp"
 #include "common/snap_exception.hpp"
+#include "common/utils.hpp"
 #include "common/utils/file_utils.hpp"
 
 // 3rd party headers
@@ -29,6 +30,8 @@
 
 // standard headers
 #include <memory>
+#include <stdexcept>
+#include <vector>
 
 
 using namespace std;
@@ -149,18 +152,26 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
 {
     pipe_stderr_ = bp::pipe();
     pipe_stdout_ = bp::pipe();
-    stringstream params;
-    params << " " << params_;
-    params << " \"--stream=" + stream_id + "\"";
-    if (server_setttings.http.enabled)
-    {
-        params << " --snapcast-port=" << server_setttings.http.port;
-        params << " --snapcast-host=" << server_setttings.http.host;
-    }
-    LOG(DEBUG, LOG_TAG) << "Starting control script: '" << script_ << "', params: '" << params.str() << "'\n";
+    std::vector<std::string> args;
     try
     {
-        process_ = bp::child(script_ + params.str(), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::std_in < in_,
+        args = splitCommandArgs(params_);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        throw SnapException(std::string("Invalid control script parameters: ") + e.what());
+    }
+
+    args.push_back("--stream=" + stream_id);
+    if (server_setttings.http.enabled)
+    {
+        args.push_back("--snapcast-port=" + std::to_string(server_setttings.http.port));
+        args.push_back("--snapcast-host=" + server_setttings.http.host);
+    }
+    LOG(DEBUG, LOG_TAG) << "Starting control script: '" << script_ << "', args count: " << args.size() << "\n";
+    try
+    {
+        process_ = bp::child(script_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::std_in < in_,
                              bp::on_exit = [](int exit, const std::error_code& ec_in)
         {
             auto severity = AixLog::Severity::debug;

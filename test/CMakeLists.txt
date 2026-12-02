@@ -68,6 +68,7 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/time_defs_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_provider_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_message_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils_exec_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/version_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/wire_chunk_test.cpp)
 

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,6 +28,8 @@
 
 // standard headers
 #include <cstdio>
+#include <stdexcept>
+#include <vector>
 
 
 using namespace std;
@@ -69,7 +71,7 @@ std::string ProcessStream::findExe(const std::string& filename) const
         exe = exe.substr(exe.find_last_of('/') + 1);
 
     /// check with "which"
-    string which = execGetOutput("which " + exe);
+    string which = execGetOutput({"which", exe});
     if (!which.empty())
         return which;
 
@@ -118,7 +120,17 @@ void ProcessStream::connect()
     int flags = fcntl(pipe_stdout_.native_source(), F_GETFL, 0);
     fcntl(pipe_stdout_.native_source(), F_SETFL, flags | O_NONBLOCK);
 
-    process_ = bp::child(path_ + exe_ + " " + params_, bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::start_dir = path_);
+    std::vector<std::string> args;
+    try
+    {
+        args = splitCommandArgs(params_);
+    }
+    catch (const std::invalid_argument& e)
+    {
+        throw SnapException(std::string("Invalid process parameters: ") + e.what());
+    }
+
+    process_ = bp::child(path_ + exe_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::start_dir = path_);
     stream_ = make_unique<stream_descriptor>(strand_, pipe_stdout_.native_source());
     stream_stderr_ = make_unique<stream_descriptor>(strand_, pipe_stderr_.native_source());
     on_connect();

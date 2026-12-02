@@ -144,7 +144,7 @@ void LibrespotStream::initExeAndPath(const std::string& filename)
     if (killall_)
     {
         /// kill if it's already running
-        execGetOutput("killall " + exe_);
+        execGetOutput({"killall", exe_});
     }
 }
 

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -24,21 +24,28 @@
 
 // standard headers
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 #include <iomanip>
 #include <memory>
 #ifndef WINDOWS
+#include <fcntl.h>
 #include <net/if.h>
 #include <netinet/in.h>
 #include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/wait.h>
 #include <sys/utsname.h>
 #include <unistd.h>
 #endif
 #include <sstream>
 #include <string>
-#include <sys/stat.h>
-#include <sys/types.h>
+#include <stdexcept>
+#include <tuple>
+#include <vector>
 #if !defined(WINDOWS) && !defined(FREEBSD)
 #include <sys/sysinfo.h>
 #endif
@@ -65,15 +72,123 @@ namespace strutils = utils::string;
 
 
 #ifndef WINDOWS
-static std::string execGetOutput(const std::string& cmd)
+static std::vector<std::string> splitCommandArgs(const std::string& commandLine)
 {
-    std::shared_ptr<::FILE> pipe(popen((cmd + " 2> /dev/null").c_str(), "r"), [](::FILE* stream)
+    std::vector<std::string> args;
+    std::string token;
+    bool inSingleQuotes = false;
+    bool inDoubleQuotes = false;
+    bool escaped = false;
+
+    for (char c : commandLine)
     {
-        if (stream != nullptr)
-            pclose(stream);
-    });
-    if (!pipe)
+        if (escaped)
+        {
+            token.push_back(c);
+            escaped = false;
+            continue;
+        }
+
+        if ((c == '\\') && !inSingleQuotes)
+        {
+            escaped = true;
+            continue;
+        }
+
+        if ((c == '\'') && !inDoubleQuotes)
+        {
+            inSingleQuotes = !inSingleQuotes;
+            continue;
+        }
+
+        if ((c == '"') && !inSingleQuotes)
+        {
+            inDoubleQuotes = !inDoubleQuotes;
+            continue;
+        }
+
+        if (std::isspace(static_cast<unsigned char>(c)) && !inSingleQuotes && !inDoubleQuotes)
+        {
+            if (!token.empty())
+            {
+                args.emplace_back(token);
+                token.clear();
+            }
+            continue;
+        }
+
+        token.push_back(c);
+    }
+
+    if (escaped)
+        token.push_back('\\');
+
+    if (inSingleQuotes || inDoubleQuotes)
+        throw std::invalid_argument("unterminated quoted argument");
+
+    if (!token.empty())
+        args.emplace_back(token);
+
+    return args;
+}
+
+
+static std::string execGetOutput(const std::vector<std::string>& command)
+{
+    if (command.empty())
         return "";
+
+    int stdoutPipe[2];
+    if (::pipe(stdoutPipe) != 0)
+        return "";
+
+    const pid_t pid = ::fork();
+    if (pid < 0)
+    {
+        ::close(stdoutPipe[0]);
+        ::close(stdoutPipe[1]);
+        return "";
+    }
+
+    if (pid == 0)
+    {
+        ::close(stdoutPipe[0]);
+        if (::dup2(stdoutPipe[1], STDOUT_FILENO) < 0)
+            _exit(127);
+        ::close(stdoutPipe[1]);
+
+        const int devNull = ::open("/dev/null", O_WRONLY);
+        if (devNull >= 0)
+        {
+            if (::dup2(devNull, STDERR_FILENO) < 0)
+                _exit(127);
+            ::close(devNull);
+        }
+
+        std::vector<char*> argv;
+        argv.reserve(command.size() + 1);
+        for (const auto& arg : command)
+            argv.push_back(const_cast<char*>(arg.c_str()));
+        argv.push_back(nullptr);
+
+        ::execvp(argv[0], argv.data());
+        _exit(127);
+    }
+
+    ::close(stdoutPipe[1]);
+    std::shared_ptr<::FILE> pipe(::fdopen(stdoutPipe[0], "r"), [](::FILE* stream)
+                                 {
+                                     if (stream != nullptr)
+                                         ::fclose(stream);
+                                 });
+    if (!pipe)
+    {
+        ::close(stdoutPipe[0]);
+        int status = 0;
+        std::ignore = ::waitpid(pid, &status, 0);
+        return "";
+    }
+
     char buffer[1024];
     std::string result;
     while (feof(pipe.get()) == 0)
@@ -81,6 +196,10 @@ static std::string execGetOutput(const std::string& cmd)
         if (fgets(buffer, 1024, pipe.get()) != nullptr)
             result += buffer;
     }
+
+    int status = 0;
+    std::ignore = ::waitpid(pid, &status, 0);
+
     return strutils::trim(result);
 }
 #endif
@@ -135,7 +254,7 @@ static std::string getOS()
     else
         os = "Unknown Windows";
 #else
-    os = execGetOutput("lsb_release -d");
+    os = execGetOutput({"lsb_release", "-d"});
     if ((os.find(':') != std::string::npos) && (os.find("lsb_release") == std::string::npos))
         os = strutils::trim_copy(os.substr(os.find(':') + 1));
 #endif
@@ -143,7 +262,7 @@ static std::string getOS()
 #ifndef WINDOWS
     if (os.empty())
     {
-        os = strutils::trim_copy(execGetOutput("grep /etc/os-release /etc/openwrt_release -e PRETTY_NAME -e DISTRIB_DESCRIPTION"));
+        os = strutils::trim_copy(execGetOutput({"grep", "/etc/os-release", "/etc/openwrt_release", "-e", "PRETTY_NAME", "-e", "DISTRIB_DESCRIPTION"}));
         if (os.find('=') != std::string::npos)
         {
             os = strutils::trim_copy(os.substr(os.find('=') + 1));
@@ -189,11 +308,11 @@ static std::string getArch()
         return arch;
 #endif
 #ifndef WINDOWS
-    arch = execGetOutput("arch");
+    arch = execGetOutput({"arch"});
     if (arch.empty())
-        arch = execGetOutput("uname -i");
+        arch = execGetOutput({"uname", "-i"});
     if (arch.empty() || (arch == "unknown"))
-        arch = execGetOutput("uname -m");
+        arch = execGetOutput({"uname", "-m"});
 #else
     SYSTEM_INFO sysInfo;
     GetSystemInfo(&sysInfo);
