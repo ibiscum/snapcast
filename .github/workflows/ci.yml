@@ -8,7 +8,14 @@ on:
 jobs:
   static-analysis:
 
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: true
+      matrix:
+        tool:
+          - cppcheck
+          - clang-tidy
+
+    runs-on: ubuntu-26.04
 
     steps:
       - uses: actions/checkout@v7
@@ -19,12 +26,12 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat clang-tidy clang-tools libboost-dev nlohmann-json3-dev libspdlog-dev \
+          avahi-daemon ccache expat cppcheck clang-tidy libboost-dev \
           libpipewire-0.3-dev
       - name: configure
         run: |
           cmake -S . -B build \
-            -DWERROR=ON -DBUILD_TESTS=ON \
+            -DWERROR=ON -DBUILD_TESTS=OFF \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=TRUE \
             -DBUILD_WITH_PIPEWIRE=ON \
@@ -100,7 +107,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat catch2 libboost-dev nlohmann-json3-dev libspdlog-dev \
+          avahi-daemon ccache expat catch2 libboost-dev \
           libpipewire-0.3-dev
       - name: cache ccache
         id: cache-ccache
@@ -170,7 +177,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libjack-dev libavahi-client-dev libssl-dev libsdl2-dev \
-          avahi-daemon ccache expat libboost-dev nlohmann-json3-dev libspdlog-dev \
+          avahi-daemon ccache expat libboost-dev \
           libpipewire-0.3-dev
       - name: cache ccache
         id: cache-ccache
