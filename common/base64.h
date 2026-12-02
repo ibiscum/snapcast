@@ -19,13 +19,14 @@
 #pragma once
 
 // standard headers
+#include <cstddef>
 #include <string>
 
 
-std::string base64_encode(const unsigned char* bytes_to_encode, size_t in_len);
+std::string base64_encode(const unsigned char* bytes_to_encode, std::size_t in_len);
 std::string base64_encode(const std::string& text);
 std::string base64_decode(const std::string& encoded_string);
 
-std::string base64url_encode(const unsigned char* bytes_to_encode, size_t in_len);
+std::string base64url_encode(const unsigned char* bytes_to_encode, std::size_t in_len);
 std::string base64url_encode(const std::string& text);
 std::string base64url_decode(const std::string& encoded_string);

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -20,6 +20,9 @@
 
 // local headers
 #include "json_message.hpp"
+
+// standard headers
+#include <algorithm>
 
 
 namespace msg
@@ -45,13 +48,13 @@ public:
     ~ClientInfo() override = default;
 
     /// @return the volume in percent
-    uint16_t getVolume()
+    uint16_t getVolume() const
     {
         return get("volume", static_cast<uint16_t>(100));
     }
 
     /// @return if muted or not
-    bool isMuted()
+    bool isMuted() const
     {
         return get("muted", false);
     }
@@ -59,7 +62,7 @@ public:
     /// Set the volume to @p volume percent
     void setVolume(uint16_t volume)
     {
-        msg["volume"] = volume;
+        msg["volume"] = std::min<uint16_t>(100, volume);
     }
 
     /// Set muted to @p muted

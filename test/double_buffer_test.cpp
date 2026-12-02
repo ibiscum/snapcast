@@ -1,0 +1,83 @@
+/***
+    This file is part of snapcast
+    Copyright (C) 2014-2026  Johannes Pohl
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+***/
+
+// local headers
+#include "client/double_buffer.hpp"
+
+// 3rd party headers
+#include <catch2/catch_test_macros.hpp>
+
+
+TEST_CASE("DoubleBuffer shrinks to configured size")
+{
+    DoubleBuffer<int> buffer(5);
+    for (int i = 1; i <= 5; ++i)
+        buffer.add(i);
+
+    REQUIRE(buffer.size() == 5);
+    buffer.setSize(2);
+    REQUIRE(buffer.size() == 2);
+    CHECK(buffer.getBuffer().front() == 4);
+    CHECK(buffer.getBuffer().back() == 5);
+}
+
+
+TEST_CASE("DoubleBuffer median window stays bounded")
+{
+    DoubleBuffer<int> buffer(5);
+    buffer.add(1);
+    buffer.add(2);
+    buffer.add(3);
+    buffer.add(4);
+    buffer.add(5);
+
+    CHECK(buffer.median() == 3);
+    CHECK(buffer.median(4) == 3);
+}
+
+
+TEST_CASE("DoubleBuffer percentiles clamp inputs above 100")
+{
+    DoubleBuffer<int> buffer(5);
+    buffer.add(1);
+    buffer.add(2);
+    buffer.add(3);
+    buffer.add(4);
+    buffer.add(5);
+
+    CHECK(buffer.percentile(100) == 5);
+    CHECK(buffer.percentile(101) == 5);
+
+    std::array<uint8_t, 3> values = {0, 100, 255};
+    const auto result = buffer.percentiles(values);
+    CHECK(result[0] == 1);
+    CHECK(result[1] == 5);
+    CHECK(result[2] == 5);
+}
+
+
+TEST_CASE("DoubleBuffer full is false when size is zero")
+{
+    DoubleBuffer<int> buffer(0);
+    CHECK(buffer.empty());
+    CHECK_FALSE(buffer.full());
+
+    buffer.add(1);
+    CHECK(buffer.empty());
+    CHECK_FALSE(buffer.full());
+}

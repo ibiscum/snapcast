@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,13 +22,13 @@
 #include <cstdint>
 
 #ifdef IS_BIG_ENDIAN
-#define SWAP_16(x) (__builtin_bswap16(x))
-#define SWAP_32(x) (__builtin_bswap32(x))
-#define SWAP_64(x) (__builtin_bswap64(x))
+#define SWAP_16(x) (__builtin_bswap16((x)))
+#define SWAP_32(x) (__builtin_bswap32((x)))
+#define SWAP_64(x) (__builtin_bswap64((x)))
 #else
-#define SWAP_16(x) x
-#define SWAP_32(x) x
-#define SWAP_64(x) x
+#define SWAP_16(x) (x)
+#define SWAP_32(x) (x)
+#define SWAP_64(x) (x)
 #endif
 
 namespace endian

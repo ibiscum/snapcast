@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -32,6 +32,15 @@
 namespace decoder
 {
 
+namespace callback
+{
+FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte buffer[], size_t* bytes, void* client_data);
+FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame, const FLAC__int32* const buffer[],
+                                              void* client_data);
+void metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
+void error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderErrorStatus status, void* client_data);
+} // namespace callback
+
 
 /// Cache internal decoder status
 struct CacheInfo
@@ -61,12 +70,30 @@ public:
     bool decode(msg::PcmChunk* chunk) override;
     SampleFormat setHeader(msg::CodecHeader* chunk) override;
 
+    FLAC__StreamDecoderReadStatus readCallback(FLAC__byte buffer[], size_t* bytes);
+    FLAC__StreamDecoderWriteStatus writeCallback(const FLAC__Frame* frame, const FLAC__int32* const buffer[]);
+    void metadataCallback(const FLAC__StreamMetadata* metadata);
+    void errorCallback(FLAC__StreamDecoderErrorStatus status);
+
+private:
+    friend FLAC__StreamDecoderReadStatus callback::read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte buffer[], size_t* bytes,
+                                                                 void* client_data);
+    friend FLAC__StreamDecoderWriteStatus callback::write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame,
+                                                                   const FLAC__int32* const buffer[], void* client_data);
+    friend void callback::metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
+    friend void callback::error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderErrorStatus status, void* client_data);
+
     /// Flac internal cache info
     CacheInfo cacheInfo_;
     /// Last decoder error
     std::unique_ptr<FLAC__StreamDecoderErrorStatus> lastError_;
 
-private:
+    msg::CodecHeader* flacHeader_{nullptr};
+    size_t flacHeaderOffset_{0};
+    std::unique_ptr<msg::PcmChunk> flacChunk_;
+    msg::PcmChunk* pcmChunk_{nullptr};
+    SampleFormat sampleFormat_;
+    FLAC__StreamDecoder* decoder_{nullptr};
     std::mutex mutex_;
 };
 

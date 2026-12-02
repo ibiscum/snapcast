@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -21,7 +21,6 @@
 // local headers
 #include "client_info.hpp"
 #include "codec_header.hpp"
-#include "common/message/error.hpp"
 #include "error.hpp"
 #include "hello.hpp"
 #include "pcm_chunk.hpp"
@@ -33,7 +32,7 @@ namespace msg
 {
 
 /// Cast a BaseMessage @message to type "ToType"
-/// @return castest message or nullptr, if the cast failed
+/// @return casted message or nullptr, if the cast failed
 template <typename ToType>
 static std::unique_ptr<ToType> message_cast(std::unique_ptr<msg::BaseMessage> message)
 {
@@ -50,7 +49,7 @@ static std::unique_ptr<ToType> message_cast(std::unique_ptr<msg::BaseMessage> me
 namespace factory
 {
 
-/// Create a message of type T from @p base_message beaser and payload @p buffer
+/// Create a message of type T from @p base_message header and payload @p buffer
 template <typename T>
 static std::unique_ptr<T> createMessage(const BaseMessage& base_message, char* buffer)
 {

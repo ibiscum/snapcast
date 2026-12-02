@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -20,6 +20,10 @@
 
 // local headers
 #include "json_message.hpp"
+
+// standard headers
+#include <algorithm>
+#include <cstdint>
 
 
 namespace msg
@@ -42,25 +46,25 @@ public:
     ~ServerSettings() override = default;
 
     /// @return the end to end delay in [ms]
-    int32_t getBufferMs()
+    int32_t getBufferMs() const
     {
         return get("bufferMs", 0);
     }
 
     /// @return client specific additional latency in [ms]
-    int32_t getLatency()
+    int32_t getLatency() const
     {
         return get("latency", 0);
     }
 
     /// @return the volume in [%]
-    uint16_t getVolume()
+    uint16_t getVolume() const
     {
         return get("volume", static_cast<uint16_t>(100));
     }
 
     /// @return if muted
-    bool isMuted()
+    bool isMuted() const
     {
         return get("muted", false);
     }
@@ -81,7 +85,7 @@ public:
     /// Set the @p volume [%]
     void setVolume(uint16_t volume)
     {
-        msg["volume"] = volume;
+        msg["volume"] = std::min<uint16_t>(100, volume);
     }
 
     /// Set client to @p muted

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@
 // standard headers
 #include <chrono>
 #include <thread>
+#include <tuple>
 #ifdef MACOS
 #include <mach/clock.h>
 #include <mach/mach.h>
@@ -119,7 +120,7 @@ inline static long getTickCount()
     mach_port_deallocate(mach_task_self(), cclock);
     return mts.tv_sec * 1000 + mts.tv_nsec / 1000000;
 #elif defined(WINDOWS)
-    return getTickCount();
+    return static_cast<long>(::GetTickCount());
 #else
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);

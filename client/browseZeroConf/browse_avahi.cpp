@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -27,13 +27,10 @@
 #include <cassert>
 #include <iostream>
 
-
-static AvahiSimplePoll* simple_poll = nullptr;
-
 static constexpr auto LOG_TAG = "Avahi";
 
 
-BrowseAvahi::BrowseAvahi() : client_(nullptr), sb_(nullptr)
+BrowseAvahi::BrowseAvahi() : simple_poll_(nullptr), client_(nullptr), sb_(nullptr), browse_failed_(false)
 {
 }
 
@@ -54,13 +51,13 @@ void BrowseAvahi::cleanUp()
         avahi_client_free(client_);
     client_ = nullptr;
 
-    if (simple_poll != nullptr)
-        avahi_simple_poll_free(simple_poll);
-    simple_poll = nullptr;
+    if (simple_poll_ != nullptr)
+        avahi_simple_poll_free(simple_poll_);
+    simple_poll_ = nullptr;
 }
 
 
-void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AVAHI_GCC_UNUSED AvahiIfIndex interface, AVAHI_GCC_UNUSED AvahiProtocol protocol,
+void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interface, AvahiProtocol protocol,
                                    AvahiResolverEvent event, const char* name, const char* type, const char* domain, const char* host_name,
                                    const AvahiAddress* address, uint16_t port, AvahiStringList* txt, AvahiLookupResultFlags flags,
                                    AVAHI_GCC_UNUSED void* userdata)
@@ -124,7 +121,9 @@ void BrowseAvahi::browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface
     {
         case AVAHI_BROWSER_FAILURE:
             LOG(ERROR, LOG_TAG) << "(Browser) " << avahi_strerror(avahi_client_errno(avahi_service_browser_get_client(b))) << "\n";
-            avahi_simple_poll_quit(simple_poll);
+            browseAvahi->browse_failed_ = true;
+            if (browseAvahi->simple_poll_ != nullptr)
+                avahi_simple_poll_quit(browseAvahi->simple_poll_);
             return;
 
         case AVAHI_BROWSER_NEW:
@@ -155,17 +154,19 @@ void BrowseAvahi::browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface
 }
 
 
-void BrowseAvahi::client_callback(AvahiClient* c, AvahiClientState state, AVAHI_GCC_UNUSED void* userdata)
+void BrowseAvahi::client_callback(AvahiClient* c, AvahiClientState state, void* userdata)
 {
+    auto* browseAvahi = static_cast<BrowseAvahi*>(userdata);
     assert(c);
+    assert(browseAvahi);
 
     /* Called whenever the client or server state changes */
-    //    BrowseAvahi* browseAvahi = static_cast<BrowseAvahi*>(userdata);
-
     if (state == AVAHI_CLIENT_FAILURE)
     {
         LOG(ERROR, LOG_TAG) << "Server connection failure: " << avahi_strerror(avahi_client_errno(c)) << "\n";
-        avahi_simple_poll_quit(simple_poll);
+        browseAvahi->browse_failed_ = true;
+        if (browseAvahi->simple_poll_ != nullptr)
+            avahi_simple_poll_quit(browseAvahi->simple_poll_);
     }
 }
 
@@ -175,26 +176,29 @@ bool BrowseAvahi::browse(const std::string& serviceName, mDNSResult& result, int
     try
     {
         /* Allocate main loop object */
-        if ((simple_poll = avahi_simple_poll_new()) == nullptr)
+        if ((simple_poll_ = avahi_simple_poll_new()) == nullptr)
             throw SnapException("BrowseAvahi - Failed to create simple poll object");
 
         /* Allocate a new client */
         int error;
         // NOLINTBEGIN
-        if ((client_ = avahi_client_new(avahi_simple_poll_get(simple_poll), static_cast<AvahiClientFlags>(0), client_callback, this, &error)) == nullptr)
+        if ((client_ = avahi_client_new(avahi_simple_poll_get(simple_poll_), static_cast<AvahiClientFlags>(0), client_callback, this, &error)) == nullptr)
             throw SnapException("BrowseAvahi - Failed to create client: " + std::string(avahi_strerror(error)));
 
         /* Create the service browser */
-        if ((sb_ = avahi_service_browser_new(client_, AVAHI_IF_UNSPEC, AVAHI_PROTO_INET, serviceName.c_str(), nullptr, static_cast<AvahiLookupFlags>(0),
-                                             browse_callback, this)) == nullptr)
+        if ((sb_ = avahi_service_browser_new(client_, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, serviceName.c_str(), nullptr,
+                                             static_cast<AvahiLookupFlags>(0), browse_callback, this)) == nullptr)
             throw SnapException("BrowseAvahi - Failed to create service browser: " + std::string(avahi_strerror(avahi_client_errno(client_))));
         // NOLINTEND
 
         result_.valid = false;
+        browse_failed_ = false;
         while (timeout > 0)
         {
-            avahi_simple_poll_iterate(simple_poll, 100);
+            const auto poll_result = avahi_simple_poll_iterate(simple_poll_, 100);
             timeout -= 100;
+            if (poll_result < 0 || browse_failed_)
+                break;
             if (result_.valid)
             {
                 result = result_;

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -92,7 +92,7 @@ Controller::Controller(boost::asio::io_context& io_context, const ClientSettings
 #ifdef HAS_OPENSSL
       ssl_context_(boost::asio::ssl::context::tlsv12_client),
 #endif
-      timer_(io_context), settings_(settings), stream_(nullptr), decoder_(nullptr), player_(nullptr), serverSettings_(nullptr)
+      timer_(io_context), settings_(settings), stream_(nullptr), decoder_(nullptr), player_(nullptr), serverSettings_(std::make_unique<msg::ServerSettings>())
 {
 #ifdef HAS_OPENSSL
     if (settings.server.isSsl())
@@ -228,6 +228,9 @@ void Controller::getNextMessage()
         }
         else if (response->type == message_type::kCodecHeader)
         {
+            if (!serverSettings_)
+                serverSettings_ = std::make_unique<msg::ServerSettings>();
+
             headerChunk_ = msg::message_cast<msg::CodecHeader>(std::move(response));
             decoder_.reset(nullptr);
             stream_ = nullptr;
@@ -511,14 +514,14 @@ void Controller::worker()
                     if (response->type == message_type::kError)
                     {
                         auto error_msg = msg::message_cast<msg::Error>(std::move(response));
-                        LOG(ERROR, LOG_TAG) << "Received error repsonse to hello request: " << error_msg->error << ", code: " << error_msg->code
+                        LOG(ERROR, LOG_TAG) << "Received error response to hello request: " << error_msg->error << ", code: " << error_msg->code
                                             << ", message: " << error_msg->message << "\n";
                         // reconnect();
                         return;
                     }
                     else if (response->type != message_type::kServerSettings)
                     {
-                        LOG(ERROR, LOG_TAG) << "Received unexpected message type as repsonse to hello request: " << response->type << "\n";
+                        LOG(ERROR, LOG_TAG) << "Received unexpected message type as response to hello request: " << response->type << "\n";
                         reconnect();
                         return;
                     }

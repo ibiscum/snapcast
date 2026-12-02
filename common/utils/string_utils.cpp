@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -27,15 +27,13 @@
 
 // standard headers
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <iomanip>
 #include <map>
 #include <sstream>
 #include <string>
 #include <vector>
-#ifdef WINDOWS
-#include <cctype>
-#endif
 
 namespace utils::string
 {
@@ -68,14 +66,14 @@ bool wildcardMatch(const std::string& pattern, const std::string& text)
 // trim from start
 std::string& ltrim(std::string& s)
 {
-    s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](int ch) { return !std::isspace(ch); }));
+    s.erase(s.begin(), std::find_if(s.begin(), s.end(), [](unsigned char ch) { return !std::isspace(ch); }));
     return s;
 }
 
 // trim from end
 std::string& rtrim(std::string& s)
 {
-    s.erase(std::find_if(s.rbegin(), s.rend(), [](int ch) { return !std::isspace(ch); }).base(), s.end());
+    s.erase(std::find_if(s.rbegin(), s.rend(), [](unsigned char ch) { return !std::isspace(ch); }).base(), s.end());
     return s;
 }
 
@@ -116,7 +114,7 @@ std::string uriEncode(const std::string& str)
     for (unsigned char c : str)
     {
         // Keep alphanumerics and a few safe characters as-is
-        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
+        if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
         {
             escaped << c;
         }
@@ -156,15 +154,14 @@ std::string uriEncodePath(const std::string& path)
 std::string uriDecode(const std::string& src)
 {
     std::string ret;
-    char ch;
     for (size_t i = 0; i < src.length(); i++)
     {
-        if (int(src[i]) == 37)
+        if ((src[i] == '%') && ((i + 2) < src.length()) && std::isxdigit(static_cast<unsigned char>(src[i + 1])) &&
+            std::isxdigit(static_cast<unsigned char>(src[i + 2])))
         {
             unsigned int ii;
             sscanf(src.substr(i + 1, 2).c_str(), "%x", &ii); // NOLINT
-            ch = static_cast<char>(ii);
-            ret += ch;
+            ret += static_cast<char>(ii);
             i += 2;
         }
         else

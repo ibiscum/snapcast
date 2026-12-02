@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -25,7 +25,6 @@
 #include "common/utils/file_utils.hpp"
 
 // standard headers
-#include <array>
 #include <cstdlib>
 #include <fcntl.h>
 #include <grp.h>
@@ -152,12 +151,10 @@ void Daemon::daemonize()
     if (lockf(pidFilehandle_, F_TLOCK, 0) == -1)
         throw SnapException("Could not lock PID lock file \"" + pidfile_ + "\". Is the daemon already running?");
 
-    std::array<char, 10> str;
-    /// Get and format PID
-    sprintf(str.data(), "%d\n", getpid());
+    const std::string pid_string = cpt::to_string(static_cast<int>(getpid())) + "\n";
 
     /// write pid to lockfile
-    if (write(pidFilehandle_, str.data(), str.size()) != static_cast<int>(str.size()))
+    if (write(pidFilehandle_, pid_string.c_str(), pid_string.size()) != static_cast<int>(pid_string.size()))
         throw SnapException("Could not write PID to lock file \"" + pidfile_ + "\"");
 
     /// Close out the standard file descriptors

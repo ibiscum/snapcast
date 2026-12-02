@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025 Johannes Pohl
+    Copyright (C) 2014-2026 Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -38,10 +38,12 @@
 
 // standard headers
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <vector>
 
 
 // using boost::asio::ip::tcp;
@@ -71,6 +73,9 @@ public:
     /// Set the response for the pending request and passes it to the handler
     /// @param value the response message
     void setValue(std::unique_ptr<msg::BaseMessage> value);
+    /// Set an error for the pending request and pass it to the handler
+    /// @param ec the error code
+    void setError(const boost::system::error_code& ec);
 
     /// @return the id of the request
     uint16_t id() const;
@@ -98,7 +103,7 @@ private:
 /**
  * Server connection endpoint.
  * Messages are sent to the server with the "send" method (async).
- * Messages are sent sync to server with the sendReq method.
+ * Requests are sent to the server with the "sendRequest" method (async with response callback).
  */
 class ClientConnection
 {

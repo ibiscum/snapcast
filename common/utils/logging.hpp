@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2021  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,8 +28,6 @@ namespace utils
 namespace logging
 {
 
-using namespace std::chrono_literals;
-
 /// Log Conditional to limit log frequency
 struct TimeConditional : public AixLog::Conditional
 {
@@ -43,7 +41,7 @@ struct TimeConditional : public AixLog::Conditional
     /// return true for the next check
     void reset()
     {
-        last_time_ = std::chrono::steady_clock::now() - interval_ - 1s;
+        last_time_ = std::chrono::steady_clock::now() - interval_ - std::chrono::seconds(1);
     }
 
     /// Change log interval

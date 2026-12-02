@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -72,7 +72,7 @@ namespace
 {
 PcmDevice getPcmDevice(const std::string& player, const std::string& parameter, const std::string& soundcard)
 {
-    LOG(DEBUG, LOG_TAG) << "Trying to get PCM device for player: " << player << ", parameter: " << ", card: " << soundcard << "\n";
+    LOG(DEBUG, LOG_TAG) << "Trying to get PCM device for player: " << player << ", parameter: " << parameter << ", card: " << soundcard << "\n";
 #if defined(HAS_ALSA) || defined(HAS_PULSE) || defined(HAS_WASAPI) || defined(HAS_PIPEWIRE)
     vector<PcmDevice> pcm_devices;
 #if defined(HAS_ALSA)
@@ -92,7 +92,11 @@ PcmDevice getPcmDevice(const std::string& player, const std::string& parameter, 
         pcm_devices = PipeWirePlayer::pcm_list(parameter);
 #endif
     if (player == player::FILE)
-        return FilePlayer::pcm_list(parameter).front();
+    {
+        auto devices = FilePlayer::pcm_list(parameter);
+        if (!devices.empty())
+            return devices.front();
+    }
     try
     {
         // If "soundcard" can be converted to an integer,
@@ -164,7 +168,7 @@ int main(int argc, char** argv)
 #endif
 #ifdef HAS_MDNS
                         "://<snapserver host or IP or mDNS service name>[:port]\n"
-                        " For example: 'tcp://192.168.1.1:1704', or 'ws://)homeserver.local' or 'wss://_snapcast-https._tcp'\n"
+                        " For example: 'tcp://192.168.1.1:1704', or 'ws://homeserver.local' or 'wss://_snapcast-https._tcp'\n"
                         " If 'url' is not configured, snapclient defaults to '" +
                         default_uri + "'\n");
 #else
@@ -584,14 +588,7 @@ int main(int argc, char** argv)
         auto controller = make_shared<Controller>(io_context, settings);
         controller->start();
 
-        int num_threads = 0;
-        std::vector<std::thread> threads;
-        threads.reserve(num_threads);
-        for (int n = 0; n < num_threads; ++n)
-            threads.emplace_back([&] { io_context.run(); });
         io_context.run();
-        for (auto& t : threads)
-            t.join();
     }
     catch (const std::exception& e)
     {

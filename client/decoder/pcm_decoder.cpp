@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -69,14 +69,20 @@ PcmDecoder::PcmDecoder() : Decoder()
 }
 
 
-bool PcmDecoder::decode(msg::PcmChunk* /*chunk*/)
+bool PcmDecoder::decode(msg::PcmChunk* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
     return true;
 }
 
 
 SampleFormat PcmDecoder::setHeader(msg::CodecHeader* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
+    if (chunk->payload == nullptr)
+        throw SnapException("chunk payload must not be nullptr");
     if (chunk->payloadSize < 44)
         throw SnapException("PCM header too small");
 
@@ -109,7 +115,11 @@ SampleFormat PcmDecoder::setHeader(msg::CodecHeader* chunk)
                 pos += sizeof(chunk_fmt);
                 /// If the format header is larger, skip the rest
                 if (SWAP_32(chunk_header.sz) > sizeof(chunk_fmt))
+                {
+                    if (pos + (SWAP_32(chunk_header.sz) - sizeof(chunk_fmt)) > chunk->payloadSize)
+                        throw SnapException("riff/wave header incomplete");
                     pos += (SWAP_32(chunk_header.sz) - sizeof(chunk_fmt));
+                }
                 break;
             case ID_DATA:
                 /// Stop looking for chunks
@@ -117,6 +127,8 @@ SampleFormat PcmDecoder::setHeader(msg::CodecHeader* chunk)
                 break;
             default:
                 /// Unknown chunk, skip bytes
+                if (pos + SWAP_32(chunk_header.sz) > chunk->payloadSize)
+                    throw SnapException("riff/wave header incomplete");
                 pos += SWAP_32(chunk_header.sz);
         }
     } while (moreChunks);

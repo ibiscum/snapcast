@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -17,6 +17,14 @@
 ***/
 
 #pragma once
+
+#if defined(HAS_AVAHI) && defined(HAS_BONJOUR)
+#error "Invalid mDNS configuration: both HAS_AVAHI and HAS_BONJOUR are defined"
+#endif
+
+#if defined(HAS_MDNS) && !defined(HAS_AVAHI) && !defined(HAS_BONJOUR)
+#error "Invalid mDNS configuration: HAS_MDNS requires HAS_AVAHI or HAS_BONJOUR"
+#endif
 
 #if defined(HAS_AVAHI)
 #include "browse_avahi.hpp"

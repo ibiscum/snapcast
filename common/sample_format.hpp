@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -45,10 +45,10 @@ public:
     /// c'tor
     SampleFormat(uint32_t rate, uint16_t bits, uint16_t channels);
 
-    /// @return sampleformat as string rate:bits::channels
+    /// @return sampleformat as string rate:bits:channels
     std::string toString() const;
 
-    /// Set @p format (rate:bits::channels)
+    /// Set @p format (rate:bits:channels)
     void setFormat(const std::string& format);
     /// Set format
     void setFormat(uint32_t rate, uint16_t bits, uint16_t channels);

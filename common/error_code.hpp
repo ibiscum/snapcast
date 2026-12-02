@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <variant>
 
 
@@ -50,11 +51,15 @@ struct ErrorCode : public std::error_code
     }
 
     /// Move c'tor
+    ErrorCode(const ErrorCode& other) = default;
+    /// Copy assignment
+    ErrorCode& operator=(const ErrorCode& rhs) = default;
+    /// Move c'tor
     ErrorCode(ErrorCode&& other) = default;
     /// Move assignment
     ErrorCode& operator=(ErrorCode&& rhs) = default;
 
-    /// @return detaiöed error message
+    /// @return detailed error message
     std::string detailed_message() const
     {
         if (detail_.has_value())
@@ -63,7 +68,7 @@ struct ErrorCode : public std::error_code
     }
 
 private:
-    /// Optional error detais
+    /// Optional error details
     std::optional<std::string> detail_;
 };
 
@@ -94,19 +99,19 @@ struct ErrorOr
     }
 
     /// @return true if contains a value (i.e. no error)
-    bool hasValue()
+    bool hasValue() const
     {
         return std::holds_alternative<T>(var);
     }
 
     /// @return true if contains an error (i.e. no value)
-    bool hasError()
+    bool hasError() const
     {
         return std::holds_alternative<ErrorCode>(var);
     }
 
     /// @return the value
-    const T& getValue()
+    const T& getValue() const
     {
         return std::get<T>(var);
     }
@@ -118,7 +123,7 @@ struct ErrorOr
     }
 
     /// @return the error
-    const ErrorCode& getError()
+    const ErrorCode& getError() const
     {
         return std::get<ErrorCode>(var);
     }

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,6 +22,10 @@
 // local headers
 #include "message.hpp"
 
+// standard headers
+#include <string>
+#include <utility>
+
 namespace msg
 {
 
@@ -31,7 +35,7 @@ namespace msg
 class Error : public BaseMessage
 {
 public:
-    /// c'tor taking the @p code, @p error and @p message of error
+    /// c'tor taking the @p code, @p error and detailed @p message
     explicit Error(uint32_t code, std::string error, std::string message)
         : BaseMessage(message_type::kError), code(code), error(std::move(error)), message(std::move(message))
     {

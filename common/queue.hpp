@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -20,6 +20,8 @@
 
 // standard headers
 #include <atomic>
+#include <chrono>
+#include <cstddef>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
@@ -39,7 +41,7 @@ public:
     T pop()
     {
         std::unique_lock<std::mutex> mlock(mutex_);
-        cond_.wait(mlock, [this]() { return queue_.empty(); });
+        cond_.wait(mlock, [this]() { return !queue_.empty(); });
 
         //		std::lock_guard<std::mutex> lock(mutex_);
         auto val = queue_.front();
@@ -174,7 +176,7 @@ public:
 
 private:
     std::deque<T> queue_;
-    mutable std::atomic<bool> abort_;
+    mutable std::atomic<bool> abort_{false};
     mutable std::mutex mutex_;
     mutable std::condition_variable cond_;
 };

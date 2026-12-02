@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -108,6 +108,12 @@ void Stream::clearChunks()
 
 void Stream::addChunk(unique_ptr<msg::PcmChunk> chunk)
 {
+    if (!chunk)
+    {
+        LOG(WARNING, LOG_TAG) << "Ignoring null PCM chunk\n";
+        return;
+    }
+
     // drop chunk if it's too old. Just in case, this shouldn't happen.
     auto age = std::chrono::duration_cast<cs::msec>(TimeProvider::serverNow() - chunk->start());
     if (age > 5s + bufferMs_.load())
@@ -453,7 +459,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             LOG(DEBUG, "Latency") << ss.str() << "\n";
 #endif
         }
-        return (abs(cs::duration<cs::msec>(age)) < 500);
+        return true;
     }
     catch (const std::exception& e)
     {

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -66,9 +66,16 @@ public:
 
     /// @return time since epoch
     template <typename T>
-    static T sinceEpoche(const chronos::time_point_clk& point)
+    static T sinceEpoch(const chronos::time_point_clk& point)
     {
         return std::chrono::duration_cast<T>(point.time_since_epoch());
+    }
+
+    /// @deprecated Kept for backward compatibility. Use sinceEpoch.
+    template <typename T>
+    static T sinceEpoche(const chronos::time_point_clk& point)
+    {
+        return sinceEpoch<T>(point);
     }
 
     /// @return time_point from @p timeval
@@ -91,8 +98,10 @@ public:
 
 private:
     TimeProvider();
-    TimeProvider(TimeProvider const&);   // Don't Implement
-    void operator=(TimeProvider const&); // Don't implement
+    TimeProvider(const TimeProvider&) = delete;
+    TimeProvider(TimeProvider&&) = delete;
+    TimeProvider& operator=(const TimeProvider&) = delete;
+    TimeProvider& operator=(TimeProvider&&) = delete;
 
     DoubleBuffer<chronos::usec::rep> diffBuffer_;
     std::atomic<chronos::usec::rep> diffToServer_;

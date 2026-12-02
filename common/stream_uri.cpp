@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,6 +28,10 @@
 #include "common/utils/string_utils.hpp"
 
 // standard headers
+#include <cerrno>
+#include <cstdint>
+#include <cstdlib>
+#include <limits>
 #include <string>
 
 using namespace std;
@@ -98,9 +102,25 @@ void StreamUri::parse(const std::string& stream_uri)
     host = strutils::uriDecode(strutils::trim_copy(tmp.substr(0, pos)));
     std::string str_port;
     host = utils::string::split_left(host, ':', str_port);
-    port = std::strtol(str_port.c_str(), nullptr, 10);
-    if (port == 0)
+    if (str_port.empty())
+    {
         port = std::nullopt;
+    }
+    else
+    {
+        errno = 0;
+        char* endptr = nullptr;
+        const long parsed_port = std::strtol(str_port.c_str(), &endptr, 10);
+        if ((endptr != nullptr) && (*endptr == '\0') && (errno != ERANGE) && (parsed_port > 0) &&
+            (parsed_port <= std::numeric_limits<uint16_t>::max()))
+        {
+            port = static_cast<size_t>(parsed_port);
+        }
+        else
+        {
+            port = std::nullopt;
+        }
+    }
 
     tmp = tmp.substr(pos);
     path = tmp;

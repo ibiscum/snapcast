@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -45,7 +45,7 @@ public:
     inline void add(const T& element)
     {
         buffer.push_back(element);
-        if (buffer.size() > bufferSize)
+        while (buffer.size() > bufferSize)
             buffer.pop_front();
     }
 
@@ -53,7 +53,7 @@ public:
     inline void add(T&& element)
     {
         buffer.push_back(std::move(element));
-        if (buffer.size() > bufferSize)
+        while (buffer.size() > bufferSize)
             buffer.pop_front();
     }
 
@@ -68,16 +68,16 @@ public:
             return tmpBuffer[tmpBuffer.size() / 2];
         else
         {
-            uint16_t low = static_cast<uint16_t>(tmpBuffer.size()) / 2;
-            uint16_t high = low;
-            low -= mean / 2;
-            high += mean / 2;
+            size_t low = tmpBuffer.size() / 2;
+            size_t high = low;
+            low = (mean / 2 > low) ? 0 : low - mean / 2;
+            high = std::min(tmpBuffer.size() - 1, high + static_cast<size_t>(mean / 2));
             T result((T)0);
-            for (uint16_t i = low; i <= high; ++i)
+            for (size_t i = low; i <= high; ++i)
             {
                 result += tmpBuffer[i];
             }
-            return result / mean;
+            return result / static_cast<T>(high - low + 1);
         }
     }
 
@@ -97,6 +97,8 @@ public:
     {
         if (buffer.empty())
             return 0;
+        if (percentile > 100)
+            percentile = 100;
         std::deque<T> tmpBuffer(buffer.begin(), buffer.end());
         std::sort(tmpBuffer.begin(), tmpBuffer.end());
         return tmpBuffer[(size_t)((tmpBuffer.size() - 1) * ((float)percentile / (float)100))];
@@ -113,7 +115,7 @@ public:
         std::deque<T> tmpBuffer(buffer.begin(), buffer.end());
         std::sort(tmpBuffer.begin(), tmpBuffer.end());
         for (std::size_t i = 0; i < Size; ++i)
-            result[i] = tmpBuffer[(size_t)((tmpBuffer.size() - 1) * ((float)percentiles[i] / (float)100))];
+            result[i] = tmpBuffer[(size_t)((tmpBuffer.size() - 1) * ((float)(std::min<uint8_t>(percentiles[i], 100)) / (float)100))];
 
         return result;
     }
@@ -121,7 +123,7 @@ public:
     /// @return if the buffer is full
     inline bool full() const
     {
-        return (buffer.size() == bufferSize);
+        return (bufferSize > 0) && (buffer.size() == bufferSize);
     }
 
     /// Clear the buffer
@@ -146,6 +148,8 @@ public:
     void setSize(size_t size)
     {
         bufferSize = size;
+        while (buffer.size() > bufferSize)
+            buffer.pop_front();
     }
 
     /// @return the raw buffer

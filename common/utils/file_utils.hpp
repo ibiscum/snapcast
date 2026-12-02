@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -41,9 +41,9 @@ bool exists(const std::string& filename);
 /// @return absolute version of @p filename, if @p filename is located in @p directory
 std::optional<std::filesystem::path> isInDirectory(std::filesystem::path filename, std::filesystem::path directory);
 
-/// change owner if @p file_path to user @p user_name and group @p group_name
+/// change owner of @p file_path to user @p user_name and group @p group_name
 void do_chown(const std::string& file_path, const std::string& user_name, const std::string& group_name);
-/// make recursice directory
+/// make recursive directory
 int mkdirRecursive(const char* path, mode_t mode);
 #endif
 

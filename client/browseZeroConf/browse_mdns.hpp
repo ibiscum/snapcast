@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -44,6 +44,8 @@ struct mDNSResult
 class BrowsemDNS
 {
 public:
+    virtual ~BrowsemDNS() = default;
     /// get mDNS record for @p serviceName
+    /// @param timeout timeout in milliseconds, values <= 0 return immediately with false
     virtual bool browse(const std::string& serviceName, mDNSResult& result, int timeout) = 0;
 };

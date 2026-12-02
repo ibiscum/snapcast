@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -23,6 +23,7 @@
 #include "common/time_defs.hpp"
 
 // standard headers
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -135,7 +136,7 @@ struct tv
         tv result(*this);
         result.sec += other.sec;
         result.usec += other.usec;
-        if (result.usec > 1000000)
+        if (result.usec >= 1000000)
         {
             result.sec += result.usec / 1000000;
             result.usec %= 1000000;
@@ -384,7 +385,8 @@ protected:
         uint32_t len;
         readVal(stream, len);
         val.resize(len);
-        stream.read(&val[0], len);
+        if (len > 0)
+            stream.read(val.data(), len);
     }
 
     /// Deserialize message to std::ostream

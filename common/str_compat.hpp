@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,6 +22,7 @@
 // standard headers
 #include <clocale>
 #include <string>
+#include <tuple>
 
 #ifdef NO_CPP11_STRING
 #include <cerrno>
@@ -126,7 +127,7 @@ static float strtof(const char* str, char** endptr)
 {
 #ifdef NO_CPP11_STRING
     std::ignore = endptr;
-    return (float)cpt::stod(str);
+    return static_cast<float>(cpt::stod(str));
 #else
     return std::strtof(str, endptr);
 #endif

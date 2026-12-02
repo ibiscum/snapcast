@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -28,7 +28,9 @@
 
 // standard headers
 #include <atomic>
+#include <cstddef>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <thread>
 
@@ -67,7 +69,7 @@ public:
     virtual void setVolume(const Volume& volume);
 
     /// Called on start, before the first audio sample is sent or any other function is called.
-    /// In case of hardware mixer, it will call getVolume and notify the server about the current volume
+    /// Implementations may use this hook to query and report hardware mixer state.
     virtual void start();
     /// Called on stop
     virtual void stop();

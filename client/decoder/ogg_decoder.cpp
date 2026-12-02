@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -53,18 +53,20 @@ OggDecoder::OggDecoder()
 OggDecoder::~OggDecoder()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    vorbis_block_clear(&vb);
-    vorbis_dsp_clear(&vd);
-    ogg_stream_clear(&os);
-    vorbis_comment_clear(&vc);
-    vorbis_info_clear(&vi); /* must be called last */
+    clearDecoderState();
     ogg_sync_clear(&oy);
 }
 
 
 bool OggDecoder::decode(msg::PcmChunk* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
+
     std::lock_guard<std::mutex> lock(mutex_);
+    if (!headerInitialized_)
+        throw SnapException("Decoder not initialized");
+
     /* grab some data at the head of the stream. We want the first page
     (which is guaranteed to be small and only contain the Vorbis
     stream initial header) We need the first page to get the stream
@@ -174,6 +176,13 @@ bool OggDecoder::decode(msg::PcmChunk* chunk)
 
 SampleFormat OggDecoder::setHeader(msg::CodecHeader* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    clearDecoderState();
+    headerInitialized_ = false;
+
     int size = chunk->payloadSize;
     char* buffer = ogg_sync_buffer(&oy, size);
     memcpy(buffer, chunk->payload, size);
@@ -182,10 +191,14 @@ SampleFormat OggDecoder::setHeader(msg::CodecHeader* chunk)
     if (ogg_sync_pageout(&oy, &og) != 1)
         throw SnapException("Input does not appear to be an Ogg bitstream");
 
-    ogg_stream_init(&os, ogg_page_serialno(&og));
+    if (ogg_stream_init(&os, ogg_page_serialno(&og)) != 0)
+        throw SnapException("Failed to initialize Ogg stream");
+    streamInitialized_ = true;
 
     vorbis_info_init(&vi);
+    vorbisInfoInitialized_ = true;
     vorbis_comment_init(&vc);
+    vorbisCommentInitialized_ = true;
     if (ogg_stream_pagein(&os, &og) < 0)
         throw SnapException("Error reading first page of Ogg bitstream data");
 
@@ -230,7 +243,14 @@ SampleFormat OggDecoder::setHeader(msg::CodecHeader* chunk)
 
     /// OK, got and parsed all three headers. Initialize the Vorbis packet->PCM decoder.
     if (vorbis_synthesis_init(&vd, &vi) == 0)
-        vorbis_block_init(&vd, &vb);
+    {
+        vorbisDspInitialized_ = true;
+        if (vorbis_block_init(&vd, &vb) != 0)
+            throw SnapException("Failed to initialize Vorbis block");
+        vorbisBlockInitialized_ = true;
+    }
+    else
+        throw SnapException("Failed to initialize Vorbis decoder");
     /// central decode state
     /// local state for most of the decode so multiple block decodes can proceed
     /// in parallel. We could init multiple vorbis_block structures for vd here
@@ -250,7 +270,38 @@ SampleFormat OggDecoder::setHeader(msg::CodecHeader* chunk)
 
     LOG(INFO, LOG_TAG) << "Encoded by: " << vc.vendor << "\n";
 
+    headerInitialized_ = true;
     return sampleFormat_;
+}
+
+void OggDecoder::clearDecoderState()
+{
+    if (vorbisBlockInitialized_)
+    {
+        vorbis_block_clear(&vb);
+        vorbisBlockInitialized_ = false;
+    }
+    if (vorbisDspInitialized_)
+    {
+        vorbis_dsp_clear(&vd);
+        vorbisDspInitialized_ = false;
+    }
+    if (streamInitialized_)
+    {
+        ogg_stream_clear(&os);
+        streamInitialized_ = false;
+    }
+    if (vorbisCommentInitialized_)
+    {
+        vorbis_comment_clear(&vc);
+        vorbisCommentInitialized_ = false;
+    }
+    if (vorbisInfoInitialized_)
+    {
+        vorbis_info_clear(&vi); /* must be called last */
+        vorbisInfoInitialized_ = false;
+    }
+    headerInitialized_ = false;
 }
 
 } // namespace decoder

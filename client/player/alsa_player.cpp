@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -198,6 +198,8 @@ void AlsaPlayer::waitForEvent()
         {
             // TODO: fd is "Bad" after unplugging/plugging USB DAC, i.e. after init/uninit/init cycle
             LOG(DEBUG, LOG_TAG) << "waitForEvent error: " << ec.message() << "\n";
+            if (active_ && sd_.is_open())
+                waitForEvent();
             return;
         }
 
@@ -408,7 +410,7 @@ void AlsaPlayer::initAlsa()
         throw SnapException("Can't set period time: " + string(snd_strerror(err)));
 
     uint32_t buffer_time = buffer_time_.value_or(BUFFER_TIME).count();
-    uint32_t periods = periods_.value_or(MIN_PERIODS);
+    uint32_t periods = std::max<uint32_t>(periods_.value_or(PERIODS), MIN_PERIODS);
     if (buffer_time < period_time * periods)
     {
         LOG(INFO, LOG_TAG) << "Buffer time smaller than " << periods << " * periods: " << buffer_time << " us < " << period_time * periods

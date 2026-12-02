@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -25,11 +25,33 @@
 
 // standard headers
 #include <iostream>
+#include <limits>
 #include <sstream>
 #include <vector>
 
 
 using namespace std;
+
+namespace
+{
+
+uint32_t parseUint32(const std::string& value)
+{
+    const auto parsed = cpt::stoul(value);
+    if (parsed > std::numeric_limits<uint32_t>::max())
+        throw SnapException("sampleformat value out of range");
+    return static_cast<uint32_t>(parsed);
+}
+
+uint16_t parseUint16(const std::string& value)
+{
+    const auto parsed = cpt::stoul(value);
+    if (parsed > std::numeric_limits<uint16_t>::max())
+        throw SnapException("sampleformat value out of range");
+    return static_cast<uint16_t>(parsed);
+}
+
+} // namespace
 
 
 SampleFormat::SampleFormat()
@@ -63,8 +85,7 @@ void SampleFormat::setFormat(const std::string& format)
     std::vector<std::string> strs;
     strs = utils::string::split(format, ':');
     if (strs.size() == 3)
-        setFormat(strs[0] == "*" ? 0 : cpt::stoul(strs[0]), strs[1] == "*" ? 0 : static_cast<uint16_t>(cpt::stoul(strs[1])),
-                  strs[2] == "*" ? 0 : static_cast<uint16_t>(cpt::stoul(strs[2])));
+        setFormat(strs[0] == "*" ? 0 : parseUint32(strs[0]), strs[1] == "*" ? 0 : parseUint16(strs[1]), strs[2] == "*" ? 0 : parseUint16(strs[2]));
     else
         throw SnapException("sampleformat must be <rate>:<bits>:<channels>");
 }

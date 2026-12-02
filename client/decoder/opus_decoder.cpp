@@ -1,7 +1,7 @@
 /***
     This file is part of snapcast
     Copyright (C) 2015  Hannes Ellinger
-    Copyright (C) 2016-2024  Johannes Pohl
+    Copyright (C) 2016-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -53,6 +53,11 @@ OpusDecoder::~OpusDecoder()
 
 bool OpusDecoder::decode(msg::PcmChunk* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
+    if (dec_ == nullptr || sample_format_.channels() == 0)
+        throw SnapException("Decoder not initialized");
+
     int decoded_frames = 0;
 
     while ((decoded_frames = opus_decode(dec_, reinterpret_cast<unsigned char*>(chunk->payload), chunk->payloadSize, pcm_.data(),
@@ -89,6 +94,9 @@ bool OpusDecoder::decode(msg::PcmChunk* chunk)
 
 SampleFormat OpusDecoder::setHeader(msg::CodecHeader* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
+
     // decode the opus pseudo header
     if (chunk->payloadSize < 12)
         throw SnapException("OPUS header too small");
@@ -111,6 +119,12 @@ SampleFormat OpusDecoder::setHeader(msg::CodecHeader* chunk)
     LOG(DEBUG, LOG_TAG) << "Opus sampleformat: " << sample_format_.toString() << "\n";
 
     // create the decoder
+    if (dec_ != nullptr)
+    {
+        opus_decoder_destroy(dec_);
+        dec_ = nullptr;
+    }
+
     int error;
     dec_ = opus_decoder_create(sample_format_.rate(), sample_format_.channels(), &error);
     if (error != 0)

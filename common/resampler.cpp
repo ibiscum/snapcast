@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -35,8 +35,10 @@ static constexpr auto LOG_TAG = "Resampler";
 
 Resampler::Resampler(const SampleFormat& in_format, const SampleFormat& out_format) : in_format_(in_format), out_format_(out_format)
 {
+    const bool conversion_needed =
+        (out_format_.rate() != in_format_.rate()) || (out_format_.bits() != in_format_.bits()) || (out_format_.channels() != in_format_.channels());
 #ifdef HAS_SOXR
-    if ((out_format_.rate() != in_format_.rate()) || (out_format_.bits() != in_format_.bits()))
+    if (conversion_needed)
     {
         LOG(INFO, LOG_TAG) << "Resampling from " << in_format_.toString() << " to " << out_format_.toString() << "\n";
         soxr_error_t error;
@@ -62,7 +64,7 @@ Resampler::Resampler(const SampleFormat& in_format, const SampleFormat& out_form
     }
 #else
     LOG(WARNING, LOG_TAG) << "Soxr not available, resampling not supported\n";
-    if ((out_format_.rate() != in_format_.rate()) || (out_format_.bits() != in_format_.bits()))
+    if (conversion_needed)
     {
         throw SnapException("Resampling requested, but not supported");
     }

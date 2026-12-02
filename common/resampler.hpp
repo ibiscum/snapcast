@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -45,7 +45,7 @@ public:
     std::shared_ptr<msg::PcmChunk> resample(std::shared_ptr<msg::PcmChunk> chunk);
     /// @return resampled @p chunk
     std::shared_ptr<msg::PcmChunk> resample(const msg::PcmChunk& chunk);
-    /// @return if resampling is needed (in_format != out_format)
+    /// @return if conversion is needed (rate, bits, or channels differ)
     bool resamplingNeeded() const;
 
 private:

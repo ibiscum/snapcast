@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -36,7 +36,7 @@ struct ClientSettings
     enum class SharingMode : char
     {
         unspecified, ///< unspecified
-        exclusive,   ///< exclusice access
+        exclusive,   ///< exclusive access
         shared       ///< shared access
     };
 
@@ -100,7 +100,7 @@ struct ClientSettings
         int latency{0};
         /// the DAC
         player::PcmDevice pcm_device;
-        /// Sampleformat to be uses, i.e. 48000:16:2
+        /// Sampleformat to be used, i.e. 48000:16:2
         SampleFormat sample_format;
         /// The sharing mode
         SharingMode sharing_mode{SharingMode::unspecified};

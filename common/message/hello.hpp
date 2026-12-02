@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -24,6 +24,8 @@
 #include "json_message.hpp"
 
 // standard headers
+#include <algorithm>
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -98,37 +100,37 @@ public:
     /// @return the MAC address
     std::string getMacAddress() const
     {
-        return msg["MAC"];
+        return get("MAC", std::string());
     }
 
     /// @return the host name
     std::string getHostName() const
     {
-        return msg["HostName"];
+        return get("HostName", std::string());
     }
 
     /// @return the client version
     std::string getVersion() const
     {
-        return msg["Version"];
+        return get("Version", std::string());
     }
 
     /// @return the client name (e.g. "Snapclient")
     std::string getClientName() const
     {
-        return msg["ClientName"];
+        return get("ClientName", std::string());
     }
 
     /// @return the OS name
     std::string getOS() const
     {
-        return msg["OS"];
+        return get("OS", std::string());
     }
 
     /// @return the CPU architecture
     std::string getArch() const
     {
-        return msg["Arch"];
+        return get("Arch", std::string());
     }
 
     /// @return the instance id
@@ -143,13 +145,13 @@ public:
         return get("SnapStreamProtocolVersion", 1);
     }
 
-    /// @return a unqiue machine ID
+    /// @return a unique machine ID
     std::string getId() const
     {
-        return get("ID", getMacAddress());
+        return get("ID", get("MAC", std::string()));
     }
 
-    /// @return a unqiue client ID
+    /// @return a unique client ID
     std::string getUniqueId() const
     {
         std::string id = getId();

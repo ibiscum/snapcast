@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -24,7 +24,14 @@
 #include "common/aixlog.hpp"
 #include "common/snap_exception.hpp"
 
+// 3rd party headers
+#include <dns_sd.h>
+
 // standard headers
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cstring>
 #include <deque>
 #include <iostream>
 #ifdef WINDOWS
@@ -32,6 +39,7 @@
 #include <Ws2tcpip.h>
 #else
 #include <netdb.h>
+#include <netinet/in.h>
 #include <sys/socket.h>
 #endif
 
@@ -128,31 +136,31 @@ string BonjourGetError(DNSServiceErrorType error)
         case kDNSServiceErr_BadTime:
             return "BadTime";
 
-        case kDNSServiceErr_BadSig:
+        case -65560: // kDNSServiceErr_BadSig (not available in all DNS-SD headers)
             return "BadSig";
 
-        case kDNSServiceErr_BadKey:
+        case -65561: // kDNSServiceErr_BadKey (not available in all DNS-SD headers)
             return "BadKey";
 
-        case kDNSServiceErr_Transient:
+        case -65562: // kDNSServiceErr_Transient (not available in all DNS-SD headers)
             return "Transient";
 
-        case kDNSServiceErr_ServiceNotRunning:
+        case -65563: // kDNSServiceErr_ServiceNotRunning (not available in all DNS-SD headers)
             return "ServiceNotRunning";
 
-        case kDNSServiceErr_NATPortMappingUnsupported:
+        case -65564: // kDNSServiceErr_NATPortMappingUnsupported (not available in all DNS-SD headers)
             return "NATPortMappingUnsupported";
 
-        case kDNSServiceErr_NATPortMappingDisabled:
+        case -65565: // kDNSServiceErr_NATPortMappingDisabled (not available in all DNS-SD headers)
             return "NATPortMappingDisabled";
 
-        case kDNSServiceErr_NoRouter:
+        case -65567: // kDNSServiceErr_NoRouter (not available in all DNS-SD headers)
             return "NoRouter";
 
-        case kDNSServiceErr_PollingMode:
+        case -65568: // kDNSServiceErr_PollingMode (not available in all DNS-SD headers)
             return "PollingMode";
 
-        case kDNSServiceErr_Timeout:
+        case -65569: // kDNSServiceErr_Timeout (not available in all DNS-SD headers)
             return "Timeout";
     }
 }
@@ -177,31 +185,64 @@ struct mDNSResolve
         throw SnapException(BonjourGetError(err) + ":" + to_string(__LINE__));
 
 /// run service @p service
-void runService(const DNSServiceHandle& service)
+bool runService(const DNSServiceHandle& service, int timeoutMs)
 {
     if (!*service)
-        return;
+        return true;
 
     auto socket = DNSServiceRefSockFD(*service);
-    fd_set set;
-    FD_ZERO(&set);
-    FD_SET(socket, &set);
+    if (socket < 0)
+        throw SnapException("DNSServiceRefSockFD failed: " + to_string(__LINE__));
 
-    timeval timeout;
-    timeout.tv_sec = 0;
-    timeout.tv_usec = 500000;
+    const auto hasDeadline = timeoutMs >= 0;
+    const auto deadline = chrono::steady_clock::now() + chrono::milliseconds(max(timeoutMs, 0));
 
-    while (select(FD_SETSIZE, &set, NULL, NULL, &timeout))
+    while (true)
     {
-        CHECKED(DNSServiceProcessResult(*service));
+        fd_set set;
+        FD_ZERO(&set);
+        FD_SET(socket, &set);
+
+        timeval timeout{};
         timeout.tv_sec = 0;
         timeout.tv_usec = 500000;
+
+        if (hasDeadline)
+        {
+            const auto now = chrono::steady_clock::now();
+            if (now >= deadline)
+                return false;
+            const auto remaining = chrono::duration_cast<chrono::microseconds>(deadline - now).count();
+            const auto waitUs = min<int64_t>(remaining, 500000);
+            timeout.tv_sec = static_cast<long>(waitUs / 1000000);
+            timeout.tv_usec = static_cast<long>(waitUs % 1000000);
+        }
+
+        const auto ready = select(socket + 1, &set, NULL, NULL, &timeout);
+        if (ready < 0)
+            throw SnapException("select failed: " + to_string(__LINE__));
+        if (ready == 0)
+            return true;
+
+        CHECKED(DNSServiceProcessResult(*service));
     }
 }
 
-bool BrowseBonjour::browse(const string& serviceName, mDNSResult& result, int /*timeout*/)
+bool BrowseBonjour::browse(const string& serviceName, mDNSResult& result, int timeout)
 {
     result.valid = false;
+    if (timeout <= 0)
+        return false;
+
+    const auto deadline = chrono::steady_clock::now() + chrono::milliseconds(timeout);
+    const auto getRemainingTimeout = [&]() -> int
+    {
+        const auto now = chrono::steady_clock::now();
+        if (now >= deadline)
+            return 0;
+        return static_cast<int>(chrono::duration_cast<chrono::milliseconds>(deadline - now).count());
+    };
+
     // Discover
     deque<mDNSReply> replyCollection;
     {
@@ -217,7 +258,8 @@ bool BrowseBonjour::browse(const string& serviceName, mDNSResult& result, int /*
         },
                                  &replyCollection));
 
-        runService(service);
+        if (!runService(service, getRemainingTimeout()))
+            return false;
     }
 
     // Resolve
@@ -237,42 +279,69 @@ bool BrowseBonjour::browse(const string& serviceName, mDNSResult& result, int /*
             },
                                       &resolveCollection));
 
-        runService(service);
+        if (!runService(service, getRemainingTimeout()))
+            return false;
     }
 
     // DNS/mDNS Resolve
-    deque<mDNSResult> resultCollection(resolveCollection.size(), mDNSResult{});
+    deque<mDNSResult> resultCollection;
     {
-        DNSServiceHandle service(new DNSServiceRef(NULL));
-        unsigned i = 0;
+        constexpr array<uint16_t, 2> kRecordTypes{kDNSServiceType_A, kDNSServiceType_AAAA};
         for (auto& resolve : resolveCollection)
         {
-            resultCollection[i].port = resolve.port;
-            CHECKED(DNSServiceGetAddrInfo(service.get(), kDNSServiceFlagsLongLivedQuery, 0, kDNSServiceProtocol_IPv4, resolve.fullName.c_str(),
-                                          [](DNSServiceRef /*service*/, DNSServiceFlags /*flags*/, uint32_t interfaceIndex, DNSServiceErrorType /*errorCode*/,
-                                             const char* hostname, const sockaddr* address, uint32_t /*ttl*/, void* context)
+            for (const auto rrtype : kRecordTypes)
             {
-                auto result = static_cast<mDNSResult*>(context);
+                DNSServiceHandle service(new DNSServiceRef(NULL));
+                mDNSResult resolvedResult{};
+                resolvedResult.port = resolve.port;
+                CHECKED(DNSServiceQueryRecord(service.get(), 0, 0, resolve.fullName.c_str(), rrtype, kDNSServiceClass_IN,
+                                              [](DNSServiceRef /*service*/, DNSServiceFlags /*flags*/, uint32_t interfaceIndex, DNSServiceErrorType errorCode,
+                                                 const char* hostname, uint16_t rrtype, uint16_t rrclass, uint16_t rdlen, const void* rdata,
+                                                 uint32_t /*ttl*/, void* context)
+                {
+                    if (errorCode != kDNSServiceErr_NoError || !hostname || !rdata || rrclass != kDNSServiceClass_IN)
+                        return;
 
-                result->host = string(hostname);
-                result->ip_version = (address->sa_family == AF_INET) ? (IPVersion::IPv4) : (IPVersion::IPv6);
-                result->iface_idx = static_cast<int>(interfaceIndex);
+                    auto result = static_cast<mDNSResult*>(context);
+                    result->host = string(hostname);
+                    result->iface_idx = static_cast<int>(interfaceIndex);
 
-                char hostIP[NI_MAXHOST];
-                char hostService[NI_MAXSERV];
-                if (getnameinfo(address, sizeof(*address), hostIP, sizeof(hostIP), hostService, sizeof(hostService), NI_NUMERICHOST | NI_NUMERICSERV) == 0)
+                    char hostIP[NI_MAXHOST];
+                    char hostService[NI_MAXSERV];
+                    if (rrtype == kDNSServiceType_A && rdlen == sizeof(in_addr))
+                    {
+                        sockaddr_in address{};
+                        address.sin_family = AF_INET;
+                        std::memcpy(&address.sin_addr, rdata, sizeof(address.sin_addr));
+                        if (getnameinfo(reinterpret_cast<const sockaddr*>(&address), sizeof(address), hostIP, sizeof(hostIP), hostService,
+                                        sizeof(hostService), NI_NUMERICHOST | NI_NUMERICSERV) != 0)
+                            return;
+                        result->ip_version = IPVersion::IPv4;
+                    }
+                    else if (rrtype == kDNSServiceType_AAAA && rdlen == sizeof(in6_addr))
+                    {
+                        sockaddr_in6 address{};
+                        address.sin6_family = AF_INET6;
+                        std::memcpy(&address.sin6_addr, rdata, sizeof(address.sin6_addr));
+                        if (getnameinfo(reinterpret_cast<const sockaddr*>(&address), sizeof(address), hostIP, sizeof(hostIP), hostService,
+                                        sizeof(hostService), NI_NUMERICHOST | NI_NUMERICSERV) != 0)
+                            return;
+                        result->ip_version = IPVersion::IPv6;
+                    }
+                    else
+                        return;
+
                     result->ip = string(hostIP);
-                else
-                    return;
-                result->valid = true;
-            },
-                                          &resultCollection[i++]));
+                    result->valid = true;
+                },
+                                              &resolvedResult));
+                if (!runService(service, getRemainingTimeout()))
+                    return false;
+                if (resolvedResult.valid)
+                    resultCollection.push_back(resolvedResult);
+            }
         }
-        runService(service);
     }
-
-    resultCollection.erase(std::remove_if(resultCollection.begin(), resultCollection.end(), [](const mDNSResult& res) { return res.ip.empty(); }),
-                           resultCollection.end());
 
     if (resultCollection.empty())
         return false;

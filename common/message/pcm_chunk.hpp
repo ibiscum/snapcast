@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -79,16 +79,21 @@ public:
     /// @return number of frames copied to @p output_buffer
     int readFrames(void* output_buffer, uint32_t frame_count)
     {
+        const auto frame_size = format.frameSize();
+        if (frame_size == 0)
+            return 0;
+
         // logd << "read: " << frameCount << ", total: " << (wireChunk->length / format.frameSize()) << ", idx: " << idx;// << "\n";
         int result = frame_count;
-        if (idx_ + frame_count > (payloadSize / format.frameSize()))
-            result = (payloadSize / format.frameSize()) - idx_;
+        const auto available_frames = payloadSize / frame_size;
+        if (idx_ + frame_count > available_frames)
+            result = available_frames - idx_;
 
         // logd << ", from: " << format.frameSize()*idx << ", to: " << format.frameSize()*idx + format.frameSize()*result;
         if (output_buffer != nullptr)
             memcpy(static_cast<char*>(output_buffer),
-                   static_cast<char*>(payload) + static_cast<size_t>(format.frameSize()) * static_cast<size_t>(idx_),
-                   static_cast<size_t>(format.frameSize()) * static_cast<size_t>(result));
+                   static_cast<char*>(payload) + static_cast<size_t>(frame_size) * static_cast<size_t>(idx_),
+                   static_cast<size_t>(frame_size) * static_cast<size_t>(result));
 
         idx_ += result;
         // logd << ", new idx: " << idx << ", result: " << result << ", wireChunk->length: " << wireChunk->length << ", format.frameSize(): " <<
@@ -113,6 +118,9 @@ public:
     /// @return start time of the current frame
     chronos::time_point_clk start() const override
     {
+        if (format.rate() == 0)
+            return chronos::time_point_clk(chronos::sec(timestamp.sec) + chronos::usec(timestamp.usec));
+
         return chronos::time_point_clk(chronos::sec(timestamp.sec) + chronos::usec(timestamp.usec) +
                                        chronos::usec(static_cast<chronos::usec::rep>(1000000. * ((double)idx_ / (double)format.rate()))));
     }
@@ -127,6 +135,9 @@ public:
     template <typename T>
     inline T duration() const
     {
+        if (format.rate() == 0)
+            return std::chrono::duration_cast<T>(chronos::nsec(0));
+
         return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000 * getFrameCount() / format.msRate())));
     }
 
@@ -141,6 +152,9 @@ public:
     /// Set the @p frame_count, reserve memory
     void setFrameCount(int frame_count)
     {
+        if (frame_count < 0)
+            frame_count = 0;
+
         auto new_size = format.frameSize() * frame_count;
         payload = static_cast<char*>(realloc(payload, new_size));
         payloadSize = new_size;
@@ -149,6 +163,9 @@ public:
     /// @return duration of this chunk in [ms]
     double durationMs() const
     {
+        if (format.rate() == 0)
+            return 0.;
+
         return static_cast<double>(getFrameCount()) / format.msRate();
     }
 
@@ -156,6 +173,9 @@ public:
     template <typename T>
     inline T durationLeft() const
     {
+        if (format.rate() == 0)
+            return std::chrono::duration_cast<T>(chronos::nsec(0));
+
         return std::chrono::duration_cast<T>(chronos::nsec(static_cast<chronos::nsec::rep>(1000000 * (getFrameCount() - idx_) / format.msRate())));
     }
 
@@ -168,13 +188,19 @@ public:
     /// @return number of frames
     inline uint32_t getFrameCount() const
     {
-        return (payloadSize / format.frameSize());
+        const auto frame_size = format.frameSize();
+        if (frame_size == 0)
+            return 0;
+        return (payloadSize / frame_size);
     }
 
     /// @return number of samples
     inline uint32_t getSampleCount() const
     {
-        return (payloadSize / format.sampleSize());
+        const auto sample_size = format.sampleSize();
+        if (sample_size == 0)
+            return 0;
+        return (payloadSize / sample_size);
     }
 
     /// Sample format of this chunk

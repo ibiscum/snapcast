@@ -31,16 +31,17 @@
 // standard headers
 #include <algorithm>
 #include <array>
+#include <cctype>
 
 
-static std::string base64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-                                  "abcdefghijklmnopqrstuvwxyz"
-                                  "0123456789+/";
+static const std::string base64_chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                                        "abcdefghijklmnopqrstuvwxyz"
+                                        "0123456789+/";
 
 
 static inline bool is_base64(unsigned char c)
 {
-    return ((isalnum(c) != 0) || (c == '+') || (c == '/'));
+    return ((std::isalnum(c) != 0) || (c == '+') || (c == '/'));
 }
 
 std::string base64_encode(const unsigned char* bytes_to_encode, size_t in_len)

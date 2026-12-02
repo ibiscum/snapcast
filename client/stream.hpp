@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -60,12 +60,12 @@ public:
     /// @param[out] outputBuffer the buffer to be filled with PCM data
     /// @param outputBufferDacTime the duration until the PCM chunk will be audible
     /// @param frames the number of requested frames to be copied into outputBuffer
-    /// @return true if a chunk was available and successfully copied to outputBuffer
+    /// @return true if outputBuffer was filled with stream-aligned output (audio, optionally with leading silence during sync)
     bool getPlayerChunk(void* outputBuffer, const chronos::usec& outputBufferDacTime, uint32_t frames);
 
     /// Try to get a player chunk and fill the buffer with silence if it fails
     /// @sa getPlayerChunk
-    /// @return true if a chunk was available and successfully copied to outputBuffer, else false and outputBuffer is filled with silence
+    /// @return true if getPlayerChunk succeeded, else false and outputBuffer is filled with silence
     bool getPlayerChunkOrSilence(void* outputBuffer, const chronos::usec& outputBufferDacTime, uint32_t frames);
 
     /// "Server buffer": playout latency, e.g. 1000ms
@@ -77,7 +77,7 @@ public:
         return format_;
     }
 
-    /// @return if chunk was avabilable within @p timeout
+    /// @return if chunk was available within @p timeout
     bool waitForChunk(const std::chrono::milliseconds& timeout) const;
 
 private:
@@ -91,10 +91,10 @@ private:
     /// @param outputBuffer will be filled with the chunk
     /// @param frames the number of requested frames
     /// @param framesCorrection number of frames that should be added or removed.
-    ///        The function will allways return "frames" frames, but will fit "frames + framesCorrection" frames into "frames"
+    ///        The function will always return "frames" frames, but will fit "frames + framesCorrection" frames into "frames"
     ///        so if frames is 100 and framesCorrection is 2, 102 frames will be read from the stream and 2 frames will be removed.
     ///        This makes us "fast-forward" by 2 frames, or if framesCorrection is -3, 97 frames will be read from the stream and
-    ///        filled with 3 frames (simply by dublication), this makes us effectively slower
+    ///        filled with 3 frames (simply by duplication), this makes us effectively slower
     /// @return the timepoint when this chunk should be audible
     chronos::time_point_clk getNextPlayerChunk(void* outputBuffer, uint32_t frames, int32_t framesCorrection);
 

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -27,6 +27,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <utility>
 
 
 namespace msg
@@ -47,10 +48,59 @@ public:
     }
 
     /// c'tor
-    WireChunk(const WireChunk& wireChunk) : BaseMessage(message_type::kWireChunk), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize)
+    WireChunk(const WireChunk& wireChunk) : BaseMessage(wireChunk), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize), payload(nullptr)
     {
-        payload = static_cast<char*>(malloc(payloadSize));
-        memcpy(payload, wireChunk.payload, payloadSize);
+        if ((payloadSize > 0) && (wireChunk.payload != nullptr))
+        {
+            payload = static_cast<char*>(malloc(payloadSize * sizeof(char)));
+            if (payload != nullptr)
+                memcpy(payload, wireChunk.payload, payloadSize);
+        }
+    }
+
+    WireChunk& operator=(const WireChunk& wireChunk)
+    {
+        if (this == &wireChunk)
+            return *this;
+
+        BaseMessage::operator=(wireChunk);
+        timestamp = wireChunk.timestamp;
+
+        char* new_payload = nullptr;
+        if ((wireChunk.payloadSize > 0) && (wireChunk.payload != nullptr))
+        {
+            new_payload = static_cast<char*>(malloc(wireChunk.payloadSize * sizeof(char)));
+            if (new_payload != nullptr)
+                memcpy(new_payload, wireChunk.payload, wireChunk.payloadSize);
+        }
+
+        free(payload);
+        payload = new_payload;
+        payloadSize = wireChunk.payloadSize;
+        return *this;
+    }
+
+    /// move c'tor
+    WireChunk(WireChunk&& wireChunk) noexcept
+        : BaseMessage(std::move(wireChunk)), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize), payload(wireChunk.payload)
+    {
+        wireChunk.payloadSize = 0;
+        wireChunk.payload = nullptr;
+    }
+
+    WireChunk& operator=(WireChunk&& wireChunk) noexcept
+    {
+        if (this == &wireChunk)
+            return *this;
+
+        BaseMessage::operator=(std::move(wireChunk));
+        timestamp = wireChunk.timestamp;
+        free(payload);
+        payloadSize = wireChunk.payloadSize;
+        payload = wireChunk.payload;
+        wireChunk.payloadSize = 0;
+        wireChunk.payload = nullptr;
+        return *this;
     }
 
     /// d'tor

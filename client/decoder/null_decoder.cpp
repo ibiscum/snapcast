@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -20,6 +20,7 @@
 #include "null_decoder.hpp"
 
 // local headers
+#include "common/snap_exception.hpp"
 
 // 3rd party headers
 
@@ -34,15 +35,18 @@ NullDecoder::NullDecoder() : Decoder()
 }
 
 
-bool NullDecoder::decode(msg::PcmChunk* /*chunk*/)
+bool NullDecoder::decode(msg::PcmChunk* chunk)
 {
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
     return true;
 }
 
 
 SampleFormat NullDecoder::setHeader(msg::CodecHeader* chunk)
 {
-    std::ignore = chunk;
+    if (chunk == nullptr)
+        throw SnapException("chunk must not be nullptr");
     return {48000, 16, 2};
 }
 

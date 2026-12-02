@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -110,15 +110,21 @@ void do_chown(const std::string& file_path, const std::string& user_name, const 
 
 int mkdirRecursive(const char* path, mode_t mode)
 {
+    if (path == nullptr)
+        return -1;
+
     std::vector<std::string> pathes = utils::string::split(path, '/');
-    std::stringstream ss;
+    std::filesystem::path current_path;
+    if ((path[0] == '/') || (path[0] == std::filesystem::path::preferred_separator))
+        current_path = std::filesystem::path("/");
+
     int res = 0;
     for (const auto& p : pathes)
     {
         if (p.empty())
             continue;
-        ss << "/" << p;
-        res = mkdir(ss.str().c_str(), mode);
+        current_path /= p;
+        res = mkdir(current_path.c_str(), mode);
         if ((res != 0) && (errno != EEXIST))
             return res;
     }

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -29,9 +29,8 @@
 // 3rd party headers
 
 // standard headers
-
-
-using namespace std::chrono_literals;
+#include <functional>
+#include <vector>
 
 /// Forwards PCM data to the audio player
 /**
@@ -45,7 +44,7 @@ class Controller
 public:
     /// c'tor
     Controller(boost::asio::io_context& io_context, const ClientSettings& settings);
-    /// Start thw work
+    /// Start the work
     void start();
     // void stop();
     /// @return list of supported audio backends

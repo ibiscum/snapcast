@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -21,16 +21,18 @@
 
 
 // standard headers
+#include <iterator>
 #include <map>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 
 namespace utils::string
 {
 
-/// Check of text matches pattern, with pattern containing '*' wildcards
+/// Check if text matches pattern, with pattern containing '*' wildcards
 bool wildcardMatch(const std::string& pattern, const std::string& text);
 
 /// trim from start
@@ -74,8 +76,8 @@ std::string split_left(const std::string& s, char delim, std::string& right);
 /// @return the left part
 std::string split_right(const std::string& s, char delim, std::string& right);
 
-/// Split string @p s at @p delim and return the splitted list in @p elems
-/// @return list of splitted strings
+/// Split string @p s at @p delim and return the split list in @p elems
+/// @return list of split strings
 std::vector<std::string>& split(const std::string& s, char delim, std::vector<std::string>& elems);
 
 /// @return resulting list of strings by splitting @p s at @p delim

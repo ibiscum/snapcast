@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,21 +22,83 @@
 // local headers
 #include "message.hpp"
 
+// standard headers
+#include <cstdlib>
+#include <cstring>
+#include <utility>
+
 namespace msg
 {
 
 /**
- * Codec dependend header of encoded data stream
+ * Codec dependent header of encoded data stream
  */
 class CodecHeader : public BaseMessage
 {
 public:
-    /// c'tor taking the @p codec_name and @p site of the payload
+    /// c'tor taking the @p codec_name and @p size of the payload
     explicit CodecHeader(const std::string& codec_name = "", uint32_t size = 0)
         : BaseMessage(message_type::kCodecHeader), payloadSize(size), payload(nullptr), codec(codec_name)
     {
         if (size > 0)
             payload = static_cast<char*>(malloc(size * sizeof(char)));
+    }
+
+    /// c'tor
+    CodecHeader(const CodecHeader& other) : BaseMessage(other), payloadSize(other.payloadSize), payload(nullptr), codec(other.codec)
+    {
+        if ((payloadSize > 0) && (other.payload != nullptr))
+        {
+            payload = static_cast<char*>(malloc(payloadSize * sizeof(char)));
+            if (payload != nullptr)
+                memcpy(payload, other.payload, payloadSize);
+        }
+    }
+
+    CodecHeader& operator=(const CodecHeader& other)
+    {
+        if (this == &other)
+            return *this;
+
+        BaseMessage::operator=(other);
+        codec = other.codec;
+
+        char* new_payload = nullptr;
+        if ((other.payloadSize > 0) && (other.payload != nullptr))
+        {
+            new_payload = static_cast<char*>(malloc(other.payloadSize * sizeof(char)));
+            if (new_payload != nullptr)
+                memcpy(new_payload, other.payload, other.payloadSize);
+        }
+
+        free(payload);
+        payload = new_payload;
+        payloadSize = other.payloadSize;
+
+        return *this;
+    }
+
+    /// move c'tor
+    CodecHeader(CodecHeader&& other) noexcept
+        : BaseMessage(std::move(other)), payloadSize(other.payloadSize), payload(other.payload), codec(std::move(other.codec))
+    {
+        other.payloadSize = 0;
+        other.payload = nullptr;
+    }
+
+    CodecHeader& operator=(CodecHeader&& other) noexcept
+    {
+        if (this == &other)
+            return *this;
+
+        BaseMessage::operator=(std::move(other));
+        codec = std::move(other.codec);
+        free(payload);
+        payloadSize = other.payloadSize;
+        payload = other.payload;
+        other.payloadSize = 0;
+        other.payload = nullptr;
+        return *this;
     }
 
     /// d'tor

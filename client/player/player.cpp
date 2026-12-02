@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -229,9 +229,20 @@ void Player::setVolume(const Volume& volume)
             }
         }
         if (mode == "poly")
+        {
             setVolume_poly(volume.volume, (dparam < 0) ? 3. : dparam);
+        }
+        else if (mode.empty() || mode == "exp")
+        {
+            double base = (dparam < 0) ? 10. : dparam;
+            if (base <= 0. || base == 1.)
+                throw SnapException("Invalid exp mixer base: " + cpt::to_string(base) + ", expected > 0 and != 1");
+            setVolume_exp(volume.volume, base);
+        }
         else
-            setVolume_exp(volume.volume, (dparam < 0) ? 10. : dparam);
+        {
+            throw SnapException("Invalid software mixer mode: " + mode + ", expected 'exp' or 'poly'");
+        }
     }
     else if (settings_.mixer.mode == ClientSettings::Mixer::Mode::script)
     {

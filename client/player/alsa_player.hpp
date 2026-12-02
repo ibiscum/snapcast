@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -60,7 +60,7 @@ protected:
     bool needsThread() const override;
 
 private:
-    /// initialize alsa and the mixer (if neccessary)
+    /// initialize alsa and the mixer (if necessary)
     void initAlsa();
     /// free alsa and optionally the mixer
     /// @param uninit_mixer free the mixer

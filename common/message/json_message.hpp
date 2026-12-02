@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,6 +22,9 @@
 // local headers
 #include "common/json.hpp"
 #include "message.hpp"
+
+// standard headers
+#include <string>
 
 
 using json = nlohmann::json;
@@ -74,7 +77,7 @@ protected:
                 return def;
             return msg[what].get<T>();
         }
-        catch (...)
+        catch (const json::exception&)
         {
             return def;
         }

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -65,7 +65,25 @@ void PendingRequest::setValue(std::unique_ptr<msg::BaseMessage> value)
     {
         timer_.cancel();
         if (handler_)
-            handler_({}, std::move(val));
+        {
+            auto handler = std::move(handler_);
+            handler_ = nullptr;
+            handler({}, std::move(val));
+        }
+    });
+}
+
+void PendingRequest::setError(const boost::system::error_code& ec)
+{
+    boost::asio::post(strand_, [this, self = shared_from_this(), ec]()
+    {
+        timer_.cancel();
+        if (handler_)
+        {
+            auto handler = std::move(handler_);
+            handler_ = nullptr;
+            handler(ec, nullptr);
+        }
     });
 }
 
@@ -242,18 +260,31 @@ void ClientConnection::sendRequest(const msg::message_ptr& message, const chrono
         pending_requests_.erase(
             std::remove_if(pending_requests_.begin(), pending_requests_.end(), [](const std::weak_ptr<PendingRequest>& request) { return request.expired(); }),
             pending_requests_.end());
-        unique_ptr<msg::BaseMessage> response(nullptr);
         static constexpr uint16_t max_req_id = 10000;
         if (++reqId_ >= max_req_id)
             reqId_ = 1;
         message->id = reqId_;
         auto request = make_shared<PendingRequest>(strand_, reqId_, handler);
+        const auto request_id = reqId_;
         pending_requests_.push_back(request);
         request->startTimer(timeout);
-        send(message, [handler](const boost::system::error_code& ec)
+        std::weak_ptr<PendingRequest> weak_request = request;
+        send(message, [this, weak_request, request_id](const boost::system::error_code& ec)
         {
             if (ec)
-                handler(ec, nullptr);
+            {
+                if (auto request = weak_request.lock())
+                    request->setError(ec);
+
+                pending_requests_.erase(std::remove_if(pending_requests_.begin(), pending_requests_.end(),
+                                                       [request_id](const std::weak_ptr<PendingRequest>& pending_request)
+                {
+                    if (auto req = pending_request.lock())
+                        return req->id() == request_id;
+                    return true;
+                }),
+                                        pending_requests_.end());
+            }
         });
     });
 }
@@ -504,14 +535,40 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
             return;
         }
 
-        buffer_.consume(bytes_transferred);
+        if (bytes_transferred < base_msg_size_)
+        {
+            LOG(ERROR, LOG_TAG) << "Received short websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
-        auto* data = static_cast<char*>(buffer_.data().data());
-        base_message_.deserialize(data);
+        auto* data = boost::asio::buffer_cast<const char*>(buffer_.data());
+        if (!data)
+        {
+            LOG(ERROR, LOG_TAG) << "Failed to get websocket payload buffer\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
+        base_message_.deserialize(const_cast<char*>(data));
         base_message_.received = now;
+        const auto expected_size = base_msg_size_ + static_cast<size_t>(base_message_.size);
+        if (base_message_.type > message_type::kLast || base_message_.size > msg::max_size || expected_size != bytes_transferred)
+        {
+            LOG(ERROR, LOG_TAG) << "Invalid websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
+                                << ", bytes=" << bytes_transferred << ", expected=" << expected_size << "\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
-        auto response = msg::factory::createMessage(base_message_, data + base_msg_size_);
+        auto response = msg::factory::createMessage(base_message_, const_cast<char*>(data + base_msg_size_));
+        buffer_.consume(bytes_transferred);
         if (!response)
             LOG(WARNING, LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
         else
@@ -661,14 +718,40 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
             return;
         }
 
-        buffer_.consume(bytes_transferred);
+        if (bytes_transferred < base_msg_size_)
+        {
+            LOG(ERROR, LOG_TAG) << "Received short secure websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
-        auto* data = static_cast<char*>(buffer_.data().data());
-        base_message_.deserialize(data);
+        auto* data = boost::asio::buffer_cast<const char*>(buffer_.data());
+        if (!data)
+        {
+            LOG(ERROR, LOG_TAG) << "Failed to get secure websocket payload buffer\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
+        base_message_.deserialize(const_cast<char*>(data));
         base_message_.received = now;
+        const auto expected_size = base_msg_size_ + static_cast<size_t>(base_message_.size);
+        if (base_message_.type > message_type::kLast || base_message_.size > msg::max_size || expected_size != bytes_transferred)
+        {
+            LOG(ERROR, LOG_TAG) << "Invalid secure websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
+                                << ", bytes=" << bytes_transferred << ", expected=" << expected_size << "\n";
+            buffer_.consume(bytes_transferred);
+            if (handler)
+                handler(boost::asio::error::invalid_argument, nullptr);
+            return;
+        }
 
-        auto response = msg::factory::createMessage(base_message_, data + base_msg_size_);
+        auto response = msg::factory::createMessage(base_message_, const_cast<char*>(data + base_msg_size_));
+        buffer_.consume(bytes_transferred);
         if (!response)
             LOG(WARNING, LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
         else

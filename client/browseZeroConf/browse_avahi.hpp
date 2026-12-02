@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -42,14 +42,16 @@ public:
 
 private:
     void cleanUp();
-    static void resolve_callback(AvahiServiceResolver* r, AVAHI_GCC_UNUSED AvahiIfIndex interface, AVAHI_GCC_UNUSED AvahiProtocol protocol,
+    static void resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interface, AvahiProtocol protocol,
                                  AvahiResolverEvent event, const char* name, const char* type, const char* domain, const char* host_name,
                                  const AvahiAddress* address, uint16_t port, AvahiStringList* txt, AvahiLookupResultFlags flags,
                                  AVAHI_GCC_UNUSED void* userdata);
     static void browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface, AvahiProtocol protocol, AvahiBrowserEvent event, const char* name,
                                 const char* type, const char* domain, AVAHI_GCC_UNUSED AvahiLookupResultFlags flags, void* userdata);
-    static void client_callback(AvahiClient* c, AvahiClientState state, AVAHI_GCC_UNUSED void* userdata);
+    static void client_callback(AvahiClient* c, AvahiClientState state, void* userdata);
+    AvahiSimplePoll* simple_poll_;
     AvahiClient* client_;
     mDNSResult result_;
     AvahiServiceBrowser* sb_;
+    bool browse_failed_;
 };
