@@ -20,6 +20,7 @@
 
 
 // standard headers
+#include <cstdint>
 #include <system_error>
 
 
@@ -29,7 +30,7 @@
 // http://blog.think-async.com/2010/04/system-error-support-in-c0x-part-5.html
 
 
-enum class ControlErrc
+enum class ControlErrc : int16_t
 {
     success = 0,
 

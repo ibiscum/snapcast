@@ -51,7 +51,7 @@ private:
     static void client_callback(AvahiClient* c, AvahiClientState state, AVAHI_GCC_UNUSED void* userdata);
     void create_services(AvahiClient* c);
     void poll();
-    AvahiClient* client_;
+    AvahiClient* client_{nullptr};
     std::vector<mDNSService> services_;
     boost::asio::steady_timer timer_;
 };

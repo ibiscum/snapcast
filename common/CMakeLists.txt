@@ -10,9 +10,10 @@ if(SOXR_FOUND)
 endif(SOXR_FOUND)
 
 add_library(common STATIC ${SOURCES})
+target_link_libraries(common PUBLIC nlohmann_json::nlohmann_json)
 
 if(ANDROID)
-  target_link_libraries(common soxr::soxr)
+  target_link_libraries(common PRIVATE soxr::soxr)
 elseif(SOXR_FOUND)
-  target_link_libraries(common ${SOXR_LIBRARIES})
+  target_link_libraries(common PRIVATE ${SOXR_LIBRARIES})
 endif()

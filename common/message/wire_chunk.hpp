@@ -48,7 +48,7 @@ public:
     }
 
     /// c'tor
-    WireChunk(const WireChunk& wireChunk) : BaseMessage(wireChunk), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize), payload(nullptr)
+    WireChunk(const WireChunk& wireChunk) : BaseMessage(wireChunk), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize)
     {
         if ((payloadSize > 0) && (wireChunk.payload != nullptr))
         {
@@ -85,7 +85,7 @@ public:
 
     /// move c'tor
     WireChunk(WireChunk&& wireChunk) noexcept
-        : BaseMessage(std::move(wireChunk)), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize), payload(wireChunk.payload)
+        : BaseMessage(wireChunk), timestamp(wireChunk.timestamp), payloadSize(wireChunk.payloadSize), payload(wireChunk.payload)
     {
         wireChunk.payloadSize = 0;
         wireChunk.payload = nullptr;
@@ -99,7 +99,7 @@ public:
         if (this == &wireChunk)
             return *this;
 
-        BaseMessage::operator=(std::move(wireChunk));
+        BaseMessage::operator=(wireChunk);
         timestamp = wireChunk.timestamp;
         free(payload);
         payloadSize = wireChunk.payloadSize;

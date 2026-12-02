@@ -23,7 +23,7 @@
 #include <string>
 
 /// IP versions IPv4 and IPv6
-enum class IPVersion
+enum class IPVersion : uint8_t
 {
     IPv4 = 0, ///< IPv4
     IPv6 = 1  ///< IPv6

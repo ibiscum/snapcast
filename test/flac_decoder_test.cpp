@@ -28,6 +28,7 @@
 
 // standard headers
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -39,7 +40,7 @@ using namespace std;
 namespace flac_mock
 {
 
-enum class Scenario
+enum class Scenario : uint8_t
 {
     ok,
     new_fails,

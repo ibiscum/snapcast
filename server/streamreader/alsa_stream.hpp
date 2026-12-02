@@ -54,8 +54,8 @@ private:
     void uninitAlsa();
 
 
-    snd_pcm_t* handle_;
-    bool first_;
+    snd_pcm_t* handle_{nullptr};
+    bool first_{true};
     std::chrono::time_point<std::chrono::steady_clock> nextTick_;
     boost::asio::steady_timer read_timer_;
     std::string device_;
@@ -63,7 +63,7 @@ private:
     std::string lastException_;
 
     /// send silent chunks to clients
-    bool send_silence_;
+    bool send_silence_{false};
     /// silence duration before switching the stream to idle
     std::chrono::milliseconds idle_threshold_;
 };

@@ -28,7 +28,7 @@
 
 TEST_CASE("base64 encodes and decodes canonical examples")
 {
-    CHECK(base64_encode("") == "");
+    CHECK(base64_encode("").empty());
     CHECK(base64_encode("f") == "Zg==");
     CHECK(base64_encode("fo") == "Zm8=");
     CHECK(base64_encode("foo") == "Zm9v");

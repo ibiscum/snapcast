@@ -26,6 +26,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 // standard headers
+#include <cstdint>
 #include <cstring>
 #include <string>
 
@@ -57,7 +58,7 @@ struct AvahiServiceResolver
 namespace avahi_mock
 {
 
-enum class Scenario
+enum class Scenario : uint8_t
 {
     none,
     resolver_found,
@@ -262,7 +263,7 @@ AvahiServiceResolver* avahi_service_resolver_new(AvahiClient* client, AvahiIfInd
     AvahiAddress address{};
     const auto event = (mock.scenario == avahi_mock::Scenario::resolver_failure) ? AVAHI_RESOLVER_FAILURE : AVAHI_RESOLVER_FOUND;
     callback(resolver, interface, protocol, event, name, type, domain, mock.resolved_host.c_str(), &address, mock.resolved_port, nullptr,
-             static_cast<AvahiLookupResultFlags>(0), userdata);
+             AVAHI_LOOKUP_RESULT_CACHED, userdata);
 
     return resolver;
 }

@@ -21,7 +21,7 @@
 
 // local headers
 #include "common/error_code.hpp"
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 #include "common/message/codec_header.hpp"
 #include "common/sample_format.hpp"
 #include "common/stream_uri.hpp"
@@ -239,13 +239,13 @@ protected:
     /// Sampleformat of this stream
     SampleFormat sampleFormat_;
     /// Chunk read duration
-    size_t chunk_ms_;
+    size_t chunk_ms_{0};
     /// Encoder (PCM, flac, vorbus, opus)
     std::unique_ptr<encoder::Encoder> encoder_;
     /// Name of this stream
     std::string name_;
     /// Stream state
-    std::atomic<ReaderState> state_;
+    std::atomic<ReaderState> state_{ReaderState::kUnknown};
     /// Stream properies
     Properties properties_;
     /// Server settings
@@ -253,7 +253,7 @@ protected:
     /// Stream controller (play, pause, next, ...)
     std::unique_ptr<StreamControl> stream_ctrl_;
     /// Id of the last request sent to the stream controller
-    std::atomic<int> req_id_;
+    std::atomic<int> req_id_{0};
     /// Property poll timer
     boost::asio::steady_timer property_timer_;
     /// Protect properties

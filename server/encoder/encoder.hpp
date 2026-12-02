@@ -27,6 +27,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 
 namespace encoder
@@ -44,7 +45,7 @@ public:
     using OnEncodedCallback = std::function<void(const Encoder&, std::shared_ptr<msg::PcmChunk>, double)>;
 
     /// c'tor
-    /// Codec options (E.g. compression level) are passed as string and are codec dependend
+    /// Codec options (E.g. compression level) are passed as string and are codec dependent
     explicit Encoder(std::string codecOptions = "") : headerChunk_(nullptr), codecOptions_(std::move(codecOptions))
     {
     }
@@ -57,7 +58,7 @@ public:
     {
         if (codecOptions_.empty())
             codecOptions_ = getDefaultOptions();
-        encoded_callback_ = callback;
+        encoded_callback_ = std::move(callback);
         sampleFormat_ = format;
         initEncoder();
     }

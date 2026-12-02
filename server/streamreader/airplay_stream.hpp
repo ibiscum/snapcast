@@ -66,7 +66,7 @@ private:
     std::string buf_;
     /// set whenever metadata_ has changed
     Metadata meta_;
-    bool metadata_dirty_;
+    bool metadata_dirty_{false};
 #endif
 
     void pipeReadLine();
@@ -86,7 +86,7 @@ private:
     void onStderrMsg(const std::string& line) override;
     void initExeAndPath(const std::string& filename) override;
 
-    size_t port_;
+    size_t port_{0};
     std::string pipePath_;
     std::string params_wo_port_;
     std::unique_ptr<boost::asio::posix::stream_descriptor> pipe_fd_;

@@ -23,7 +23,7 @@
 #define JSON_RPC_HPP
 
 // nlohmann-json
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 
 // standard headers
 #include <cstring>

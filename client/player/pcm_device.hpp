@@ -26,7 +26,7 @@ namespace player
 {
 
 /// Name of the default audio device
-static constexpr char DEFAULT_DEVICE[] = "default";
+static constexpr const char* DEFAULT_DEVICE = "default";
 
 /// DAC identifier
 struct PcmDevice

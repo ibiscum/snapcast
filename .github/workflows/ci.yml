@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat cppcheck clang-tidy clang-tools libboost-dev \
+          avahi-daemon ccache expat cppcheck clang-tidy clang-tools libboost-dev nlohmann-json3-dev \
           libpipewire-0.3-dev
       - name: configure
         run: |
@@ -57,7 +57,9 @@ jobs:
               --suppress=*:${{ github.workspace }}/build/* \
               2>&1 | tee build/analysis.log
           else
-            run-clang-tidy -j "$(nproc)" -p build -header-filter='.*' \
+            run-clang-tidy -j "$(nproc)" -p build \
+              -header-filter="^${{ github.workspace }}/(client|server/(encoder|streamreader|publishZeroConf)|common/(message|utils|time_defs|sample_format|stream_uri|base64|error_code)|test)/" \
+              "^${{ github.workspace }}/(client|server|common|test)/.*\\.cpp$" \
               2>&1 | tee build/analysis.log
           fi
       - name: evaluate
@@ -124,7 +126,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat catch2 libboost-dev \
+          avahi-daemon ccache expat catch2 libboost-dev nlohmann-json3-dev \
           libpipewire-0.3-dev
       - name: cache ccache
         id: cache-ccache
@@ -196,7 +198,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libjack-dev libavahi-client-dev libssl-dev libsdl2-dev \
-          avahi-daemon ccache expat libboost-dev \
+          avahi-daemon ccache expat libboost-dev nlohmann-json3-dev \
           libpipewire-0.3-dev
       - name: cache ccache
         id: cache-ccache

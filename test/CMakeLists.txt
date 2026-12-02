@@ -29,6 +29,9 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/server/streamreader/control_error.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/properties.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/metadata.cpp
+    ${CMAKE_SOURCE_DIR}/server/encoder/encoder_factory.cpp
+    ${CMAKE_SOURCE_DIR}/server/encoder/null_encoder.cpp
+    ${CMAKE_SOURCE_DIR}/server/encoder/pcm_encoder.cpp
     ${CMAKE_SOURCE_DIR}/client/decoder/null_decoder.cpp
     ${CMAKE_SOURCE_DIR}/client/decoder/pcm_decoder.cpp
     ${CMAKE_SOURCE_DIR}/client/client_connection.cpp
@@ -44,6 +47,8 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/daemon_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/double_buffer_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/endian_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/encoder_factory_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/encoder_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/error_code_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/error_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/file_utils_test.cpp
@@ -95,6 +100,9 @@ if(FLAC_FOUND)
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/decoder/flac_decoder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/flac_decoder_test.cpp)
+  list(APPEND TEST_LIBRARIES ${FLAC_LIBRARIES})
+  include_directories(${FLAC_INCLUDE_DIRS})
+  link_directories(${FLAC_LIBRARY_DIRS})
 endif()
 
 if(OGG_FOUND)
@@ -124,6 +132,30 @@ if(OPUS_FOUND)
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/decoder/opus_decoder.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/opus_decoder_test.cpp)
+  list(APPEND TEST_LIBRARIES ${OPUS_LIBRARIES})
+  include_directories(${OPUS_INCLUDE_DIRS})
+  link_directories(${OPUS_LIBRARY_DIRS})
+endif()
+
+if(OGG_FOUND
+   AND VORBIS_FOUND
+   AND VORBISENC_FOUND)
+  list(APPEND TEST_SOURCES ${CMAKE_SOURCE_DIR}/server/encoder/ogg_encoder.cpp)
+  list(APPEND TEST_LIBRARIES ${VORBIS_LIBRARIES} ${VORBISENC_LIBRARIES}
+       ${OGG_LIBRARIES})
+  include_directories(${OGG_INCLUDE_DIRS} ${VORBIS_INCLUDE_DIRS}
+                      ${VORBISENC_INCLUDE_DIRS})
+  link_directories(${VORBIS_LIBRARY_DIRS})
+  link_directories(${VORBISENC_LIBRARY_DIRS})
+  link_directories(${OGG_LIBRARY_DIRS})
+endif()
+
+if(FLAC_FOUND)
+  list(APPEND TEST_SOURCES ${CMAKE_SOURCE_DIR}/server/encoder/flac_encoder.cpp)
+endif()
+
+if(OPUS_FOUND)
+  list(APPEND TEST_SOURCES ${CMAKE_SOURCE_DIR}/server/encoder/opus_encoder.cpp)
 endif()
 
 find_package(OpenSSL REQUIRED)

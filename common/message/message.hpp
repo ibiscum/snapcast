@@ -57,7 +57,7 @@ struct membuf : public std::basic_streambuf<char>
 };
 
 /// Message type enums
-enum class message_type : uint16_t
+enum class message_type : uint8_t
 {
     kBase = 0,
     kCodecHeader = 1,
@@ -265,7 +265,7 @@ protected:
     /// serialize a const char* @p val to @p stream
     void writeVal(std::ostream& stream, const char& val) const
     {
-        stream.write(reinterpret_cast<const char*>(&val), sizeof(char));
+        stream.write(&val, sizeof(char));
     }
 
     /// serialize an uint16 @p val to @p stream
@@ -329,7 +329,7 @@ protected:
     /// Deserialize a char @p val from @p stream
     void readVal(std::istream& stream, char& val) const
     {
-        stream.read(reinterpret_cast<char*>(&val), sizeof(char));
+        stream.read(&val, sizeof(char));
     }
 
     /// Deserialize an uint16 @p val from @p stream
@@ -343,8 +343,9 @@ protected:
     /// Deserialize a message_type @p val from @p stream
     void readVal(std::istream& stream, message_type& val) const
     {
-        stream.read(reinterpret_cast<char*>(&val), sizeof(uint16_t));
-        val = static_cast<message_type>(SWAP_16(static_cast<uint16_t>(val)));
+        uint16_t wire_type = 0;
+        stream.read(reinterpret_cast<char*>(&wire_type), sizeof(uint16_t));
+        val = static_cast<message_type>(SWAP_16(wire_type));
     }
 
     /// Deserialize an int16 @p val from @p stream

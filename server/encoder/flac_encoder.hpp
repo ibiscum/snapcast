@@ -48,19 +48,19 @@ public:
     std::string name() const override;
 
     /// FLAC write callback
-    FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder* encoder, const FLAC__byte buffer[], size_t bytes, unsigned samples,
+    FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder* encoder, const FLAC__byte* buffer, size_t bytes, unsigned samples,
                                                   unsigned current_frame);
 
 private:
     void initEncoder() override;
 
-    FLAC__StreamEncoder* encoder_;
-    std::array<FLAC__StreamMetadata*, 2> metadata_;
+    FLAC__StreamEncoder* encoder_{nullptr};
+    std::array<FLAC__StreamMetadata*, 2> metadata_{nullptr, nullptr};
 
-    FLAC__int32* pcmBuffer_;
-    int pcmBufferSize_;
+    FLAC__int32* pcmBuffer_{nullptr};
+    int pcmBufferSize_{0};
 
-    size_t encodedSamples_;
+    size_t encodedSamples_{0};
     std::shared_ptr<msg::PcmChunk> flacChunk_;
 };
 

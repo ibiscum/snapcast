@@ -115,7 +115,7 @@ int mkdirRecursive(const char* path, mode_t mode)
 
     std::vector<std::string> pathes = utils::string::split(path, '/');
     std::filesystem::path current_path;
-    if ((path[0] == '/') || (path[0] == std::filesystem::path::preferred_separator))
+    if (path[0] == '/')
         current_path = std::filesystem::path("/");
 
     int res = 0;

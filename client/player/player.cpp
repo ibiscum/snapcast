@@ -52,7 +52,7 @@ namespace player
 static constexpr auto LOG_TAG = "Player";
 
 Player::Player(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
-    : io_context_(io_context), active_(false), stream_(std::move(stream)), settings_(settings), volCorrection_(1.0)
+    : io_context_(io_context), stream_(std::move(stream)), settings_(settings)
 {
     string sharing_mode;
     switch (settings_.sharing_mode)

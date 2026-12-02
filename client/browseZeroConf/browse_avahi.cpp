@@ -30,11 +30,6 @@
 static constexpr auto LOG_TAG = "Avahi";
 
 
-BrowseAvahi::BrowseAvahi() : simple_poll_(nullptr), client_(nullptr), sb_(nullptr), browse_failed_(false)
-{
-}
-
-
 BrowseAvahi::~BrowseAvahi()
 {
     cleanUp();

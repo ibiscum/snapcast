@@ -37,21 +37,21 @@ Note for CI: the GitHub Actions workflow uses CMake CONFIG mode (`find_package(B
 
 ```sh
 sudo apt-get install build-essential cmake cmake-format ccache ninja-build
-sudo apt-get install alsa-utils avahi-daemon libasound2-dev libavahi-client-dev libboost-dev libexpat1-dev libflac-dev libjack-dev libopus-dev libpulse-dev libsoxr-dev libssl-dev libvorbis-dev libvorbisidec-dev
+sudo apt-get install alsa-utils avahi-daemon libasound2-dev libavahi-client-dev libboost-dev libexpat1-dev libflac-dev libjack-dev libopus-dev libpulse-dev libsoxr-dev libssl-dev libvorbis-dev libvorbisidec-dev nlohmann-json3-dev
 ```
 
 ### For Arch derivatives
 
 ```sh
 sudo pacman -S base-devel cmake
-sudo pacman -S alsa-lib avahi libvorbis opus-dev flac libsoxr alsa-utils boost expat openssl
+sudo pacman -S alsa-lib avahi libvorbis opus-dev flac libsoxr alsa-utils boost expat openssl nlohmann-json
 ```
 
 ### For Fedora (and probably RHEL, CentOS, & Scientific Linux, but untested)
 
 ```sh
 sudo dnf install @development-tools gcc-c++ libstdc++-static libatomic cmake ccache ninja-build
-sudo dnf install alsa-lib-devel avahi-devel boost-devel expat-devel flac-devel libvorbis-devel openssl-devel opus-devel pipewire-jack-audio-connection-kit-devel pulseaudio-libs-devel soxr-devel
+sudo dnf install alsa-lib-devel avahi-devel boost-devel expat-devel flac-devel libvorbis-devel openssl-devel opus-devel pipewire-jack-audio-connection-kit-devel pulseaudio-libs-devel soxr-devel nlohmann-json-devel
 ```
 
 ### For FreeBSD
@@ -70,6 +70,7 @@ sudo pkg install alsa-lib pulseaudio cmake gmake gcc bash avahi libogg libvorbis
 
 ```sh
 brew install pkgconfig libsoxr expat flac libvorbis boost opus
+brew install nlohmann-json
 ```
 
 ## Build Snapclient and Snapserver

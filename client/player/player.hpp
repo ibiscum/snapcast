@@ -113,7 +113,7 @@ protected:
     /// asio IO context
     boost::asio::io_context& io_context_;
     /// is the player started?
-    std::atomic<bool> active_;
+    std::atomic<bool> active_{false};
     /// the played stream
     std::shared_ptr<Stream> stream_;
     /// runs the worker function if "needsThread" is true
@@ -123,7 +123,7 @@ protected:
     /// player volume
     Player::Volume volume_;
     /// current volume correction factor (according to "setVolume")
-    double volCorrection_;
+    double volCorrection_{1.0};
     /// callback for local volume changes that are reported back to the server
     volume_callback onVolumeChanged_;
     /// mutex

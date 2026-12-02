@@ -92,7 +92,7 @@ public:
         // logd << ", from: " << format.frameSize()*idx << ", to: " << format.frameSize()*idx + format.frameSize()*result;
         if (output_buffer != nullptr)
             memcpy(static_cast<char*>(output_buffer),
-                   static_cast<char*>(payload) + static_cast<size_t>(frame_size) * static_cast<size_t>(idx_),
+                   payload + static_cast<size_t>(frame_size) * static_cast<size_t>(idx_),
                    static_cast<size_t>(frame_size) * static_cast<size_t>(result));
 
         idx_ += result;
@@ -126,14 +126,14 @@ public:
     }
 
     /// @return time of the last frame
-    inline chronos::time_point_clk end() const
+    chronos::time_point_clk end() const
     {
         return start() + durationLeft<chronos::usec>();
     }
 
     /// @return duration of this chunk
     template <typename T>
-    inline T duration() const
+    T duration() const
     {
         if (format.rate() == 0)
             return std::chrono::duration_cast<T>(chronos::nsec(0));
@@ -156,7 +156,15 @@ public:
             frame_count = 0;
 
         auto new_size = format.frameSize() * frame_count;
-        payload = static_cast<char*>(realloc(payload, new_size));
+        if (new_size == 0)
+        {
+            free(payload);
+            payload = nullptr;
+        }
+        else
+        {
+            payload = static_cast<char*>(realloc(payload, new_size));
+        }
         payloadSize = new_size;
     }
 
@@ -171,7 +179,7 @@ public:
 
     /// @return time left, starting from the read pointer
     template <typename T>
-    inline T durationLeft() const
+    T durationLeft() const
     {
         if (format.rate() == 0)
             return std::chrono::duration_cast<T>(chronos::nsec(0));
@@ -180,13 +188,13 @@ public:
     }
 
     /// @return true if the read pointer is at the end
-    inline bool isEndOfChunk() const
+    bool isEndOfChunk() const
     {
         return idx_ >= getFrameCount();
     }
 
     /// @return number of frames
-    inline uint32_t getFrameCount() const
+    uint32_t getFrameCount() const
     {
         const auto frame_size = format.frameSize();
         if (frame_size == 0)
@@ -195,7 +203,7 @@ public:
     }
 
     /// @return number of samples
-    inline uint32_t getSampleCount() const
+    uint32_t getSampleCount() const
     {
         const auto sample_size = format.sampleSize();
         if (sample_size == 0)

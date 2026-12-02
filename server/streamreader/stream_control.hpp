@@ -106,7 +106,7 @@ public:
     /// c'tor
     ScriptStreamControl(const boost::asio::any_io_executor& executor, const std::filesystem::path& plugin_dir, std::string script, std::string params);
     /// d'tor
-    virtual ~ScriptStreamControl() = default;
+    ~ScriptStreamControl() override = default;
 
 private:
     /// Send a message to stdin of the process

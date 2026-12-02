@@ -120,23 +120,23 @@ private:
     std::shared_ptr<msg::PcmChunk> recent_;
     DoubleBuffer<chronos::msec::rep> latencies_;
 
-    chronos::usec::rep median_;
-    chronos::usec::rep shortMedian_;
-    time_t lastUpdate_;
-    uint32_t playedFrames_;
-    int32_t correctAfterXFrames_;
+    chronos::usec::rep median_{0};
+    chronos::usec::rep shortMedian_{0};
+    time_t lastUpdate_{0};
+    uint32_t playedFrames_{0};
+    int32_t correctAfterXFrames_{0};
     std::atomic<chronos::msec> bufferMs_;
 
     std::unique_ptr<Resampler> resampler_;
 
     std::vector<char> resample_buffer_;
     std::vector<char> read_buffer_;
-    int frame_delta_;
+    int frame_delta_{0};
     // int64_t next_us_;
 
     mutable std::mutex mutex_;
 
-    bool hard_sync_;
+    bool hard_sync_{false};
 
     /// Log "failed to get chunk" only once per second
     utils::logging::TimeConditional time_cond_;

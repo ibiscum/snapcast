@@ -39,7 +39,7 @@ namespace encoder
 static constexpr auto LOG_TAG = "OggEnc";
 
 
-OggEncoder::OggEncoder(std::string codecOptions) : Encoder(std::move(codecOptions)), lastGranulepos_(0)
+OggEncoder::OggEncoder(std::string codecOptions) : Encoder(std::move(codecOptions))
 {
 }
 

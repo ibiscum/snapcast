@@ -40,8 +40,8 @@ namespace decoder
 namespace callback
 {
 // NOLINTBEGIN
-FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte buffer[], size_t* bytes, void* client_data);
-FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame, const FLAC__int32* const buffer[],
+FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte* buffer, size_t* bytes, void* client_data);
+FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame, const FLAC__int32* const* buffer,
                                               void* client_data);
 void metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
 void error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderErrorStatus status, void* client_data);
@@ -145,7 +145,7 @@ SampleFormat FlacDecoder::setHeader(msg::CodecHeader* chunk)
     return sampleFormat_;
 }
 
-FLAC__StreamDecoderReadStatus FlacDecoder::readCallback(FLAC__byte buffer[], size_t* bytes)
+FLAC__StreamDecoderReadStatus FlacDecoder::readCallback(FLAC__byte* buffer, size_t* bytes)
 {
     if (bytes == nullptr)
         return FLAC__STREAM_DECODER_READ_STATUS_ABORT;
@@ -185,7 +185,7 @@ FLAC__StreamDecoderReadStatus FlacDecoder::readCallback(FLAC__byte buffer[], siz
     return FLAC__STREAM_DECODER_READ_STATUS_END_OF_STREAM;
 }
 
-FLAC__StreamDecoderWriteStatus FlacDecoder::writeCallback(const FLAC__Frame* frame, const FLAC__int32* const buffer[])
+FLAC__StreamDecoderWriteStatus FlacDecoder::writeCallback(const FLAC__Frame* frame, const FLAC__int32* const* buffer)
 {
     if (pcmChunk_ == nullptr)
         return FLAC__STREAM_DECODER_WRITE_STATUS_CONTINUE;
@@ -252,13 +252,13 @@ void FlacDecoder::errorCallback(FLAC__StreamDecoderErrorStatus status)
 namespace callback
 {
 // NOLINTNEXTLINE
-FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* /*decoder*/, FLAC__byte buffer[], size_t* bytes, void* client_data)
+FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* /*decoder*/, FLAC__byte* buffer, size_t* bytes, void* client_data)
 {
     return static_cast<FlacDecoder*>(client_data)->readCallback(buffer, bytes);
 }
 
 // NOLINTNEXTLINE
-FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* /*decoder*/, const FLAC__Frame* frame, const FLAC__int32* const buffer[],
+FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* /*decoder*/, const FLAC__Frame* frame, const FLAC__int32* const* buffer,
                                               void* client_data)
 {
     return static_cast<FlacDecoder*>(client_data)->writeCallback(frame, buffer);

@@ -33,7 +33,7 @@ struct TimeConditional : public AixLog::Conditional
 {
     /// c'tor
     /// @param interval duration that must be passed since the last log line
-    TimeConditional(const std::chrono::milliseconds& interval) : interval_(interval)
+    explicit TimeConditional(const std::chrono::milliseconds& interval) : interval_(interval)
     {
         reset();
     }

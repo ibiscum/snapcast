@@ -49,7 +49,7 @@ public:
     SampleFormat setHeader(msg::CodecHeader* chunk) override;
 
 private:
-    ::OpusDecoder* dec_;
+    ::OpusDecoder* dec_{nullptr};
     std::vector<opus_int16> pcm_;
     SampleFormat sample_format_;
 };

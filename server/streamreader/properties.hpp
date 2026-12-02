@@ -20,17 +20,18 @@
 
 
 // local headers
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 #include "metadata.hpp"
 
 // standard headers
+#include <cstdint>
 #include <optional>
 #include <string>
 
 
 using json = nlohmann::json;
 
-enum class PlaybackStatus
+enum class PlaybackStatus : uint8_t
 {
     kPlaying = 0,
     kPaused = 1,
@@ -39,7 +40,7 @@ enum class PlaybackStatus
 };
 
 
-enum class LoopStatus
+enum class LoopStatus : uint8_t
 {
     kNone = 0,
     kTrack = 1,

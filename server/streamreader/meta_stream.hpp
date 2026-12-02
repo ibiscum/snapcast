@@ -45,7 +45,7 @@ public:
     MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::shared_ptr<PcmStream>>& streams, boost::asio::io_context& ioc,
                const ServerSettings& server_settings, const StreamUri& uri, PcmStream::Source source);
     /// d'tor
-    virtual ~MetaStream();
+    ~MetaStream() override;
 
     void start() override;
     void stop() override;
@@ -80,7 +80,7 @@ private:
     std::recursive_mutex active_mutex_;
     std::shared_ptr<PcmStream> active_stream_;
     std::unique_ptr<Resampler> resampler_;
-    bool first_read_;
+    bool first_read_{false};
     std::chrono::time_point<std::chrono::steady_clock> next_tick_;
 };
 

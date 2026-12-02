@@ -46,8 +46,7 @@ static constexpr auto kCorrectionBegin = 100us;
 // #define LOG_LATENCIES
 
 Stream::Stream(const SampleFormat& in_format, const SampleFormat& out_format)
-    : in_format_(in_format), median_(0), shortMedian_(0), lastUpdate_(0), playedFrames_(0), correctAfterXFrames_(0), bufferMs_(cs::msec(500)), frame_delta_(0),
-      hard_sync_(true), time_cond_(1s)
+    : in_format_(in_format), bufferMs_(cs::msec(500)), time_cond_(1s)
 {
     buffer_.setSize(500);
     shortBuffer_.setSize(100);

@@ -40,8 +40,8 @@ TEST_CASE("ErrorCode detailed message appends detail")
 TEST_CASE("ErrorCode copy preserves detail")
 {
     const snapcast::ErrorCode original(make_error_code(ControlErrc::parse_error), "invalid JSON payload");
-    const snapcast::ErrorCode copy(original);
-    CHECK(copy.detailed_message() == original.detailed_message());
+    const auto copied_detail = snapcast::ErrorCode(original).detailed_message();
+    CHECK(copied_detail == original.detailed_message());
 }
 
 

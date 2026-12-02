@@ -21,7 +21,7 @@
 
 // local headers
 #include "common/aixlog.hpp"
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 #include "control_session_http.hpp"
 #include "control_session_tcp.hpp"
 #include "server_settings.hpp"

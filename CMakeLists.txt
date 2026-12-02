@@ -338,6 +338,8 @@ else()
   add_compile_definitions(HAS_TREMOR)
 endif()
 
+find_package(nlohmann_json 3.11.3 REQUIRED)
+
 if(BUILD_WITH_SSL)
   if(ANDROID)
     find_package(openssl REQUIRED CONFIG)

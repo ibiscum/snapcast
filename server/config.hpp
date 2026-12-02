@@ -20,7 +20,7 @@
 
 
 // local headers
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 #include "common/utils.hpp"
 #include "common/utils/string_utils.hpp"
 

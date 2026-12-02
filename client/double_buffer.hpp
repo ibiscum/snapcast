@@ -42,7 +42,7 @@ public:
     }
 
     /// Add @p element, pop last, if buffer is full
-    inline void add(const T& element)
+    void add(const T& element)
     {
         buffer.push_back(element);
         while (buffer.size() > bufferSize)
@@ -50,7 +50,7 @@ public:
     }
 
     /// Add @p element, pop last, if buffer is full
-    inline void add(T&& element)
+    void add(T&& element)
     {
         buffer.push_back(std::move(element));
         while (buffer.size() > bufferSize)
@@ -121,25 +121,25 @@ public:
     }
 
     /// @return if the buffer is full
-    inline bool full() const
+    bool full() const
     {
         return (bufferSize > 0) && (buffer.size() == bufferSize);
     }
 
     /// Clear the buffer
-    inline void clear()
+    void clear()
     {
         buffer.clear();
     }
 
     /// @return current size of the buffer
-    inline size_t size() const
+    size_t size() const
     {
         return buffer.size();
     }
 
     /// @return if the buffer is empty
-    inline bool empty() const
+    bool empty() const
     {
         return buffer.empty();
     }

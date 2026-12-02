@@ -75,17 +75,17 @@ private:
 
     void waitForEvent();
 
-    snd_pcm_t* handle_;
-    snd_ctl_t* ctl_;
+    snd_pcm_t* handle_{nullptr};
+    snd_ctl_t* ctl_{nullptr};
 
-    snd_mixer_t* mixer_;
-    snd_mixer_elem_t* elem_;
+    snd_mixer_t* mixer_{nullptr};
+    snd_mixer_elem_t* elem_{nullptr};
     std::string mixer_name_;
     std::string mixer_device_;
 
     std::unique_ptr<pollfd, std::function<void(pollfd*)>> fd_;
     std::vector<char> buffer_;
-    snd_pcm_uframes_t frames_;
+    snd_pcm_uframes_t frames_{0};
     boost::asio::posix::stream_descriptor sd_;
     std::chrono::time_point<std::chrono::steady_clock> last_change_;
     std::recursive_mutex rec_mutex_;

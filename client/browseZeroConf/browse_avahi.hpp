@@ -34,9 +34,9 @@ class BrowseAvahi : public BrowsemDNS
 {
 public:
     /// c'tor
-    BrowseAvahi();
+    BrowseAvahi() = default;
     /// d'tor
-    ~BrowseAvahi();
+    ~BrowseAvahi() override;
 
     bool browse(const std::string& serviceName, mDNSResult& result, int timeout) override;
 
@@ -49,9 +49,9 @@ private:
     static void browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface, AvahiProtocol protocol, AvahiBrowserEvent event, const char* name,
                                 const char* type, const char* domain, AVAHI_GCC_UNUSED AvahiLookupResultFlags flags, void* userdata);
     static void client_callback(AvahiClient* c, AvahiClientState state, void* userdata);
-    AvahiSimplePoll* simple_poll_;
-    AvahiClient* client_;
+    AvahiSimplePoll* simple_poll_{nullptr};
+    AvahiClient* client_{nullptr};
     mDNSResult result_;
-    AvahiServiceBrowser* sb_;
-    bool browse_failed_;
+    AvahiServiceBrowser* sb_{nullptr};
+    bool browse_failed_{false};
 };

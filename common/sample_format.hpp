@@ -41,7 +41,7 @@ public:
     /// c'tor
     SampleFormat();
     /// c'tor
-    SampleFormat(const std::string& format);
+    explicit SampleFormat(const std::string& format);
     /// c'tor
     SampleFormat(uint32_t rate, uint16_t bits, uint16_t channels);
 
@@ -90,19 +90,19 @@ public:
     }
 
     /// @return rate per ms (= rate / 1000)
-    inline double msRate() const
+    double msRate() const
     {
         return static_cast<double>(rate_) / 1000.;
     }
 
     /// @return rate per micro seconds (= rate / 1000000)
-    inline double usRate() const
+    double usRate() const
     {
         return static_cast<double>(rate_) / 1000000.;
     }
 
     /// @return rate per nano seconds (= rate / 1000000000)
-    inline double nsRate() const
+    double nsRate() const
     {
         return static_cast<double>(rate_) / 1000000000.;
     }

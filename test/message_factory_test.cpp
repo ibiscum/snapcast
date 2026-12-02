@@ -23,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 // standard headers
+#include <cstring>
 #include <cstdint>
 #include <sstream>
 #include <vector>
@@ -91,7 +92,10 @@ TEST_CASE("Factory maps WireChunk message type to PcmChunk")
 TEST_CASE("Factory returns nullptr for unknown message type")
 {
     msg::BaseMessage base;
-    base.type = static_cast<message_type>(9999);
+    std::vector<char> header(base.getSize(), 0);
+    uint16_t wire_type = SWAP_16(static_cast<uint16_t>(message_type::kLast) + 1U);
+    std::memcpy(header.data(), &wire_type, sizeof(wire_type));
+    base.deserialize(header.data());
 
     CHECK(msg::factory::createMessage(base, nullptr) == nullptr);
 }

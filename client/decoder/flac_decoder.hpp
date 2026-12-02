@@ -34,8 +34,8 @@ namespace decoder
 
 namespace callback
 {
-FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte buffer[], size_t* bytes, void* client_data);
-FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame, const FLAC__int32* const buffer[],
+FLAC__StreamDecoderReadStatus read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte* buffer, size_t* bytes, void* client_data);
+FLAC__StreamDecoderWriteStatus write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame, const FLAC__int32* const* buffer,
                                               void* client_data);
 void metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
 void error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderErrorStatus status, void* client_data);
@@ -74,12 +74,12 @@ public:
     /// @param buffer destination buffer that receives encoded FLAC bytes
     /// @param bytes in: requested byte count, out: bytes actually written to @p buffer
     /// @return FLAC read status for the decoder
-    FLAC__StreamDecoderReadStatus readCallback(FLAC__byte buffer[], size_t* bytes);
+    FLAC__StreamDecoderReadStatus readCallback(FLAC__byte* buffer, size_t* bytes);
     /// Callback for decoded FLAC PCM frames.
     /// @param frame frame metadata for the decoded block
     /// @param buffer per-channel decoded PCM samples
     /// @return FLAC write status for the decoder
-    FLAC__StreamDecoderWriteStatus writeCallback(const FLAC__Frame* frame, const FLAC__int32* const buffer[]);
+    FLAC__StreamDecoderWriteStatus writeCallback(const FLAC__Frame* frame, const FLAC__int32* const* buffer);
     /// Callback for FLAC stream metadata.
     /// @param metadata stream metadata block
     void metadataCallback(const FLAC__StreamMetadata* metadata);
@@ -88,10 +88,10 @@ public:
     void errorCallback(FLAC__StreamDecoderErrorStatus status);
 
 private:
-    friend FLAC__StreamDecoderReadStatus callback::read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte buffer[], size_t* bytes,
+    friend FLAC__StreamDecoderReadStatus callback::read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte* buffer, size_t* bytes,
                                                                  void* client_data);
     friend FLAC__StreamDecoderWriteStatus callback::write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame,
-                                                                   const FLAC__int32* const buffer[], void* client_data);
+                                                                   const FLAC__int32* const* buffer, void* client_data);
     friend void callback::metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
     friend void callback::error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderErrorStatus status, void* client_data);
 

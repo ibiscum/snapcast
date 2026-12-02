@@ -38,7 +38,7 @@ static constexpr int const_max_frame_size = 2880;
 
 static constexpr auto LOG_TAG = "OpusDecoder";
 
-OpusDecoder::OpusDecoder() : Decoder(), dec_(nullptr)
+OpusDecoder::OpusDecoder() : Decoder()
 {
     pcm_.resize(120);
 }

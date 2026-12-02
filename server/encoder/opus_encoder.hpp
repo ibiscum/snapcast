@@ -51,10 +51,10 @@ public:
 private:
     void encode(const SampleFormat& format, const char* data, size_t size);
     void initEncoder() override;
-    ::OpusEncoder* enc_;
+    ::OpusEncoder* enc_{nullptr};
     std::vector<unsigned char> encoded_;
     std::unique_ptr<msg::PcmChunk> remainder_;
-    size_t remainder_max_size_;
+    size_t remainder_max_size_{0};
     std::unique_ptr<Resampler> resampler_;
 };
 

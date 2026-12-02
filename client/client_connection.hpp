@@ -185,7 +185,7 @@ protected:
     /// List of pending requests, waiting for a response (Message::refersTo)
     std::vector<std::weak_ptr<PendingRequest>> pending_requests_;
     /// unique request id to match a response
-    uint16_t reqId_;
+    uint16_t reqId_{0};
     /// Server settings (host and port)
     ClientSettings::Server server_;
     /// Size of a base message (= message header)
@@ -218,7 +218,7 @@ public:
     /// c'tor
     ClientConnectionTcp(boost::asio::io_context& io_context, ClientSettings::Server server);
     /// d'tor
-    virtual ~ClientConnectionTcp();
+    ~ClientConnectionTcp() override;
 
     void disconnect() override;
     std::string getMacAddress() override;
@@ -242,7 +242,7 @@ public:
     /// c'tor
     ClientConnectionWs(boost::asio::io_context& io_context, ClientSettings::Server server);
     /// d'tor
-    virtual ~ClientConnectionWs();
+    ~ClientConnectionWs() override;
 
     void disconnect() override;
     std::string getMacAddress() override;
@@ -273,7 +273,7 @@ public:
     /// c'tor
     ClientConnectionWss(boost::asio::io_context& io_context, boost::asio::ssl::context& ssl_context, ClientSettings::Server server);
     /// d'tor
-    virtual ~ClientConnectionWss();
+    ~ClientConnectionWss() override;
 
     void disconnect() override;
     std::string getMacAddress() override;

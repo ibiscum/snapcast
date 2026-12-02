@@ -19,7 +19,7 @@
 #pragma once
 
 // local headers
-#include "common/json.hpp"
+#include <nlohmann/json.hpp>
 
 // standard headers
 #include <chrono>

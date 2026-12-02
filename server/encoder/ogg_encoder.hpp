@@ -56,7 +56,7 @@ private:
     vorbis_dsp_state vd_; ///< central working state for the packet->PCM decoder
     vorbis_block vb_;     ///< local working space for packet->PCM decode
 
-    ogg_int64_t lastGranulepos_;
+    ogg_int64_t lastGranulepos_{0};
 };
 
 } // namespace encoder

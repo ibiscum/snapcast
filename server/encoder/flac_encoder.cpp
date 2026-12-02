@@ -41,7 +41,7 @@ namespace encoder
 static constexpr auto LOG_TAG = "FlacEnc";
 
 FlacEncoder::FlacEncoder(std::string codecOptions)
-    : Encoder(std::move(codecOptions)), encoder_(nullptr), pcmBufferSize_(0), encodedSamples_(0), flacChunk_(nullptr)
+    : Encoder(std::move(codecOptions)), flacChunk_(nullptr)
 {
     headerChunk_ = std::make_shared<msg::CodecHeader>("flac");
     pcmBuffer_ = static_cast<FLAC__int32*>(malloc(pcmBufferSize_ * sizeof(FLAC__int32)));
@@ -92,7 +92,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
     // LOG(TRACE, LOG_TAG) << "payload: " << chunk.payloadSize << "\tframes: " << frames << "\tsamples: " << samples
     //                     << "\tduration: " << chunk.duration<chronos::msec>().count() << ", format: " << chunk.format.toString() << "\n";
 
-    if (pcmBufferSize_ < samples)
+    if (samples > 0 && pcmBufferSize_ < samples)
     {
         pcmBufferSize_ = samples;
         pcmBuffer_ = static_cast<FLAC__int32*>(realloc(pcmBuffer_, pcmBufferSize_ * sizeof(FLAC__int32)));
@@ -149,7 +149,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
 
 
 // NOLINTNEXTLINE
-FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEncoder* /*encoder*/, const FLAC__byte buffer[], size_t bytes, unsigned samples,
+FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEncoder* /*encoder*/, const FLAC__byte* buffer, size_t bytes, unsigned samples,
                                                            unsigned current_frame)
 {
     //	LOG(INFO, LOG_TAG) << "write_callback: " << bytes << ", " << samples << ", " << current_frame << "\n";
@@ -172,7 +172,7 @@ FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEnc
 namespace callback
 {
 // NOLINTNEXTLINE
-FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder* encoder, const FLAC__byte buffer[], size_t bytes, unsigned samples,
+FLAC__StreamEncoderWriteStatus write_callback(const FLAC__StreamEncoder* encoder, const FLAC__byte* buffer, size_t bytes, unsigned samples,
                                               unsigned current_frame, void* client_data)
 {
     auto* flacEncoder = static_cast<FlacEncoder*>(client_data);

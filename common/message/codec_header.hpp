@@ -37,15 +37,15 @@ class CodecHeader : public BaseMessage
 {
 public:
     /// c'tor taking the @p codec_name and @p size of the payload
-    explicit CodecHeader(const std::string& codec_name = "", uint32_t size = 0)
-        : BaseMessage(message_type::kCodecHeader), payloadSize(size), payload(nullptr), codec(codec_name)
+    explicit CodecHeader(std::string codec_name = "", uint32_t size = 0)
+        : BaseMessage(message_type::kCodecHeader), payloadSize(size), codec(std::move(codec_name))
     {
         if (size > 0)
             payload = static_cast<char*>(malloc(size * sizeof(char)));
     }
 
     /// c'tor
-    CodecHeader(const CodecHeader& other) : BaseMessage(other), payloadSize(other.payloadSize), payload(nullptr), codec(other.codec)
+    CodecHeader(const CodecHeader& other) : BaseMessage(other), payloadSize(other.payloadSize), codec(other.codec)
     {
         if ((payloadSize > 0) && (other.payload != nullptr))
         {
@@ -83,7 +83,7 @@ public:
 
     /// move c'tor
     CodecHeader(CodecHeader&& other) noexcept
-        : BaseMessage(std::move(other)), payloadSize(other.payloadSize), payload(other.payload), codec(std::move(other.codec))
+        : BaseMessage(other), payloadSize(other.payloadSize), payload(other.payload), codec(std::move(other.codec))
     {
         other.payloadSize = 0;
         other.payload = nullptr;
@@ -97,7 +97,7 @@ public:
         if (this == &other)
             return *this;
 
-        BaseMessage::operator=(std::move(other));
+        BaseMessage::operator=(other);
         codec = std::move(other.codec);
         free(payload);
         payloadSize = other.payloadSize;
@@ -127,7 +127,7 @@ public:
     /// payload size
     uint32_t payloadSize;
     /// the payload
-    char* payload;
+    char* payload{nullptr};
     /// name of the codec
     std::string codec;
 

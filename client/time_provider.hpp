@@ -54,7 +54,7 @@ public:
 
     /// @return time diff to server
     template <typename T>
-    inline T getDiffToServer() const
+    T getDiffToServer() const
     {
         return std::chrono::duration_cast<T>(chronos::usec(diffToServer_));
     }
@@ -85,23 +85,24 @@ public:
     }
 
     /// @return local time
-    inline static chronos::time_point_clk now()
+    static chronos::time_point_clk now()
     {
         return chronos::clk::now();
     }
 
     /// @return server time
-    inline static chronos::time_point_clk serverNow()
+    static chronos::time_point_clk serverNow()
     {
         return chronos::clk::now() + TimeProvider::getInstance().getDiffToServer<chronos::usec>();
     }
 
-private:
-    TimeProvider();
     TimeProvider(const TimeProvider&) = delete;
     TimeProvider(TimeProvider&&) = delete;
     TimeProvider& operator=(const TimeProvider&) = delete;
     TimeProvider& operator=(TimeProvider&&) = delete;
+
+private:
+    TimeProvider();
 
     DoubleBuffer<chronos::usec::rep> diffBuffer_;
     std::atomic<chronos::usec::rep> diffToServer_;

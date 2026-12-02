@@ -42,7 +42,7 @@ namespace encoder
 
 std::unique_ptr<Encoder> EncoderFactory::createEncoder(const std::string& codec_settings) const
 {
-    std::string codec(codec_settings);
+    std::string codec(utils::string::trim_copy(codec_settings));
     std::string codecOptions;
     if (codec.find(':') != std::string::npos)
     {

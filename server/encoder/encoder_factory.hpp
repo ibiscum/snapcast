@@ -29,11 +29,14 @@
 namespace encoder
 {
 
-/// Factory to create an encoder from an URI
+/// Factory to create an encoder from codec settings.
 class EncoderFactory
 {
 public:
-    /// @return Encoder from @p codec_settings
+    /// Create an encoder from codec settings, e.g. "pcm" or "flac:compression_level=5".
+    /// @param codec_settings codec name with optional colon-separated options
+    /// @return encoder instance matching @p codec_settings
+    /// @throws SnapException if the codec is unknown or not built in
     std::unique_ptr<Encoder> createEncoder(const std::string& codec_settings) const;
 };
 

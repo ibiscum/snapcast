@@ -50,7 +50,7 @@ TEST_CASE("endian swap specializations map through swap macros")
     const int8_t val8 = 0x12;
     const int16_t val16 = 0x1234;
     const int32_t val32 = 0x12345678;
-    const int64_t val64 = static_cast<int64_t>(0x0123456789ABCDEFULL);
+    const auto val64 = static_cast<int64_t>(0x0123456789ABCDEFULL);
 
     CHECK(endian::swap(val8) == val8);
     CHECK(endian::swap(val16) == static_cast<int16_t>(SWAP_16(val16)));

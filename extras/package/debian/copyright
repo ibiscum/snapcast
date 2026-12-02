@@ -16,11 +16,6 @@ Files: server/streamreader/base64.*
 Copyright: 2004-2008 René Nyffenegger
 License: Zlib
 
-Files: common/json.hpp
-Copyright: 2013-2021 Niels Lohmann
-           2009 Florian Loitsch
-License: Expat
-
 Files: common/aixlog.hpp
        common/popl.hpp
        server/jsonrpcpp.hpp
