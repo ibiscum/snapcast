@@ -183,8 +183,9 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     frame_delta_ -= framesCorrection;
 
     uint32_t toRead = frames + framesCorrection;
-    if (toRead * format_.frameSize() > read_buffer_.size())
-        read_buffer_.resize(toRead * format_.frameSize());
+    const size_t bytesToRead = static_cast<size_t>(toRead) * static_cast<size_t>(format_.frameSize());
+    if (bytesToRead > read_buffer_.size())
+        read_buffer_.resize(bytesToRead);
     cs::time_point_clk tp = getNextPlayerChunk(read_buffer_.data(), toRead);
 
     const auto max = framesCorrection < 0 ? frames : toRead;
