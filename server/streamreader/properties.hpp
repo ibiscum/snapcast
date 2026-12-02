@@ -72,7 +72,7 @@ static std::ostream& operator<<(std::ostream& os, PlaybackStatus playback_status
 }
 
 
-static PlaybackStatus playback_status_from_string(std::string& status)
+static PlaybackStatus playback_status_from_string(const std::string& status)
 {
     if (status == "playing")
         return PlaybackStatus::kPlaying;
@@ -120,7 +120,7 @@ static std::ostream& operator<<(std::ostream& os, LoopStatus loop_status)
 }
 
 
-static LoopStatus loop_status_from_string(std::string& status)
+static LoopStatus loop_status_from_string(const std::string& status)
 {
     if (status == "none")
         return LoopStatus::kNone;

@@ -479,7 +479,7 @@ static std::string getMacAddress(int sock)
         { /* handle error */
         }
 
-        it = (struct ifreq*)((char*)it + len);
+        it = reinterpret_cast<struct ifreq*>(reinterpret_cast<char*>(it) + len);
         i += len;
     }
 

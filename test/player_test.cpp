@@ -23,6 +23,7 @@
 // 3rd party headers
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <cmath>
@@ -69,7 +70,7 @@ TEST_CASE("Player software mixer rejects unknown mode")
     auto stream = std::make_shared<Stream>(SampleFormat(48000, 16, 2), SampleFormat(48000, 16, 2));
     TestPlayer player(io_context, makeSettings("unknown:2"), stream);
 
-    REQUIRE_THROWS_AS(player.setVolume({0.5, false}), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(player.setVolume({0.5, false}), SnapException);
 }
 
 
@@ -79,10 +80,10 @@ TEST_CASE("Player software exp mode rejects invalid base")
     auto stream = std::make_shared<Stream>(SampleFormat(48000, 16, 2), SampleFormat(48000, 16, 2));
 
     TestPlayer base_one(io_context, makeSettings("exp:1"), stream);
-    REQUIRE_THROWS_AS(base_one.setVolume({0.5, false}), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(base_one.setVolume({0.5, false}), SnapException);
 
     TestPlayer base_zero(io_context, makeSettings("exp:0"), stream);
-    REQUIRE_THROWS_AS(base_zero.setVolume({0.5, false}), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(base_zero.setVolume({0.5, false}), SnapException);
 }
 
 

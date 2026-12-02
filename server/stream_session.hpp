@@ -191,9 +191,9 @@ protected:
 
     msg::BaseMessage baseMessage_;                             ///< base message buffer
     std::vector<char> buffer_;                                 ///< buffer
-    size_t base_msg_size_;                                     ///< size of a base message
+    size_t base_msg_size_{0};                                  ///< size of a base message
     StreamMessageReceiver* messageReceiver_;                   ///< message receiver
-    size_t bufferMs_;                                          ///< buffer size in [ms]
+    size_t bufferMs_{0};                                       ///< buffer size in [ms]
     streamreader::PcmStreamPtr pcm_stream_;                    ///< the sessions PCM stream
     boost::asio::strand<boost::asio::any_io_executor> strand_; ///< strand to sync IO on
     std::deque<shared_const_buffer> messages_;                 ///< messages to be sent

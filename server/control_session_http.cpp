@@ -464,10 +464,10 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
     {
         // TODO: don't log passwords
         // LOG(INFO, LOG_TAG) << "Auth header: " << authheader << "\n";
-        auto ec = authinfo.authenticate(std::string{authheader});
-        if (ec)
+        auto auth_ec = authinfo.authenticate(std::string{authheader});
+        if (auth_ec)
         {
-            LOG(ERROR, LOG_TAG) << "Authentication failed: " << ec.detailed_message() << "\n";
+            LOG(ERROR, LOG_TAG) << "Authentication failed: " << auth_ec.detailed_message() << "\n";
         }
     }
 

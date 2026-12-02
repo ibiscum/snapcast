@@ -26,6 +26,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <cstdlib>
@@ -114,8 +115,8 @@ TEST_CASE("NullDecoder validates null input and keeps chunk unchanged")
     decoder::NullDecoder decoder;
     msg::CodecHeader header("null", 0);
 
-    REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
-    REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
     REQUIRE_NOTHROW(decoder.setHeader(&header));
 
     msg::PcmChunk chunk;
@@ -142,8 +143,8 @@ TEST_CASE("PcmDecoder decode is passthrough")
 TEST_CASE("PcmDecoder validates null input")
 {
     decoder::PcmDecoder decoder;
-    REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
-    REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
 }
 
 
@@ -166,7 +167,7 @@ TEST_CASE("PcmDecoder rejects too small header")
     vector<uint8_t> bytes(43, 0);
     msg::CodecHeader header("pcm", 0);
     setHeaderPayload(header, bytes);
-    REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 
@@ -180,7 +181,7 @@ TEST_CASE("PcmDecoder rejects non RIFF WAVE header")
     wav[3] = 'X';
     msg::CodecHeader header("pcm", 0);
     setHeaderPayload(header, wav);
-    REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 
@@ -197,7 +198,7 @@ TEST_CASE("PcmDecoder rejects incomplete chunk layout")
 
     msg::CodecHeader header("pcm", 0);
     setHeaderPayload(header, data);
-    REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 
@@ -214,7 +215,7 @@ TEST_CASE("PcmDecoder rejects missing sample format")
 
     msg::CodecHeader header("pcm", 0);
     setHeaderPayload(header, data);
-    REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 TEST_CASE("PcmDecoder rejects oversized fmt extension and unknown chunk size")
@@ -239,7 +240,7 @@ TEST_CASE("PcmDecoder rejects oversized fmt extension and unknown chunk size")
 
         msg::CodecHeader header("pcm", 0);
         setHeaderPayload(header, data);
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 
     SECTION("unknown chunk overflow")
@@ -254,7 +255,7 @@ TEST_CASE("PcmDecoder rejects oversized fmt extension and unknown chunk size")
 
         msg::CodecHeader header("pcm", 0);
         setHeaderPayload(header, data);
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 }
 
@@ -293,11 +294,11 @@ TEST_CASE("OggDecoder validates initialization and input pointers")
     decoder::OggDecoder decoder;
 
     msg::PcmChunk chunk;
-    REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
-    REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
-    REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
 
     msg::CodecHeader invalidHeader("ogg", 0);
-    REQUIRE_THROWS_AS(decoder.setHeader(&invalidHeader), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&invalidHeader), SnapException);
 }
 #endif

@@ -152,7 +152,7 @@ void StreamServer::onDisconnect(StreamSession* streamSession)
 }
 
 
-session_ptr StreamServer::getStreamSession(StreamSession* streamSession) const
+session_ptr StreamServer::getStreamSession(const StreamSession* streamSession) const
 {
     std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
 

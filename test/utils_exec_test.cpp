@@ -21,6 +21,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <fstream>
@@ -59,7 +60,7 @@ TEST_CASE("splitCommandArgs parses quoted arguments and preserves metacharacters
 
 TEST_CASE("splitCommandArgs rejects unterminated quotes")
 {
-    CHECK_THROWS_AS(splitCommandArgs(R"(--name "unterminated)"), std::invalid_argument);
+    SNAPCAST_CHECK_THROWS_AS(splitCommandArgs(R"(--name "unterminated)"), std::invalid_argument);
 }
 
 

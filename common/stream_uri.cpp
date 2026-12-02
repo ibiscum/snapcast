@@ -57,9 +57,9 @@ void StreamUri::parse(const std::string& stream_uri)
     // Remove leading and trailing quotes
     uri = strutils::trim_copy(stream_uri);
     while (!uri.empty() && ((uri[0] == '\'') || (uri[0] == '"')))
-        uri = uri.substr(1);
+        uri.erase(0, 1);
     while (!uri.empty() && ((uri[uri.length() - 1] == '\'') || (uri[uri.length() - 1] == '"')))
-        uri = uri.substr(0, this->uri.length() - 1);
+        uri.pop_back();
 
     // string decodedUri = strutils::uriDecode(uri);
     // LOG(DEBUG, LOG_TAG) << "StreamUri decoded: " << decodedUri << "\n";
@@ -147,7 +147,7 @@ void StreamUri::parse(const std::string& stream_uri)
     }
 
     vector<string> keyValueList = strutils::split(queryStr, '&');
-    for (auto& kv : keyValueList)
+    for (const auto& kv : keyValueList)
     {
         pos = kv.find('=');
         if (pos != string::npos)

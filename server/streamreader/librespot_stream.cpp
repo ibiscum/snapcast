@@ -86,7 +86,7 @@ LibrespotStream::LibrespotStream(PcmStream::Listener* pcmListener, boost::asio::
     if (!params_.empty())
         params_ += " ";
     params_ += "--name \"" + devicename + "\"";
-    if (!username.empty() && !password.empty())
+    if (!username.empty())
         params_ += " --username \"" + username + "\" --password \"" + password + "\"";
     params_ += " --bitrate " + bitrate + " --backend pipe";
     if (!cache.empty())

@@ -25,6 +25,7 @@
 // 3rd party headers
 #include <FLAC/stream_decoder.h>
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <algorithm>
@@ -266,7 +267,7 @@ TEST_CASE("FlacDecoder setHeader throws on allocation/init/metadata failures")
         flac_mock::reset();
         flac_mock::state().scenario = flac_mock::Scenario::new_fails;
         decoder::FlacDecoder decoder;
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 
     SECTION("init failure")
@@ -274,7 +275,7 @@ TEST_CASE("FlacDecoder setHeader throws on allocation/init/metadata failures")
         flac_mock::reset();
         flac_mock::state().scenario = flac_mock::Scenario::init_fails;
         decoder::FlacDecoder decoder;
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 
     SECTION("missing metadata format")
@@ -282,7 +283,7 @@ TEST_CASE("FlacDecoder setHeader throws on allocation/init/metadata failures")
         flac_mock::reset();
         flac_mock::state().scenario = flac_mock::Scenario::no_metadata;
         decoder::FlacDecoder decoder;
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 }
 
@@ -323,12 +324,12 @@ TEST_CASE("FlacDecoder rejects null pointers")
     flac_mock::state().scenario = flac_mock::Scenario::ok;
     decoder::FlacDecoder decoder;
 
-    REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
 
     msg::CodecHeader header("flac", 0);
     setPayload(header, vector<char>(8, 'H'));
     REQUIRE_NOTHROW(decoder.setHeader(&header));
-    REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
 }
 
 

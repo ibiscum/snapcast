@@ -181,7 +181,7 @@ struct Snapcast : public JsonConfigItem
     {
     }
 
-    virtual ~Snapcast() = default;
+    ~Snapcast() override = default;
 
     void fromJson(const json& j) override
     {
@@ -335,8 +335,9 @@ struct Group : public JsonConfigItem
         {
             if ((*iter)->id == client_id)
             {
+                auto removed = *iter;
                 clients.erase(iter);
-                return (*iter);
+                return removed;
             }
         }
         return nullptr;

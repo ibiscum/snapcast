@@ -400,7 +400,7 @@ int main(int argc, char* argv[])
         }
 
         // TODO: auth
-        settings.auth.enabled = false;
+        settings.auth.enabled = (roles_value->count() > 0) || (users_value->count() > 0);
         if (settings.auth.enabled)
         {
             std::vector<std::string> roles;

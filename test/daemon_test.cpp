@@ -24,6 +24,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <type_traits>
@@ -40,8 +41,8 @@ TEST_CASE("Daemon is non-copyable and non-movable")
 
 TEST_CASE("Daemon constructor rejects invalid pidfile path")
 {
-    CHECK_THROWS_AS(Daemon("", "", ""), SnapException);
-    CHECK_THROWS_AS(Daemon("", "", "snapserver.pid"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(Daemon("", "", ""), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(Daemon("", "", "snapserver.pid"), SnapException);
 }
 
 

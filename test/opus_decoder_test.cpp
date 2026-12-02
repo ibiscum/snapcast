@@ -25,6 +25,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 #ifdef MACOS
 #include <opus.h>
 #else
@@ -168,10 +169,10 @@ TEST_CASE("OpusDecoder validates null and initialization contract")
     msg::PcmChunk chunk;
     msg::CodecHeader header("opus", 0);
 
-    REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
-    REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
-    REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
-    REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 
@@ -184,7 +185,7 @@ TEST_CASE("OpusDecoder validates pseudo header and init failure")
         opus_mock::reset();
         msg::CodecHeader header("opus", 0);
         setCodecHeaderPayload(header, vector<uint8_t>(11, 0));
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 
     SECTION("wrong magic")
@@ -194,7 +195,7 @@ TEST_CASE("OpusDecoder validates pseudo header and init failure")
         auto payload = makeOpusHeader(48000, 16, 2);
         payload[0] = 'N';
         setCodecHeaderPayload(header, payload);
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 
     SECTION("opus create failure")
@@ -203,7 +204,7 @@ TEST_CASE("OpusDecoder validates pseudo header and init failure")
         opus_mock::state().create_error = OPUS_BAD_ARG;
         msg::CodecHeader header("opus", 0);
         setCodecHeaderPayload(header, makeOpusHeader(48000, 16, 2));
-        REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
     }
 }
 

@@ -71,6 +71,7 @@ TEST_CASE("CodecHeader copy assignment replaces payload with deep copy")
     CHECK(static_cast<uint8_t>(destination.payload[1]) == 0x02);
 
     source.payload[0] = 0x55;
+    CHECK(static_cast<uint8_t>(source.payload[0]) == 0x55);
     CHECK(static_cast<uint8_t>(destination.payload[0]) == 0x01);
 }
 

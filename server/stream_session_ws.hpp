@@ -75,6 +75,6 @@ private:
     std::optional<ssl_websocket> ssl_ws_; ///< SSL websocket
 #endif
 
-    beast::flat_buffer buffer_; ///< read buffer
+    beast::flat_buffer ws_buffer_; ///< read buffer
     bool is_ssl_;               ///< are we in SSL mode?
 };

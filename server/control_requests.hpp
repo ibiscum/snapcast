@@ -459,11 +459,6 @@ public:
     /// Set available @p requests
     void setCommands(std::vector<std::shared_ptr<Request>> requests);
 
-    bool requiresAuthentication() const override
-    {
-        return true;
-    }
-
     bool requiresAuthorization() const override
     {
         return false;

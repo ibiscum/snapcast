@@ -211,15 +211,11 @@ int main(int argc, char** argv)
 #endif
 
         // mixer
-        bool hw_mixer_supported = false;
-#if defined(HAS_ALSA)
-        hw_mixer_supported = true;
-#endif
         std::shared_ptr<popl::Value<std::string>> mixer_mode;
-
         std::string mixers = "software";
-        if (hw_mixer_supported)
-            mixers += "|hardware";
+#if defined(HAS_ALSA)
+        mixers += "|hardware";
+#endif
 #ifdef SUPPORTS_VOLUME_SCRIPT
         mixers += "|script";
 #endif

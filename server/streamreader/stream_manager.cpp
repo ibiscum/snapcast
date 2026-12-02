@@ -70,14 +70,11 @@ PcmStreamPtr StreamManager::addStream(const std::string& uri, PcmStream::Source 
 
 PcmStreamPtr StreamManager::addStream(StreamUri& streamUri, PcmStream::Source source)
 {
-    if (streamUri.query.find(kUriSampleFormat) == streamUri.query.end())
-        streamUri.query[kUriSampleFormat] = settings_.stream.sampleFormat;
+    streamUri.query.try_emplace(kUriSampleFormat, settings_.stream.sampleFormat);
 
-    if (streamUri.query.find(kUriCodec) == streamUri.query.end())
-        streamUri.query[kUriCodec] = settings_.stream.codec;
+    streamUri.query.try_emplace(kUriCodec, settings_.stream.codec);
 
-    if (streamUri.query.find(kUriChunkMs) == streamUri.query.end())
-        streamUri.query[kUriChunkMs] = cpt::to_string(settings_.stream.streamChunkMs);
+    streamUri.query.try_emplace(kUriChunkMs, cpt::to_string(settings_.stream.streamChunkMs));
 
     auto name = streamUri.query[kUriName];
     if (name.empty())

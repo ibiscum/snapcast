@@ -71,7 +71,7 @@ protected:
     /// Cache last exception to avoid repeated error logging
     std::string lastException_;
     /// Marker: next chunk is the first chunk
-    bool first_;
+    bool first_{true};
 
     /// next read = current chunk start + chunk duration
     std::chrono::time_point<std::chrono::steady_clock> nextTick_;

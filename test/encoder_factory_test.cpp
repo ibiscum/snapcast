@@ -21,6 +21,7 @@
 #include "common/snap_exception.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 
 TEST_CASE("EncoderFactory creates pcm encoder")
@@ -57,5 +58,5 @@ TEST_CASE("EncoderFactory throws for unknown codec")
 {
     encoder::EncoderFactory factory;
 
-    REQUIRE_THROWS_AS(factory.createEncoder("unknown"), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder("unknown"), SnapException);
 }

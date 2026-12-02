@@ -50,7 +50,7 @@ public:
         return observedCodecOptions_;
     }
 
-    SampleFormat observedSampleFormat() const
+    const SampleFormat& observedSampleFormat() const
     {
         return observedSampleFormat_;
     }

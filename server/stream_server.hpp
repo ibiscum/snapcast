@@ -74,7 +74,7 @@ public:
     /// @return stream session for @p clientId
     session_ptr getStreamSession(const std::string& clientId) const;
     /// @return stream session for @p session
-    session_ptr getStreamSession(StreamSession* session) const;
+    session_ptr getStreamSession(const StreamSession* session) const;
 
 private:
     void startAccept();

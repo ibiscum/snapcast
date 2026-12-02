@@ -36,13 +36,8 @@ namespace msg
 template <typename ToType>
 static std::unique_ptr<ToType> message_cast(std::unique_ptr<msg::BaseMessage> message)
 {
-    auto* tmp = dynamic_cast<ToType*>(message.get());
-    if (tmp != nullptr)
-    {
-        message.release();
-        std::unique_ptr<ToType> result(tmp);
-        return result;
-    }
+    if (dynamic_cast<ToType*>(message.get()) != nullptr)
+        return std::unique_ptr<ToType>(static_cast<ToType*>(message.release()));
     return nullptr;
 }
 
@@ -54,8 +49,6 @@ template <typename T>
 static std::unique_ptr<T> createMessage(const BaseMessage& base_message, char* buffer)
 {
     std::unique_ptr<T> result = std::make_unique<T>();
-    if (!result)
-        return nullptr;
     result->deserialize(base_message, buffer);
     return result;
 }

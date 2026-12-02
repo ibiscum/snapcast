@@ -38,7 +38,18 @@ using namespace std;
 
 Config::~Config()
 {
-    save();
+    try
+    {
+        save();
+    }
+    catch (const std::exception& e)
+    {
+        LOG(ERROR) << "Error saving config in destructor: " << e.what() << "\n";
+    }
+    catch (...)
+    {
+        LOG(ERROR) << "Unknown error saving config in destructor\n";
+    }
 }
 
 
@@ -101,11 +112,11 @@ void Config::init(const std::string& root_directory, const std::string& user, co
                 json jGroups = j["Groups"];
                 for (const auto& jGroup : jGroups)
                 {
-                    GroupPtr group = make_shared<Group>();
-                    group->fromJson(jGroup);
+                    GroupPtr group_cfg = make_shared<Group>();
+                    group_cfg->fromJson(jGroup);
                     // if (client->id.empty() || getClientInfo(client->id))
                     //     continue;
-                    groups.push_back(group);
+                    groups.push_back(group_cfg);
                 }
             }
         }

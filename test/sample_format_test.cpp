@@ -22,6 +22,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 
 TEST_CASE("SampleFormat parses wildcard fields")
@@ -70,7 +71,7 @@ TEST_CASE("SampleFormat parses numeric format string")
 
 TEST_CASE("SampleFormat rejects malformed and out-of-range values")
 {
-    CHECK_THROWS_AS(SampleFormat("48000:16"), SnapException);
-    CHECK_THROWS_AS(SampleFormat("48000:70000:2"), SnapException);
-    CHECK_THROWS_AS(SampleFormat("4294967296:16:2"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(SampleFormat("48000:16"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(SampleFormat("48000:70000:2"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(SampleFormat("4294967296:16:2"), SnapException);
 }

@@ -24,6 +24,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <cstdint>
@@ -381,7 +382,7 @@ TEST_CASE("BrowseAvahi throws when simple poll creation fails")
 
     BrowseAvahi browse;
     mDNSResult result;
-    REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
 
     CHECK(mock.client_free_calls == 0);
     CHECK(mock.browser_free_calls == 0);
@@ -398,7 +399,7 @@ TEST_CASE("BrowseAvahi throws when client creation fails and cleans up poll")
 
     BrowseAvahi browse;
     mDNSResult result;
-    REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
 
     CHECK(mock.client_free_calls == 0);
     CHECK(mock.browser_free_calls == 0);
@@ -414,7 +415,7 @@ TEST_CASE("BrowseAvahi throws when service browser creation fails and cleans up 
 
     BrowseAvahi browse;
     mDNSResult result;
-    REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 500), SnapException);
 
     CHECK(mock.client_free_calls == 1);
     CHECK(mock.browser_free_calls == 0);

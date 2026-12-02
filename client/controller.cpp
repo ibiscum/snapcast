@@ -262,40 +262,64 @@ void Controller::getNextMessage()
             stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
 
 #ifdef HAS_ALSA
-            if (!player_)
-                player_ = createPlayer<AlsaPlayer>(settings_.player, player::ALSA);
+            if (auto player = createPlayer<AlsaPlayer>(settings_.player, player::ALSA))
+                player_ = std::move(player);
 #endif
 #ifdef HAS_PULSE
             if (!player_)
-                player_ = createPlayer<PulsePlayer>(settings_.player, player::PULSE);
+            {
+                if (auto player = createPlayer<PulsePlayer>(settings_.player, player::PULSE))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_OBOE
             if (!player_)
-                player_ = createPlayer<OboePlayer>(settings_.player, player::OBOE);
+            {
+                if (auto player = createPlayer<OboePlayer>(settings_.player, player::OBOE))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_OPENSL
             if (!player_)
-                player_ = createPlayer<OpenslPlayer>(settings_.player, player::OPENSL);
+            {
+                if (auto player = createPlayer<OpenslPlayer>(settings_.player, player::OPENSL))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_COREAUDIO
             if (!player_)
-                player_ = createPlayer<CoreAudioPlayer>(settings_.player, player::COREAUDIO);
+            {
+                if (auto player = createPlayer<CoreAudioPlayer>(settings_.player, player::COREAUDIO))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_WASAPI
             if (!player_)
-                player_ = createPlayer<WASAPIPlayer>(settings_.player, player::WASAPI);
+            {
+                if (auto player = createPlayer<WASAPIPlayer>(settings_.player, player::WASAPI))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_PIPEWIRE
             if (!player_)
-                player_ = createPlayer<PipeWirePlayer>(settings_.player, player::PIPEWIRE);
+            {
+                if (auto player = createPlayer<PipeWirePlayer>(settings_.player, player::PIPEWIRE))
+                    player_ = std::move(player);
+            }
 #endif
 #ifdef HAS_SDL2
             if (!player_)
-                player_ = createPlayer<Sdl2Player>(settings_.player, player::SDL2);
+            {
+                if (auto player = createPlayer<Sdl2Player>(settings_.player, player::SDL2))
+                    player_ = std::move(player);
+            }
 #endif
 
             if (!player_ && (settings_.player.player_name == player::FILE))
-                player_ = createPlayer<FilePlayer>(settings_.player, player::FILE);
+            {
+                if (auto player = createPlayer<FilePlayer>(settings_.player, player::FILE))
+                    player_ = std::move(player);
+            }
 
             if (!player_)
                 throw SnapException("No audio player support" + (settings_.player.player_name.empty() ? "" : " for: " + settings_.player.player_name));

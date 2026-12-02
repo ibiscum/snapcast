@@ -108,7 +108,7 @@ std::string trim_copy(const std::string& s)
 std::string uriEncode(const std::string& str)
 {
     std::ostringstream escaped;
-    escaped.fill('0');
+    std::ignore = escaped.fill('0');
     escaped << std::hex;
 
     for (unsigned char c : str)

@@ -428,7 +428,7 @@ public:
         return what_name_;
     }
 
-    std::string value() const
+    const std::string& value() const
     {
         return value_;
     }

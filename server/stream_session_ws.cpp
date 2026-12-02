@@ -164,13 +164,13 @@ void StreamSessionWebsocket::do_read_ws()
 #ifdef HAS_OPENSSL
     if (is_ssl_)
     {
-        ssl_ws_->async_read(buffer_,
+        ssl_ws_->async_read(ws_buffer_,
                             [this, self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) { on_read_ws(ec, bytes_transferred); });
     }
     else
 #endif
     {
-        tcp_ws_->async_read(buffer_,
+        tcp_ws_->async_read(ws_buffer_,
                             [this, self = shared_from_this()](beast::error_code ec, std::size_t bytes_transferred) { on_read_ws(ec, bytes_transferred); });
     }
 }
@@ -195,7 +195,7 @@ void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_
         return;
     }
 
-    auto* data = static_cast<char*>(buffer_.data().data());
+    auto* data = static_cast<char*>(ws_buffer_.data().data());
     baseMessage_.deserialize(data);
     LOG(DEBUG, LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
                         << ", refers: " << baseMessage_.refersTo << "\n";
@@ -204,6 +204,6 @@ void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_
     if (messageReceiver_ != nullptr)
         messageReceiver_->onMessageReceived(shared_from_this(), baseMessage_, data + base_msg_size_);
 
-    buffer_.consume(bytes_transferred);
+    ws_buffer_.consume(bytes_transferred);
     do_read_ws();
 }
