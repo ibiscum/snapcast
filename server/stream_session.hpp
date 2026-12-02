@@ -73,7 +73,7 @@ public:
     {
         tv t;
         message.sent = t;
-        const msg::PcmChunk* pcm_chunk = dynamic_cast<const msg::PcmChunk*>(&message);
+        const auto* pcm_chunk = dynamic_cast<const msg::PcmChunk*>(&message);
         message_ = std::make_shared<Message>();
         message_->type = message.type;
         message_->is_pcm_chunk = (pcm_chunk != nullptr);

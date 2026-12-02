@@ -212,6 +212,13 @@ int main(int argc, char** argv)
 
         // mixer
         std::shared_ptr<popl::Value<std::string>> mixer_mode;
+        const bool hw_mixer_supported =
+#if defined(HAS_ALSA)
+            true;
+#else
+            false;
+#endif
+
         std::string mixers = "software";
 #if defined(HAS_ALSA)
         mixers += "|hardware";

@@ -39,7 +39,7 @@ public:
     void daemonize();
 
 private:
-    int pidFilehandle_;
+    int pidFilehandle_{0};
     std::string user_;
     std::string group_;
     std::string pidfile_;

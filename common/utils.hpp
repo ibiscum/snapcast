@@ -30,6 +30,7 @@
 #include <fstream>
 #include <iomanip>
 #include <memory>
+#include <random>
 #ifndef WINDOWS
 #include <fcntl.h>
 #include <net/if.h>
@@ -138,8 +139,8 @@ static std::string execGetOutput(const std::vector<std::string>& command)
     if (command.empty())
         return "";
 
-    int stdoutPipe[2];
-    if (::pipe(stdoutPipe) != 0)
+    std::array<int, 2> stdoutPipe{};
+    if (::pipe(stdoutPipe.data()) != 0)
         return "";
 
     const pid_t pid = ::fork();
@@ -189,12 +190,12 @@ static std::string execGetOutput(const std::vector<std::string>& command)
         return "";
     }
 
-    char buffer[1024];
+    std::array<char, 1024> buffer{};
     std::string result;
     while (feof(pipe.get()) == 0)
     {
-        if (fgets(buffer, 1024, pipe.get()) != nullptr)
-            result += buffer;
+        if (fgets(buffer.data(), static_cast<int>(buffer.size()), pipe.get()) != nullptr)
+            result += buffer.data();
     }
 
     int status = 0;
@@ -292,10 +293,10 @@ static std::string getHostName()
     if (!result.empty())
         return result;
 #endif
-    char hostname[1024];
-    hostname[1023] = '\0';
-    gethostname(hostname, 1023);
-    return hostname;
+    std::array<char, 1024> hostname{};
+    hostname.back() = '\0';
+    gethostname(hostname.data(), hostname.size() - 1);
+    return hostname.data();
 }
 
 
@@ -378,16 +379,13 @@ static std::string getArch()
 /// http://stackoverflow.com/questions/2174768/generating-random-uuids-in-linux
 static std::string generateUUID()
 {
-    static bool initialized(false);
-    if (!initialized)
-    {
-        std::srand(static_cast<unsigned int>(std::time(nullptr)));
-        initialized = true;
-    }
+    static std::random_device random_device;
+    static std::mt19937 generator(random_device());
+    static std::uniform_int_distribution<uint16_t> distribution(0, 0xffff);
     std::stringstream ss;
-    ss << std::setfill('0') << std::hex << std::setw(4) << (std::rand() % 0xffff) << std::setw(4) << (std::rand() % 0xffff) << "-" << std::setw(4)
-       << (std::rand() % 0xffff) << "-" << std::setw(4) << (std::rand() % 0xffff) << "-" << std::setw(4) << (std::rand() % 0xffff) << "-" << std::setw(4)
-       << (std::rand() % 0xffff) << std::setw(4) << (std::rand() % 0xffff) << std::setw(4) << (std::rand() % 0xffff);
+    ss << std::setfill('0') << std::hex << std::setw(4) << distribution(generator) << std::setw(4) << distribution(generator) << "-" << std::setw(4)
+       << distribution(generator) << "-" << std::setw(4) << distribution(generator) << "-" << std::setw(4) << distribution(generator) << "-" << std::setw(4)
+       << distribution(generator) << std::setw(4) << distribution(generator) << std::setw(4) << distribution(generator);
     return ss.str();
 }
 
@@ -398,14 +396,14 @@ static std::string getMacAddress(int sock)
 {
     struct ifreq ifr;
     struct ifconf ifc;
-    char buf[16384];
+    std::array<char, 16384> buf{};
     int success = 0;
 
     if (sock < 0)
         return "";
 
     ifc.ifc_len = sizeof(buf);
-    ifc.ifc_buf = buf;
+    ifc.ifc_buf = buf.data();
     if (ioctl(sock, SIOCGIFCONF, &ifc) != 0)
         return "";
 
@@ -419,7 +417,8 @@ static std::string getMacAddress(int sock)
         size_t len = sizeof(*it);
 #endif
 
-        strcpy(ifr.ifr_name, it->ifr_name);
+        std::strncpy(ifr.ifr_name, it->ifr_name, IFNAMSIZ - 1);
+        ifr.ifr_name[IFNAMSIZ - 1] = '\0';
         if (ioctl(sock, SIOCGIFFLAGS, &ifr) == 0)
         {
             if (!(ifr.ifr_flags & IFF_LOOPBACK)) // don't count loopback
@@ -439,12 +438,12 @@ static std::string getMacAddress(int sock)
                         if (ifaptr->ifa_addr->sa_family == AF_LINK)
                         {
                             ptr = (unsigned char*)LLADDR((struct sockaddr_dl*)ifaptr->ifa_addr);
-                            char mac[19];
-                            sprintf(mac, "%02x:%02x:%02x:%02x:%02x:%02x", *ptr, *(ptr + 1), *(ptr + 2), *(ptr + 3), *(ptr + 4), *(ptr + 5));
-                            if (strcmp(mac, "00:00:00:00:00:00") == 0)
+                            std::array<char, 19> mac{};
+                            sprintf(mac.data(), "%02x:%02x:%02x:%02x:%02x:%02x", *ptr, *(ptr + 1), *(ptr + 2), *(ptr + 3), *(ptr + 4), *(ptr + 5));
+                            if (strcmp(mac.data(), "00:00:00:00:00:00") == 0)
                                 continue;
                             freeifaddrs(ifap);
-                            return mac;
+                            return mac.data();
                         }
                     }
                     freeifaddrs(ifap);
@@ -486,17 +485,17 @@ static std::string getMacAddress(int sock)
     if (!success)
         return "";
 
-    char mac[19];
+    std::array<char, 19> mac{};
 #ifndef FREEBSD
-    sprintf(mac, "%02x:%02x:%02x:%02x:%02x:%02x", (unsigned char)ifr.ifr_hwaddr.sa_data[0], (unsigned char)ifr.ifr_hwaddr.sa_data[1],
+    sprintf(mac.data(), "%02x:%02x:%02x:%02x:%02x:%02x", (unsigned char)ifr.ifr_hwaddr.sa_data[0], (unsigned char)ifr.ifr_hwaddr.sa_data[1],
             (unsigned char)ifr.ifr_hwaddr.sa_data[2], (unsigned char)ifr.ifr_hwaddr.sa_data[3], (unsigned char)ifr.ifr_hwaddr.sa_data[4],
             (unsigned char)ifr.ifr_hwaddr.sa_data[5]);
 #else
-    sprintf(mac, "%02x:%02x:%02x:%02x:%02x:%02x", (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[0], (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[1],
+    sprintf(mac.data(), "%02x:%02x:%02x:%02x:%02x:%02x", (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[0], (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[1],
             (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[2], (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[3],
             (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[4], (unsigned char)ifr.ifr_ifru.ifru_addr.sa_data[5]);
 #endif
-    return mac;
+    return mac.data();
 }
 #else
 static std::string getMacAddress(const std::string& address)
