@@ -1,9 +1,9 @@
 # Snapcast
 
 <picture>
- <source media="(prefers-color-scheme: dark)" srcset="doc/Snapcast_800_dark.png">
- <source media="(prefers-color-scheme: light)" srcset="doc/Snapcast_800.png">
- <img alt="Snapcast" src="doc/Snapcast_800.png">
+ <source media="(prefers-color-scheme: dark)" srcset="docs/Snapcast_800_dark.png">
+ <source media="(prefers-color-scheme: light)" srcset="docs/Snapcast_800.png">
+ <img alt="Snapcast" src="docs/Snapcast_800.png">
 </picture>
 
 **S**y**n**chronous **a**udio **p**layer
@@ -17,7 +17,7 @@ Snapcast is a multiroom client-server audio player, where all clients are time s
 Audio is captured by the server and routed to the connected clients. Several players can feed audio to the server in parallel and clients can be grouped to play the same audio stream.  
 One of the most generic ways to use Snapcast is in conjunction with the music player daemon ([MPD](http://www.musicpd.org/)) or [Mopidy](https://www.mopidy.com/).
 
-![Overview](doc/Overview.png)
+![Overview](docs/Overview.png)
 
 ## How does it work
 
@@ -42,7 +42,7 @@ Every received chunk is first decoded and added to the client's chunk-buffer. Kn
 
 Typically the deviation is below 0.2ms.
 
-For more information on the binary protocol, please see the [documentation](doc/binary_protocol.md).
+For more information on the binary protocol, please see the [documentation](docs/binary_protocol.md).
 
 ## Installation
 
@@ -52,11 +52,11 @@ You can either install Snapcast from a prebuilt package (recommended for new use
 
 Snapcast packages are available for several Linux distributions:
 
-- [Debian](doc/install.md#debian)
-- [OpenWrt](doc/install.md#openwrt)
-- [Alpine Linux](doc/install.md#alpine-linux)
-- [Archlinux](doc/install.md#archlinux)
-- [Void Linux](doc/install.md#void-linux)
+- [Debian](docs/install.md#debian)
+- [OpenWrt](docs/install.md#openwrt)
+- [Alpine Linux](docs/install.md#alpine-linux)
+- [Archlinux](docs/install.md#archlinux)
+- [Void Linux](docs/install.md#void-linux)
 
 ### Install using Homebrew
 
@@ -68,17 +68,17 @@ brew install snapcast
 
 ### Installation from source
 
-Please follow this [guide](doc/build.md) to build Snapcast for
+Please follow this [guide](docs/build.md) to build Snapcast for
 
-- [Linux](doc/build.md#linux-native)
-- [FreeBSD](doc/build.md#freebsd-native)
-- [macOS](doc/build.md#macos-native)
-- [Android](doc/build.md#android-cross-compile)
-- [OpenWrt](doc/build.md#openwrtlede-cross-compile)
-- [Buildroot](doc/build.md#buildroot-cross-compile)
-- [Raspberry Pi](doc/build.md#raspberry-pi-cross-compile)
-- [webOS](doc/build.md#webos-cross-compile)
-- [Windows](doc/build.md#windows-vcpkg)
+- [Linux](docs/build.md#linux-native)
+- [FreeBSD](docs/build.md#freebsd-native)
+- [macOS](docs/build.md#macos-native)
+- [Android](docs/build.md#android-cross-compile)
+- [OpenWrt](docs/build.md#openwrtlede-cross-compile)
+- [Buildroot](docs/build.md#buildroot-cross-compile)
+- [Raspberry Pi](docs/build.md#raspberry-pi-cross-compile)
+- [webOS](docs/build.md#webos-cross-compile)
+- [Windows](docs/build.md#windows-vcpkg)
 
 
 ## Configuration
@@ -98,16 +98,16 @@ source = file:///home/user/Musik/Some%20wave%20file.wav?name=File
 
 Available stream sources are:
 
-- [pipe](doc/configuration.md#pipe): read audio from a named pipe
-- [alsa](doc/configuration.md#alsa): read audio from an alsa device
-- [librespot](doc/configuration.md#librespot): launches librespot and reads audio from stdout
-- [airplay](doc/configuration.md#airplay): launches airplay and read audio from stdout
-- [file](doc/configuration.md#file): read PCM audio from a file
-- [process](doc/configuration.md#process): launches a process and reads audio from stdout
-- [tcp](doc/configuration.md#tcp-server): receives audio from a TCP socket, can act as client or server
-- [pipewire](doc/configuration.md#pipewire): direct audio capture from PipeWire
-- [jack](doc/configuration.md#jack): receives audio from a Jack server
-- [meta](doc/configuration.md#meta): read and mix audio from other stream sources
+- [pipe](docs/configuration.md#pipe): read audio from a named pipe
+- [alsa](docs/configuration.md#alsa): read audio from an alsa device
+- [librespot](docs/configuration.md#librespot): launches librespot and reads audio from stdout
+- [airplay](docs/configuration.md#airplay): launches airplay and read audio from stdout
+- [file](docs/configuration.md#file): read PCM audio from a file
+- [process](docs/configuration.md#process): launches a process and reads audio from stdout
+- [tcp](docs/configuration.md#tcp-server): receives audio from a TCP socket, can act as client or server
+- [pipewire](docs/configuration.md#pipewire): direct audio capture from PipeWire
+- [jack](docs/configuration.md#jack): receives audio from a Jack server
+- [meta](docs/configuration.md#meta): read and mix audio from other stream sources
 
 ### Client
 
@@ -157,7 +157,7 @@ To setup WiFi on a Raspberry Pi, you can follow this [guide](https://www.raspber
 
 ## Control
 
-Snapcast can be controlled using a [JSON-RPC API](doc/json_rpc_api/control.md) over plain TCP, HTTP(S), or Websockets:
+Snapcast can be controlled using a [JSON-RPC API](docs/json_rpc_api/control.md) over plain TCP, HTTP(S), or Websockets:
 
 - Set client's volume
 - Mute clients
@@ -168,7 +168,7 @@ Snapcast can be controlled using a [JSON-RPC API](doc/json_rpc_api/control.md) o
 
 ### WebApp
 
-The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this WebApp can be reached under `http://<snapserver host>:1780` or `https://<snapserver host>:1788`, if SSL is enabled (see [HTTPS configuration](doc/configuration.md#https)).
+The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this WebApp can be reached under `http://<snapserver host>:1780` or `https://<snapserver host>:1788`, if SSL is enabled (see [HTTPS configuration](docs/configuration.md#https)).
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_dark.png">
@@ -180,7 +180,7 @@ The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this 
 
 There is an Android client [snapdroid](https://github.com/snapcast/snapdroid) available in [Releases](https://github.com/snapcast/snapdroid/releases/latest) and on [Google Play](https://play.google.com/store/apps/details?id=de.badaix.snapcast)
 
-![Snapcast for Android](doc/snapcast_android_scaled.png)
+![Snapcast for Android](docs/snapcast_android_scaled.png)
 
 ### Contributions
 
@@ -217,21 +217,21 @@ The goal is to build the following chain:
 audio player software -> snapfifo -> snapserver -> network -> snapclient -> alsa
 ```
 
-This [guide](doc/player_setup.md) shows how to configure different players/audio sources to redirect their audio signal into the Snapserver's fifo:
+This [guide](docs/player_setup.md) shows how to configure different players/audio sources to redirect their audio signal into the Snapserver's fifo:
 
-- [MPD](doc/player_setup.md#mpd)
-- [Mopidy](doc/player_setup.md#mopidy)
-- [FFmpeg](doc/player_setup.md#ffmpeg)
-- [mpv](doc/player_setup.md#mpv)
-- [MPlayer](doc/player_setup.md#mplayer)
-- [Alsa](doc/player_setup.md#alsa)
-- [PulseAudio](doc/player_setup.md#pulseaudio)
-- [AirPlay](doc/player_setup.md#airplay)
-- [Spotify](doc/player_setup.md#spotify)
-- [Process](doc/player_setup.md#process)
-- [Line-in](doc/player_setup.md#line-in)
-- [VLC](doc/player_setup.md#vlc)
-- [PlexAmp](doc/player_setup.md#plexamp)
+- [MPD](docs/player_setup.md#mpd)
+- [Mopidy](docs/player_setup.md#mopidy)
+- [FFmpeg](docs/player_setup.md#ffmpeg)
+- [mpv](docs/player_setup.md#mpv)
+- [MPlayer](docs/player_setup.md#mplayer)
+- [Alsa](docs/player_setup.md#alsa)
+- [PulseAudio](docs/player_setup.md#pulseaudio)
+- [AirPlay](docs/player_setup.md#airplay)
+- [Spotify](docs/player_setup.md#spotify)
+- [Process](docs/player_setup.md#process)
+- [Line-in](docs/player_setup.md#line-in)
+- [VLC](docs/player_setup.md#vlc)
+- [PlexAmp](docs/player_setup.md#plexamp)
 
 ## Roadmap
 

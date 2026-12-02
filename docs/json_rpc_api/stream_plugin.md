@@ -236,7 +236,7 @@ The plugin shall send this notification when it's up and ready to receive comman
 
 # Server
 
-TODO: this belongs to doc/json_rpc_api/control.md
+TODO: this belongs to docs/json_rpc_api/control.md
 
 ## Requests
 
