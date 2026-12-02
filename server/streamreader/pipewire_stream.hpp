@@ -99,7 +99,7 @@ private:
     std::chrono::milliseconds idle_threshold_;
 
     // Stream state
-    enum pw_stream_state stream_state_{PW_STREAM_STATE_UNCONNECTED};
+    pw_stream_state stream_state_{PW_STREAM_STATE_UNCONNECTED};
     bool running_{false};
 
     // PipeWire thread
