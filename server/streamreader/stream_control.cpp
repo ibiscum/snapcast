@@ -20,7 +20,7 @@
 #include "stream_control.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/utils.hpp"
 #include "common/utils/file_utils.hpp"
@@ -174,9 +174,9 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
         process_ = bp::child(script_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::std_in < in_,
                              bp::on_exit = [](int exit, const std::error_code& ec_in)
         {
-            auto severity = AixLog::Severity::debug;
+            auto severity = snapcast::logging::Severity::debug;
             if (exit != 0)
-                severity = AixLog::Severity::error;
+                severity = snapcast::logging::Severity::error;
             LOG(severity).tag(LOG_TAG) << "Exit code: " << exit << ", message: " << ec_in.message() << "\n";
         });
     }

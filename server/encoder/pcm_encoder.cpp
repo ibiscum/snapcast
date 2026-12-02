@@ -20,7 +20,7 @@
 #include "pcm_encoder.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/endian.hpp"
 
 // standard headers

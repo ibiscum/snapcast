@@ -20,7 +20,7 @@
 #include "librespot_stream.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/utils.hpp"
 #include "common/utils/file_utils.hpp"
@@ -173,17 +173,17 @@ void LibrespotStream::onStderrMsg(const std::string& line)
         utils::string::trim(message);
 
         bool parsed = true;
-        AixLog::Severity severity = AixLog::Severity::info;
+        snapcast::logging::Severity severity = snapcast::logging::Severity::info;
         if (level == "TRACE")
-            severity = AixLog::Severity::trace;
+            severity = snapcast::logging::Severity::trace;
         else if (level == "DEBUG")
-            severity = AixLog::Severity::debug;
+            severity = snapcast::logging::Severity::debug;
         else if (level == "INFO")
-            severity = AixLog::Severity::info;
+            severity = snapcast::logging::Severity::info;
         else if (level == "WARN")
-            severity = AixLog::Severity::warning;
+            severity = snapcast::logging::Severity::warning;
         else if (level == "ERROR")
-            severity = AixLog::Severity::error;
+            severity = snapcast::logging::Severity::error;
         else
             parsed = false;
 

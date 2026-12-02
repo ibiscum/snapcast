@@ -20,7 +20,7 @@
 #include "wasapi_player.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 
 // 3rd party headers

@@ -20,7 +20,7 @@
 #include "meta_stream.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/utils/string_utils.hpp"
 

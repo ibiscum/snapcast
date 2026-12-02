@@ -21,7 +21,7 @@
 
 // local headers
 #include "airplay_stream.hpp"
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include <algorithm>
 #ifdef HAS_ALSA
 #include "alsa_stream.hpp"

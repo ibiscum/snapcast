@@ -21,7 +21,7 @@
 #include "sdl2_player.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/str_compat.hpp"
 

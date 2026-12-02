@@ -16,8 +16,8 @@
     along with this program.  If not, see <http://www.gnu.org/licenses/>.
 ***/
 
-#ifndef AIX_LOG_HPP
-#define AIX_LOG_HPP
+#ifndef SNAPCAST_LOGGING_HPP
+#define SNAPCAST_LOGGING_HPP
 
 #include <algorithm>
 #include <chrono>
@@ -64,7 +64,7 @@ enum SEVERITY
     FATAL = 6
 };
 
-namespace AixLog
+namespace snapcast::logging
 {
 
 enum class Severity : std::int8_t
@@ -629,9 +629,9 @@ inline LogLine make_logline(Severity severity, const char* function_name, const 
     return LogLine(severity, function_name, file_name, line_number);
 }
 
-} // namespace AixLog
+} // namespace snapcast::logging
 
-#define LOG(SEVERITY_) AixLog::make_logline(static_cast<AixLog::Severity>(SEVERITY_), __func__, __FILE__, __LINE__)
+#define LOG(SEVERITY_) snapcast::logging::make_logline(static_cast<snapcast::logging::Severity>(SEVERITY_), __func__, __FILE__, __LINE__)
 
 #ifdef _WIN32
 #pragma pop_macro("DEBUG")

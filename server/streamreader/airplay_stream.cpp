@@ -20,7 +20,7 @@
 #include "airplay_stream.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/base64.h"
 #include "common/snap_exception.hpp"
 #include "common/utils/file_utils.hpp"
@@ -258,7 +258,7 @@ void AirplayStream::pipeReadLine()
                 // If shairport-sync has not finished setting up the pipe, bad file descriptor is returned.
                 static constexpr auto retry_ms = 2500ms;
                 LOG(read_logseverity_).tag(LOG_TAG) << "Waiting for metadata, retrying in " << retry_ms.count() << "ms\n";
-                read_logseverity_ = AixLog::Severity::debug;
+                read_logseverity_ = snapcast::logging::Severity::debug;
                 wait(pipe_open_timer_, retry_ms, [this] { pipeReadLine(); });
             }
             else
@@ -267,7 +267,7 @@ void AirplayStream::pipeReadLine()
             }
             return;
         }
-        read_logseverity_ = AixLog::Severity::info;
+        read_logseverity_ = snapcast::logging::Severity::info;
 
         // Extract up to the first delimiter.
         std::string line{buffers_begin(streambuf_pipe_.data()), buffers_begin(streambuf_pipe_.data()) + bytes_transferred - delimiter.length()};
