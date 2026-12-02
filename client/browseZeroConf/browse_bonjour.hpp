@@ -26,5 +26,9 @@
 class BrowseBonjour : public BrowsemDNS
 {
 public:
+    /// get mDNS record for @p serviceName
+    /// @param serviceName mDNS service name to resolve
+    /// @param result output record, set to the resolved values on success
+    /// @param timeout timeout in milliseconds, values <= 0 return immediately with false
     bool browse(const std::string& serviceName, mDNSResult& result, int timeout) override;
 };

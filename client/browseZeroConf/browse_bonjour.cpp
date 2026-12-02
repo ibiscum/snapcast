@@ -48,10 +48,11 @@ using namespace std;
 
 static constexpr auto LOG_TAG = "Bonjour";
 
-/// DNSServiceRefDeleter
+/// Deleter for DNSServiceRef handles allocated for unique_ptr ownership.
 struct DNSServiceRefDeleter
 {
-    /// operator ()
+    /// Releases and deletes a DNSServiceRef pointer wrapper.
+    /// @param ref pointer to DNSServiceRef storage
     void operator()(DNSServiceRef* ref)
     {
         DNSServiceRefDeallocate(*ref);

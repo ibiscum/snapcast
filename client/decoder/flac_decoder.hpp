@@ -70,9 +70,21 @@ public:
     bool decode(msg::PcmChunk* chunk) override;
     SampleFormat setHeader(msg::CodecHeader* chunk) override;
 
+    /// Callback for FLAC input reads.
+    /// @param buffer destination buffer that receives encoded FLAC bytes
+    /// @param bytes in: requested byte count, out: bytes actually written to @p buffer
+    /// @return FLAC read status for the decoder
     FLAC__StreamDecoderReadStatus readCallback(FLAC__byte buffer[], size_t* bytes);
+    /// Callback for decoded FLAC PCM frames.
+    /// @param frame frame metadata for the decoded block
+    /// @param buffer per-channel decoded PCM samples
+    /// @return FLAC write status for the decoder
     FLAC__StreamDecoderWriteStatus writeCallback(const FLAC__Frame* frame, const FLAC__int32* const buffer[]);
+    /// Callback for FLAC stream metadata.
+    /// @param metadata stream metadata block
     void metadataCallback(const FLAC__StreamMetadata* metadata);
+    /// Callback for FLAC decoder errors.
+    /// @param status decoder error status
     void errorCallback(FLAC__StreamDecoderErrorStatus status);
 
 private:

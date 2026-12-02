@@ -32,7 +32,13 @@ public:
     /// c'tor
     PcmDecoder();
 
+    /// Decode a PCM chunk.
+    /// @param chunk chunk to decode
+    /// @return true on successful decode, false otherwise
     bool decode(msg::PcmChunk* chunk) override;
+    /// Parse and apply codec header information.
+    /// @param chunk codec header chunk
+    /// @return detected sample format
     SampleFormat setHeader(msg::CodecHeader* chunk) override;
 };
 

@@ -58,6 +58,9 @@ public:
         }
     }
 
+    /// copy assignment
+    /// @param wireChunk source object to copy from
+    /// @return reference to this object
     WireChunk& operator=(const WireChunk& wireChunk)
     {
         if (this == &wireChunk)
@@ -88,6 +91,9 @@ public:
         wireChunk.payload = nullptr;
     }
 
+    /// move assignment
+    /// @param wireChunk source object to move from
+    /// @return reference to this object
     WireChunk& operator=(WireChunk&& wireChunk) noexcept
     {
         if (this == &wireChunk)

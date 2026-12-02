@@ -55,6 +55,9 @@ public:
         }
     }
 
+    /// copy assignment
+    /// @param other source object to copy from
+    /// @return reference to this object
     CodecHeader& operator=(const CodecHeader& other)
     {
         if (this == &other)
@@ -86,6 +89,9 @@ public:
         other.payload = nullptr;
     }
 
+    /// move assignment
+    /// @param other source object to move from
+    /// @return reference to this object
     CodecHeader& operator=(CodecHeader&& other) noexcept
     {
         if (this == &other)

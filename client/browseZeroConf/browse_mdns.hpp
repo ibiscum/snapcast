@@ -45,7 +45,12 @@ class BrowsemDNS
 {
 public:
     virtual ~BrowsemDNS() = default;
-    /// get mDNS record for @p serviceName
-    /// @param timeout timeout in milliseconds, values <= 0 return immediately with false
+    /**
+     * @brief Get mDNS record for @p serviceName.
+     * @param serviceName mDNS service name to resolve.
+     * @param result Output record, set to the resolved values on success.
+     * @param timeout Timeout in milliseconds, values <= 0 return immediately with false.
+     * @return true if the service was resolved, otherwise false.
+     */
     virtual bool browse(const std::string& serviceName, mDNSResult& result, int timeout) = 0;
 };
