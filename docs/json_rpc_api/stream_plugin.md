@@ -2,7 +2,7 @@
 # Stream plugin
 
 A stream plugin is an executable binary or script that is started by the server for a specific stream and offers playback control capabilities and provides information about the stream's state, as well as metadata for the currently playing track.
-The Snapcast server communicates via stdin/stdout with the plugin and sends [newline delimited](http://ndjson.org/) [JSON-RPC-2.0](https://www.jsonrpc.org/specification) commands and receives responses and notifications from the plugin, as described below. In upcoming releases shared library plugins might be supported as well.  
+The Snapcast server communicates via stdin/stdout with the plugin and sends [newline delimited](http://ndjson.org/) [JSON-RPC 2.0](https://www.jsonrpc.org/specification) commands and receives responses and notifications from the plugin, as described below. In upcoming releases shared library plugins might be supported as well.  
 A stream is connected to a plugin with the `controlscript` stream source parameter, e.g.
 
 ```ini
@@ -11,7 +11,7 @@ source = pipe:///tmp/snapfifo?name=MPD&controlscript=meta_mpd.py
 ```
 
 If a relative path is given, Snapserver will search the script in `/usr/share/snapserver/plug-ins`. Example scripts `meta_mpd.py` and `meta_mopidy.py` are shipped with the server installation, that can be used with mpd and mopidy stream sources.
-Paramters are passed to the control script using the `controlscriptparams` stream source parameter. Snapserver will always pass the parameter `--stream=<id of the stream>` and, if HTTP is enabled, `--snapcast-port=<http.port>` and `--snapcast-host=<http.host>`
+Parameters are passed to the control script using the `controlscriptparams` stream source parameter. Snapserver will always pass the parameter `--stream=<id of the stream>` and, if HTTP is enabled, `--snapcast-port=<http.port>` and `--snapcast-host=<http.host>`.
 
 A Stream plugin must support and handle the following [requests](#requests), sent by the Snapcast server
 
@@ -27,7 +27,7 @@ The following [notifications](#notifications) can be sent by the plugin to notif
 
 ## Requests
 
-The following requests will be sent by the Snapserver to the stream plugin. Upon startup Snapserver will wait for the plugin's [ready notification](#pluginstreamready) to [query the supported properties](Plugin.Stream.Player.GetProperties). The controlling capabilities are encoded into these boolean properties: `canGoNext`, `canGoPrevious`, `canPlay`, `canPause`, `canSeek`, `canControl`.
+The following requests will be sent by the Snapserver to the stream plugin. Upon startup Snapserver will wait for the plugin's [ready notification](#pluginstreamready) to [query the supported properties](#pluginstreamplayergetproperties). The controlling capabilities are encoded into these boolean properties: `canGoNext`, `canGoPrevious`, `canPlay`, `canPause`, `canSeek`, `canControl`.
 If `canControl` is `false`, the server will not send any control commands to the plugin.
 
 ### Plugin.Stream.Player.Control
@@ -75,7 +75,7 @@ Success:
 
 Error:
 
-Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
+Any [JSON-RPC 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
 
 ### Plugin.Stream.Player.SetProperty
 
@@ -89,7 +89,7 @@ Snapserver will send the `SetProperty` command to the plugin, if `canControl` is
 
 * `loopStatus`: [string] the current repeat status, one of:
   * `none`: the playback will stop when there are no more tracks to play
-  * `track`: the current track will start again from the begining once it has finished playing
+  * `track`: the current track will start again from the beginning once it has finished playing
   * `playlist`: the playback loops through a list of tracks
 * `shuffle`: [bool] play playlist in random order
 * `volume`: [int] volume in percent, valid range [0..100]
@@ -106,7 +106,7 @@ Snapserver will send the `SetProperty` command to the plugin, if `canControl` is
 
 ##### Error
 
-Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
+Any [JSON-RPC 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
 
 ### Plugin.Stream.Player.GetProperties
 
@@ -122,10 +122,10 @@ Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_
   * `stopped`
 * `loopStatus`: [string] The current repeat status, one of:
   * `none`: The playback will stop when there are no more tracks to play
-  * `track`: The current track will start again from the begining once it has finished playing
+  * `track`: The current track will start again from the beginning once it has finished playing
   * `playlist`: The playback loops through a list of tracks
 * `shuffle`: [bool] Traverse through the playlist in random order
-* `volume`: [int] Voume in percent, valid range [0..100]
+* `volume`: [int] Volume in percent, valid range [0..100]
 * `mute`: [bool] Current mute state
 * `rate`: [float] The current playback rate, valid range (0..)
 * `position`: [float] Current playback position in seconds
@@ -153,7 +153,7 @@ Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_
   * `conductor`: [string] The conductor who conducted the song.
   * `work`: [string] “a work is a distinct intellectual or artistic creation, which can be expressed in the form of one or more audio recordings”
   * `grouping`: [string] “used if the sound belongs to a larger category of sounds/music” (from the IDv2.4.0 TIT1 description).
-  * `comment`: [list of string] A (list of) freeform comment(s)
+  * `comment`: [list of strings] A (list of) freeform comment(s)
   * `label`: [string] The name of the label or publisher.
   * `musicbrainzArtistId`: [string] The artist id in the [MusicBrainz](https://picard-docs.musicbrainz.org/en/appendices/tag_mapping.html) database.
   * `musicbrainzAlbumId`: [string] The album id in the [MusicBrainz](https://picard-docs.musicbrainz.org/en/appendices/tag_mapping.html) database.
@@ -164,8 +164,6 @@ Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_
   * `lyrics`: [list of strings] The lyricist(s) of the track
   * `bpm`: [integer] The speed of the music, in beats per minute.
   * `autoRating`: [float] An automatically-generated rating, based on things such as how often it has been played. This should be in the range 0.0 to 1.0.
-  * `comment`: [list of strings] A (list of) freeform comment(s).
-  * `composer`: [list of strings] The composer(s) of the track.
   * `contentCreated`: [string] Date/Time: When the track was created. Usually only the year component will be useful.
   * `discNumber`: [integer] The disc number on the album that this track is from.
   * `firstUsed`: [string] Date/Time: When the track was first played.
@@ -196,7 +194,7 @@ Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_
 
 ##### Error
 
-Any [json-rpc 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
+Any [JSON-RPC 2.0 conformant error](https://www.jsonrpc.org/specification#error_object) with an error message that helps the user to diagnose the error
 
 ## Notifications
 
@@ -243,11 +241,11 @@ TODO: this belongs to docs/json_rpc_api/control.md
 To control the stream state, the following commands can be sent to the Snapcast server and will be forwarded to the respective stream:
 
 ```json
-{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Pipe", "command": command, "params": params}}
+{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Pipe", "command": "<command>", "params": {}}}
 ```
 
 ```json
-{"id": 1, "jsonrpc": "2.0", "method": "Stream.SetProperty", "params": {"id": "Pipe", "property": property, "value": value}}
+{"id": 1, "jsonrpc": "2.0", "method": "Stream.SetProperty", "params": {"id": "Pipe", "property": "<property>", "value": "<value>"}}
 ```
 
 ## Notifications

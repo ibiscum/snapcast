@@ -2,7 +2,7 @@
 
 ## Overview
 
-This implementation adds native PipeWire support to Snapcast server, allowing direct audio capture from PipeWire without going through ALSA or JACK compatibility layers.
+This implementation adds native PipeWire support to Snapserver, allowing direct audio capture from PipeWire without going through ALSA or JACK compatibility layers.
 
 It is the solution to [issue 1371](https://github.com/snapcast/snapcast/issues/1371).
 
@@ -22,7 +22,7 @@ It is the solution to [issue 1371](https://github.com/snapcast/snapcast/issues/1
 
    ```bash
    cmake .. -DBUILD_WITH_PIPEWIRE=ON
-   make
+   cmake --build .
    ```
 
 ## Usage
@@ -33,13 +33,13 @@ In your `snapserver.conf`, add a PipeWire stream:
 
 ```ini
 [stream]
-source = pipewire://?name=Snapcast&device=&auto_connect=true
+source = pipewire://?name=Snapcast
 ```
 
 ### URI Parameters
 
 - `name`: The name of the PipeWire stream (default: "Snapcast")
-- `target`: Target device/node to connect to (default: empty, auto-selects)
+- `target`: Target device/node to connect to (default: empty)
 - `capture_sink`: Capture from sink outputs instead of sources (default: false)
 - `send_silence`: Send silent chunks when idle (default: false)
 - `idle_threshold`: Duration of silence before switching to idle state in ms (default: 100)
@@ -82,7 +82,7 @@ pw-cli list-objects Node
 pw-dot
 qpwgraph  # GUI tool
 
-# Connect manually if auto_connect=false
+# Connect manually when needed
 pw-link "Snapcast:input_FL" "Firefox:output_FL"
 pw-link "Snapcast:input_FR" "Firefox:output_FR"
 ```
@@ -110,7 +110,7 @@ If you're currently using pw-record to capture audio into a FIFO, like:
 pw-record -P stream.capture.sink=true --target alsa_output.platform-snd_aloop.0.analog-stereo - >/tmp/snapfifo
 ```
 
-You can replace it with a native PipeWire stream in snapserver:
+You can replace it with a native PipeWire stream in Snapserver:
 
 ```ini
 source = pipewire://?capture_sink=true&target=alsa_output.platform-snd_aloop.0.analog-stereo
@@ -137,17 +137,17 @@ snd_aloop
 
 ## Alternative: Use the `libpipewire-module-snapcast-discover` from PipeWire
 
-An alternative to using the `pipewire-stream` source in Snapcast is to use the `libpipewire-module-snapcast-discover` module from PipeWire. This module allows PipeWire clients to automatically discover and connect to snapserver.
+An alternative to using the `pipewire` source in Snapserver is to use the `libpipewire-module-snapcast-discover` module from PipeWire. This module allows PipeWire clients to automatically discover and connect to Snapserver.
 
 For details, see the [PipeWire documentation](https://docs.pipewire.org/page_module_snapcast_discover.html)
 and [issue 1371](https://github.com/snapcast/snapcast/issues/1371).
 
-Using `libpipewire-module-snapcast-discover` allows for discover snapserver on the (sub) network.
+Using `libpipewire-module-snapcast-discover` allows discovering Snapserver on the (sub)network.
 
-Using pipewire-stream is more direct, avoids loopback networking, but is restricted to snapserver on the local machine. It is - of course - better integrated with PipeWire and may feel more naturally because of that.
+Using `pipewire://` is more direct, avoids loopback networking, but is restricted to Snapserver on the local machine. It is better integrated with PipeWire and may feel more natural because of that.
 
 ## Acknowledgements
 
-Research for this implementation was done with perplexity AI. Most of the inital code was written by Claude Code AI, including this documentation.
+Research for this implementation was done with Perplexity AI. Most of the initial code was written by Claude Code AI, including this documentation.
 
 However, all tests, prompt directions, and the initial PR were done by [aanno](https://github.com/aanno).

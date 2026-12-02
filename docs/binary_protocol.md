@@ -5,7 +5,7 @@ Each message sent with the Snapcast binary protocol is split up into two parts:
 - A base message that provides general information like time sent/received, type of the message, message size, etc
 - A typed message that carries the rest of the information
 
-The protocol is using little endian.
+The protocol uses little endian.
 
 ## Client joining process
 
@@ -19,9 +19,9 @@ When a client joins a server, the following exchanges happen
 1. The server will now send [Wire Chunk](#wire-chunk) messages, which can be fed to the audio decoder.
 1. When it comes time for the client to disconnect, the socket can just be closed.
 1. Client periodically sends a [Time](#time) message, carrying a sent timestamp `t_client-sent`
-    1. Receives a Time response containing the client to server time delta `latency_c2s = t_server-recv - t_client-sent + t_network-latency` and the server sent timestamp `t_server-sent`
+    1. Receives a Time response containing the client to server time delta `latency_c2s = t_server-recv - t_client-sent + t_network_latency` and the server sent timestamp `t_server-sent`
     1. Calculates `latency_s2c = t_client-recv - t_server-sent + t_network_latency`
-    1. Calcutates the time diff between server and client as `(latency_c2s - latency_s2c) / 2`, eliminating the network latency (assumed to be symmetric)
+    1. Calculates the time diff between server and client as `(latency_c2s - latency_s2c) / 2`, eliminating the network latency (assumed to be symmetric)
 
 ```mermaid
 sequenceDiagram
@@ -73,7 +73,7 @@ sequenceDiagram
 
 | Field      | Type    | Description                                                 |
 |------------|---------|-------------------------------------------------------------|
-| codec_size | unint32 | Length of the codec string (not including a null character) |
+| codec_size | uint32  | Length of the codec string (not including a null character) |
 | codec      | char[]  | String describing the codec (not null terminated)           |
 | size       | uint32  | Size of the following payload                               |
 | payload    | char[]  | Buffer of data containing the codec header                  |
@@ -92,7 +92,7 @@ The payload depends on the used codec:
 | timestamp.sec  | int32   | The second value of the timestamp when this part of the stream was recorded           |
 | timestamp.usec | int32   | The microsecond value of the timestamp when this part of the stream was recorded      |
 | size           | uint32  | Size of the following payload                                                         |
-| payload        | char[]  | Buffer of data containing the encoded PCM data (a decodable chunk per message)        |
+| payload        | char[]  | Buffer of data containing codec payload data (a decodable chunk per message)            |
 
 ### Server Settings
 
@@ -162,7 +162,7 @@ Sample JSON payload (whitespace added for readability):
 ```json
 {
     "volume": 100,
-    "muted": false,
+    "muted": false
 }
 ```
 

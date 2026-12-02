@@ -19,12 +19,12 @@ TYPE://host/path?name=<name>[&codec=<codec>][&sampleformat=<sampleformat>][&chun
 Within the `[stream]` section there are some global parameters valid for all `source`s:
 
 - `sampleformat`: Default sample format of the stream source, e.g. `48000:16:2`
-- `codec`: The codec to use to save bandwith, one of:
+- `codec`: The codec to use to save bandwidth, one of:
   - `flac` [default]: lossless codec, mean codec latency ~26ms
   - `ogg`: lossy codec
-  - `opus`: lossy low latency codec, only supports 48kHz, if your stream has a different sample rate, automatic resampling will be applied, introducing further latecy
-  - `pcm`: lossless, uncompresssed. No latency.
-- `chunk_ms`: Default source stream read chunk size [ms]. The server will continously read this number of milliseconds from the source into a buffer, before this buffer is passed to the encoder (the `codec` above)
+  - `opus`: lossy low latency codec, only supports 48kHz, if your stream has a different sample rate, automatic resampling will be applied, introducing further latency
+  - `pcm`: lossless, uncompressed. No latency.
+- `chunk_ms`: Default source stream read chunk size [ms]. The server will continuously read this number of milliseconds from the source into a buffer, before this buffer is passed to the encoder (the `codec` above)
 - `buffer`: Buffer [ms]. The end-to-end latency, from capturing a sample on the server until the sample is played-out on the client
 - `send_to_muted`: `true` or `false`: Send audio to clients that are muted
 
@@ -35,7 +35,7 @@ Supported parameters for all source types:
 - `codec`: Override the global codec
 - `sampleformat`: Override the global sample format
 - `chunk_ms`: Override the global `chunk_ms`
-- `controlscript`: Script to control the stream source and read and provide meta data, see [stream_plugin.md](json_rpc_api/stream_plugin.md)
+- `controlscript`: Script to control the stream source and read and provide metadata, see [stream_plugin.md](json_rpc_api/stream_plugin.md)
 - `controlscriptparams`: Control script command line arguments, must be url-encoded (use `%20` instead of a space " "), e.g. `--mopidy-host=192.168.42.23%20--debug`
 
 Available audio source types are:
@@ -48,9 +48,9 @@ Captures audio from a named pipe
 pipe:///<path/to/pipe>?name=<name>[&mode=create]
 ```
 
-`mode` can be `create` or `read`. Sometimes your audio source might insist in creating the pipe itself. So the pipe creation mode can by changed to "not create, but only read mode", using the `mode` option set to `read`
+`mode` can be `create` or `read`. Sometimes your audio source might insist on creating the pipe itself. So the pipe creation mode can be changed to "not create, but only read mode", using the `mode` option set to `read`
 
-**NOTE** With newer kernels using FIFO pipes in a world writeable sticky dir (e.g. `/tmp`) one might also have to turn off `fs.protected_fifos`, as default settings have changed recently: `sudo sysctl fs.protected_fifos=0`.
+**NOTE** With newer kernels using FIFO pipes in a world-writable sticky dir (e.g. `/tmp`) one might also have to turn off `fs.protected_fifos`, as default settings have changed recently: `sudo sysctl fs.protected_fifos=0`.
 
 See [stackexchange](https://unix.stackexchange.com/questions/503111/group-permissions-for-root-not-working-in-tmp) for more details. You need to run this after each reboot or add it to /etc/sysctl.conf or /etc/sysctl.d/50-default.conf depending on distribution.
 
@@ -93,7 +93,7 @@ Add a stream source entry of type `process` which is briefly described further d
 source = process:///<path/to/go-librespot>?name=<name>&sampleformat=44100:16:2&params=--config_dir%20/var/lib/snapserver/.config/go-librespot/<name>&idle_threshold=2000&wd_timeout=0&log_stderr=false&controlscript=meta_go-librespot.py&controlscriptparams=--stream=<name>%20--librespot-host=127.0.0.1%20--librespot-port=24879
 ```
 
-You need to have the `go-librespot` binary on your machine and a configuration file located in the path passed as `--config_dir` in the above source example, which of course need to be accessible to the snapserver user.
+You need to have the `go-librespot` binary on your machine and a configuration file located in the path passed as `--config_dir` in the above source example, which of course need to be accessible to the Snapserver user.
 `go-librespot` uses a sample rate of `44100` for the pipe output, you can either configure this globally for snapcast or specify it only for the `go-librespot` source (see example above).
 
 #### go-librespot configuration file
@@ -101,10 +101,10 @@ You need to have the `go-librespot` binary on your machine and a configuration f
 Read about the options which can be used in the file `config.yml` in the [go-librespot configuration documentation](https://github.com/devgianlu/go-librespot?tab=readme-ov-file#configuration), including the [linked config schema](https://github.com/devgianlu/go-librespot/blob/master/config_schema.json) which has all the options. You will be interested in how to:
 
 - *persist your Spotify credentials* either in `zeroconf` or `interactive` mode;
-- match the sampling format of go-librespot's "pipe" audio backend to what your snapserver configuration expects;
+- match the sampling format of go-librespot's "pipe" audio backend to what your Snapserver configuration expects;
 - last but not least, if you need *adjusting the volume*, in order to align it somehow to your other snapcast sources if necessary. Surprisingly, since we're using the pipe `audio_backend`, none of the volume-related settings have worked for [me](https://github.com/lucianm) for raising the volume, as they would only be effective with disabled normalisation, which unfortunately led to crackling sounds due to go-librespot clipping some samples. Luckily, adjusting the volume can be achieved enabling normalisation and setting a pregain value (in dB). The track or album gain provided in the Spotify metadata will be used, to which the pregain is added (negative pregain will lower the volume). `go-librespot` will silently cap the resulting normalisation factor to 1.0 in order to avoid clipping, however this would be just seen in the log and the effect of raising the volume will be limited, so you would need to try a lower (or negative) value, or maybe rather adjust the volume of other snapserver.conf sources. If interested, you can find more details in [go-librespot's source of the functions GetTrackFactor / GetAlbumFactor](https://github.com/devgianlu/go-librespot/blob/master/vorbis/metadata.go#L187). For me, raising the volume by using `normalisation_pregain: 6.0` had the effect that playing a track from my local MP3 collection through Mopidy and then the same track from Spotify subjectively sounded at similar volume.
 
-Create the file `/var/lib/snapserver/.config/go-librespot/<name>/config.yml` (path may vary according to how snapserver is configured on your system) with the following content addressing the above 3 topics and adapt it to your needs (at least the device name):
+Create the file `/var/lib/snapserver/.config/go-librespot/<name>/config.yml` (path may vary according to how Snapserver is configured on your system) with the following content addressing the above 3 topics and adapt it to your needs (at least the device name):
 
 ```yaml
 device_name: "<name>"
@@ -168,7 +168,7 @@ process:///<path/to/process>?name=<name>[&wd_timeout=0][&log_stderr=false][&para
 #### Available parameters
 
 - `wd_timeout`: kill and restart the process if there was no message logged for x seconds to stderr (0 = disabled)
-- `log_stderr`: Forward stderr log messages to Snapclient logging
+- `log_stderr`: Forward stderr log messages to Snapserver logging
 - `params`: Params to start the process with
 
 ### tcp server
@@ -293,7 +293,7 @@ The output of any audio player that uses alsa can be redirected to Snapcast by u
     ```
 
     For [librespot](https://github.com/librespot-org/librespot) (check previusly if your librespot binary is compiled with alsa backend with `./librespot --backend ?`):
-    Warning, you need to set snapserver rate to 44100`source = alsa:///?name=Spotify&sampleformat=44100:16:2&device=hw:0,1,0`
+    Warning: you need to set the Snapserver rate to 44100 (`source = alsa:///?name=Spotify&sampleformat=44100:16:2&device=hw:0,1,0`).
 
     ```sh
     ./librespot -b 320 --disable-audio-cache --name Snapcast --initial-volume 100 --backend alsa --device hw:0,0,0
@@ -380,9 +380,9 @@ Snapserver supports RPC via HTTP(S) and WS(S) as well as audio streaming over WS
 
 #### Server
 
-For HTTPS/WSS, the paramter `ssl_enabled` must be set to `true` (default: `false`) and the `certificate` and `certificate_key` paramters in the `[ssl]` section must point to a certificate file and key file in PEM format.
+For HTTPS/WSS, the parameter `ssl_enabled` must be set to `true` (default: `false`) and the `certificate` and `certificate_key` parameters in the `[ssl]` section must point to a certificate file and key file in PEM format.
 
-If you want only trusted clients being able to connect, the parameter `verify_clients` must be set to `true` and the client CA certificates must be configures as list of `client_cert =` entries.
+If you want only trusted clients being able to connect, the parameter `verify_clients` must be set to `true` and the client CA certificates must be configured as a list of `client_cert =` entries.
 
 Some hints on how to create a certificate and a private key are given for instance here:
 
@@ -392,7 +392,7 @@ Some hints on how to create a certificate and a private key are given for instan
 A certificate, signed by a CA, and a certificate key can be created like this:
 
 Create an X509 V3 certificate extension config file `snapserver.ext`, which is used to define the Subject Alternative Name (SAN) for the certificate.  
-Set the `DNS.x` values to your snapserver's IPs and domain names:
+Set the `DNS.x` values to your Snapserver's IPs and domain names:
 
 ```ini
 authorityKeyIdentifier=keyid,issuer
@@ -407,14 +407,14 @@ DNS.2 = <another IP or domain name>
 DNS.x = <another IP or domain name>
 ```
 
-Use OpenSSL to create the CA certificate `snapcastCA.crt`, the CA key `snapcastCA.key`, the snapserver certificate `snapserver.crt`, signed by the `snapcastCA` and the snapserver key `snapserver.key`:
+Use OpenSSL to create the CA certificate `snapcastCA.crt`, the CA key `snapcastCA.key`, the Snapserver certificate `snapserver.crt`, signed by the `snapcastCA` and the Snapserver key `snapserver.key`:
 
 ```shell
 # Create a private CA key file "snapcastCA.key"
 openssl genrsa -out snapcastCA.key 4096
 # Generate a root certificate "snapcastCA.crt"
 openssl req -x509 -new -nodes -key snapcastCA.key -sha256 -days 3650 -out snapcastCA.crt -subj "/C=DE/ST=NRW/O=Badaix"
-# Create a certificate key file "snapserver.key" for snapserver
+# Create a certificate key file "snapserver.key" for Snapserver
 openssl genrsa -out snapserver.key 2048
 # Create a certificate signing request (CSR) "snapserver.csr"
 openssl req -new -sha256 -key snapserver.key -subj "/C=DE/ST=NRW/O=Badaix/CN=Snapserver" -addext "subjectAltName=DNS:laptop.local,DNS:127.0.0.1" -out snapserver.csr
@@ -434,7 +434,7 @@ certificate = snapserver.crt
 certificate_key = snapserver.key
 ```
 
-Install the CA certificate `snapcastCA.crt` on you client's OS or browser.
+Install the CA certificate `snapcastCA.crt` on your client's OS or browser.
 
 #### Client
 
@@ -442,4 +442,4 @@ To use an SSL connection to the server, the client must use the secure websocket
 
 To enable server authentication, the server CA certificate can be configured with `--server-cert=<filename>`.
 
-If the server is confgured to authenticate the clients (`verify_clients = true` in `snapserver.conf`), you must configure the client certificate and private key with `--cert=<filename>` and `--cert-key=<filename>`.
+If the server is configured to authenticate the clients (`verify_clients = true` in `snapserver.conf`), you must configure the client certificate and private key with `--cert=<filename>` and `--cert-key=<filename>`.

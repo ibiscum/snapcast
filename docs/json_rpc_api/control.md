@@ -18,7 +18,7 @@ Escape character is '^]'.
 // Call "Server.GetRPCVersion"
 {"id":8,"jsonrpc":"2.0","method":"Server.GetRPCVersion"}
 // Response is:
-{"id":8,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+{"id":8,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 // Connect a client
 {"jsonrpc":"2.0","method":"Client.OnConnect","params":{"client":{"config":{"instance":1,"latency":0,"name":"","volume":{"muted":false,"percent":74}},"connected":true,"host":{"arch":"x86_64","ip":"127.0.0.1","mac":"00:21:6a:7d:74:fc","name":"T400","os":"Linux Mint 17.3 Rosa"},"id":"00:21:6a:7d:74:fc","lastSeen":{"sec":1488065507,"usec":820050},"snapclient":{"name":"Snapclient","protocolVersion":2,"version":"0.11.0-beta-1"}},"id":"00:21:6a:7d:74:fc"}}
 ```
@@ -48,7 +48,7 @@ xhr.open('POST', `http://${host}/jsonrpc`);
 xhr.setRequestHeader('Content-Type', 'application/json');
 xhr.setRequestHeader('Accept', 'application/json');
 xhr.addEventListener('load', ({ currentTarget: xhr }) => {
-    console.log(JSON.parse(xhr.responseText)); // {"id":1,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+    console.log(JSON.parse(xhr.responseText)); // {"id":1,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 });
 xhr.send(JSON.stringify(++request.id && request));
 
@@ -62,7 +62,7 @@ fetch(`http://${host}/jsonrpc`, {
     body: JSON.stringify(++request.id && request)
 })
     .then(response => response.json())
-    .then(content => console.log(content)); // {"id":2,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+    .then(content => console.log(content)); // {"id":2,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 
 // Fetch with await/async
 const response = await fetch(`http://${host}/jsonrpc`, {
@@ -74,13 +74,13 @@ const response = await fetch(`http://${host}/jsonrpc`, {
     body: JSON.stringify(++request.id && request)
 });
 const content = await response.json();
-console.log(content);  // {"id":3,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+console.log(content);  // {"id":3,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 
 
 // WebSocket
 const ws = new WebSocket(`ws://${host}/jsonrpc`);
 ws.addEventListener('message', (message) => {
-    console.log(JSON.parse(message.data)); // {"id":4,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+    console.log(JSON.parse(message.data)); // {"id":4,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 });
 ws.addEventListener('open', () => ws.send(JSON.stringify(++request.id && request)));
 
@@ -184,7 +184,7 @@ The Server JSON object contains a list of Groups and Streams. Every Group holds 
 
 ## Requests
 
-Any request might be answered with a generic [json-rpc-2.0 error](https://www.jsonrpc.org/specification#error_object):
+Any request might be answered with a generic [JSON-RPC 2.0 error](https://www.jsonrpc.org/specification#error_object):
 
 ```json
 {"id": 1, "jsonrpc": "2.0", "error": {"code": -32700, "message": "Parse error"}}
@@ -375,7 +375,7 @@ Some requests might return more specific json error messages.
 #### Response
 
 ```json
-{"id":8,"jsonrpc":"2.0","result":{"major":2,"minor":0,"patch":0}}
+{"id":8,"jsonrpc":"2.0","result":{"major":23,"minor":0,"patch":0}}
 ```
 
 ### Server.GetStatus
@@ -425,8 +425,8 @@ Same request as in [Plugin.Stream.Player.Control](stream_plugin.md#pluginstreamp
 Example:
 
 ```json
-{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Spotify", "command": "next", params: {}}}
-{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Spotify", "command": "seek", "param": "60"}}
+{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Spotify", "command": "next", "params": {}}}
+{"id": 1, "jsonrpc": "2.0", "method": "Stream.Control", "params": {"id": "Spotify", "command": "seek", "params": {"offset": 60}}}
 ```
 
 #### Supported `command`s
@@ -455,9 +455,9 @@ See [Plugin.Stream.Player.Control](stream_plugin.md#pluginstreamplayercontrol).
 {"id": 1, "jsonrpc": "2.0", "error": {"code": 7, "message": "Stream property canControl is false"}}
 
 {"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Command '<command>' not supported"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Parameter 'commmand' is missing"}}
+{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Parameter 'command' is missing"}}
 {"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "setPosition requires parameter 'position'"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "seek requires parameter 'offset'"}}
+{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Seek requires parameter 'offset'"}}
 ```
 
 ### Stream.SetProperty
@@ -467,7 +467,7 @@ See [Plugin.Stream.Player.Control](stream_plugin.md#pluginstreamplayercontrol).
 Same request as in [Plugin.Stream.Player.SetProperty](stream_plugin.md#pluginstreamplayersetproperty), but with the method `Stream.SetProperty`.
 
 ```json
-{"id": 1, "jsonrpc": "2.0", "method": "Stream.SetProperty", "params": {"id": "Pipe", "property": property, "value": value}}
+{"id": 1, "jsonrpc": "2.0", "method": "Stream.SetProperty", "params": {"id": "Pipe", "property": "<property>", "value": "<value>"}}
 ```
 
 #### Supported `property`s
@@ -485,7 +485,7 @@ See [Plugin.Stream.Player.SetProperty](stream_plugin.md#pluginstreamplayersetpro
 ### Stream.AddStream
 
 Note: For security purposes, the RPC interface allows only adding streams of these types: `pipe`, `file`, `tcp`, `alsa`, `jack` and `meta`.
-The optional`controlscript` of the `streamUri` must be located in `[stream] plugin_dir` (configured in `snapserver.conf`, default `/usr/share/snapserver/plug-ins`), can be an absolute or relative path.
+The optional `controlscript` of the `streamUri` must be located in `[stream] plugin_dir` (configured in `snapserver.conf`, default `/usr/share/snapserver/plug-ins`), and can be an absolute or relative path.
 
 #### Request
 
@@ -496,7 +496,7 @@ The optional`controlscript` of the `streamUri` must be located in `[stream] plug
 #### Response
 
 ```json
-{"id":8,"jsonrpc":"2.0","result":{"stream_id":"stream 2"}}
+{"id":8,"jsonrpc":"2.0","result":{"id":"stream 2"}}
 ```
 
 ### Stream.RemoveStream
@@ -510,20 +510,13 @@ The optional`controlscript` of the `streamUri` must be located in `[stream] plug
 #### Response
 
 ```json
-{"id":8,"jsonrpc":"2.0","result":{"stream_id":"stream 2"}}
+{"id":8,"jsonrpc":"2.0","result":{"id":"stream 2"}}
 ```
 
 ##### Error
 
 ```json
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Property '<property>' not supported"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Parameter 'property' is missing"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Parameter 'value' is missing"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Value for loopStatus must be one of 'none', 'track', 'playlist'"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Value for shuffle must be bool"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Value for volume must be an int"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Value for mute must be bool"}}
-{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Value for rate must be float"}}
+{"id": 1, "jsonrpc": "2.0", "error": {"code": -32602, "message": "Stream with id '<id>' not found"}}
 ```
 
 ## Notifications
@@ -587,7 +580,7 @@ The optional`controlscript` of the `streamUri` must be located in `[stream] plug
 Same notification as in [Plugin.Stream.Player.Properties](stream_plugin.md#pluginstreamplayerproperties), but with the method `Stream.OnProperties`.
 
 ```json
-{"jsonrpc":"2.0","method":"Stream.OnProperties","params":{"id":"stream 1", "metadata": {"album": "some album", "artist": "some artist", "track": "some track"...}}}
+{"jsonrpc":"2.0","method":"Stream.OnProperties","params":{"id":"stream 1","properties":{"metadata":{"album":"some album","artist":["some artist"],"title":"some track"}}}}
 ```
 
 ### Server.OnUpdate

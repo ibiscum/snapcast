@@ -2,9 +2,11 @@
 
 ## Overview
 
-This implementation adds native PipeWire support to Snapcast client, allowing direct audio playback through PipeWire without going through ALSA or JACK compatibility layers.
+This implementation adds native PipeWire support to Snapclient, allowing direct audio playback through PipeWire without going through ALSA or JACK compatibility layers.
 
-The PipeWire player provides the same functionality as the PulseAudio player, including automatic silence detection and device resource management.
+The PipeWire player provides direct PipeWire playback with buffer-time configuration, device selection, and hardware volume control.
+
+To run Snapclient persistently as a Linux service, see [systemd_service.md](systemd_service.md).
 
 ## Building with PipeWire Support
 
@@ -22,7 +24,7 @@ The PipeWire player provides the same functionality as the PulseAudio player, in
 
    ```bash
    cmake .. -DBUILD_WITH_PIPEWIRE=ON
-   make
+   cmake --build .
    ```
 
 ## Usage
@@ -37,7 +39,7 @@ snapclient --player pipewire
 
 ### Player Parameters
 
-- `buffer_time`: Audio buffer time in milliseconds (default: 100ms, minimum: 10ms)
+- `buffer_time`: Total buffer time in milliseconds (default: not set; PipeWire decides, minimum: 10ms)
 
 ### Examples
 
@@ -94,22 +96,13 @@ pw-link -l
 
 PulseAudio clients like `pavucontrol` can also be used to manage PipeWire audio routing.
 
-## Resource Management
-
-The PipeWire player includes intelligent resource management:
-
-- **Silence Detection**: Automatically disconnects from the audio device after 5 seconds of silence
-- **Fast Reconnection**: Immediately reconnects when audio data becomes available
-
-This behavior matches the PulseAudio player exactly and helps prevent audio device conflicts.
-
 ## Key Features
 
 1. **Low Latency**: Direct PipeWire integration provides minimal audio latency
-2. **Automatic Device Management**: Smart connection/disconnection based on audio activity  
+2. **Automatic Device Management**: Integrates with PipeWire device routing
 3. **Volume Control**: Full hardware volume control support
 4. **Device Discovery**: Automatic enumeration of available audio outputs
-5. **Resource Efficient**: Releases audio device when not in use
+5. **Resource Efficient**: Uses PipeWire-native buffering and scheduling
 
 ## Troubleshooting
 
@@ -147,7 +140,7 @@ The PipeWire player provides identical functionality with potentially lower late
 
 This implementation was developed and tested as part of adding comprehensive PipeWire support to Snapcast. The implementation closely follows PipeWire best practices and official examples for robust audio playback.
 
-Research for this implementation was done with perplexity AI. Most of the inital code was written by Claude Code AI, including this documentation.
+Research for this implementation was done with Perplexity AI. Most of the initial code was written by Claude Code AI, including this documentation.
 
 However, all tests, prompt directions, and the initial PR were done by [aanno](https://github.com/aanno).
 

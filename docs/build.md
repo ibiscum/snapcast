@@ -3,13 +3,13 @@
 ## Clone the Snapcast repository
 
 To do this, you need git.  
-For Debian derivates (e.g. Raspberry Pi OS, Debian, Ubuntu, Mint):
+For Debian derivatives (e.g. Raspberry Pi OS, Debian, Ubuntu, Mint):
 
 ```sh
 sudo apt-get install git
 ```
 
-For Arch derivates:
+For Arch derivatives:
 
 ```sh
 sudo pacman -S git
@@ -31,14 +31,14 @@ git clone https://github.com/snapcast/snapcast.git
 
 Snapcast depends on boost 1.74 or higher. Since it depends on header only boost libs, boost does not need to be installed, but the boost include path must be set properly: download and extract the latest boost version and tell `cmake` the path using the `-DBOOST_ROOT` flag: `cmake -DBOOST_ROOT=/path/to/boost_1_8x_0`.
 
-### For Debian derivates (e.g. Raspberry Pi OS, Debian, Ubuntu, Mint)
+### For Debian derivatives (e.g. Raspberry Pi OS, Debian, Ubuntu, Mint)
 
 ```sh
 sudo apt-get install build-essential cmake cmake-format ccache ninja-build
 sudo apt-get install alsa-utils avahi-daemon libasound2-dev libavahi-client-dev libboost-dev libexpat1-dev libflac-dev libjack-dev libopus-dev libpulse-dev libsoxr-dev libssl-dev libvorbis-dev libvorbisidec-dev
 ```
 
-### For Arch derivates
+### For Arch derivatives
 
 ```sh
 sudo pacman -S base-devel cmake
@@ -80,7 +80,7 @@ mkdir build
 cd build
 ```
 
-Build Snapcast. If you haven't installed boost, but downloaded and extracted the sources, you must point cmake to the boost root directoty, otherwise the part starting with `-DBOOST_ROOT=...` can be omitted.
+Build Snapcast. If you haven't installed boost, but downloaded and extracted the sources, you must point cmake to the boost root directory, otherwise the part starting with `-DBOOST_ROOT=...` can be omitted.
 
 Other flags that can be passed to `cmake`:
 
@@ -147,7 +147,7 @@ debian/changelog_md2deb.py changelog.md  > debian/changelog
 fakeroot make -f debian/rules CMAKEFLAGS="-DBOOST_ROOT=/path/to/boost/boost_1_8x_0 -DCMAKE_BUILD_TYPE:STRING=Release -DBUILD_WITH_PULSE=OFF" binary
 ```
 
-The resulting debian packages are created in the parent direcory of `<snapcast dir>`
+The resulting debian packages are created in the parent directory of `<snapcast dir>`
 
 ### Gentoo (native)
 
@@ -172,16 +172,16 @@ equery u snapcast
 These can be set either in the [global configuration](https://wiki.gentoo.org/wiki//etc/portage/make.conf#USE) file `/etc/portage/make.conf` or on a per-package basis (as root):
 
 ```sh
-if [ ! -d "$DIRECTORY" ]; then
+if [ ! -d "/etc/portage/package.use/media-sound" ]; then
     mkdir /etc/portage/package.use/media-sound
 fi
-echo 'media-sound/snapcast client server flac
+echo 'media-sound/snapcast client server flac'
 ```
 
-If for example you only wish to build the server and *not* the client then precede the server `USE` flag with `-` i.e.
+If for example you only wish to build the server and *not* the client then disable the client `USE` flag with `-`, i.e.
 
 ```sh
-echo 'media-sound/snapcast client -server
+echo 'media-sound/snapcast -client server'
 ```
 
 Once `USE` flags are configured emerge snapcast as root:
@@ -197,7 +197,7 @@ Starting the client or server depends on whether you are using `systemd` or `ope
 /etc/init.d/snapserver start
 ```
 
-To enable the serve and client to start under the default run-level:
+To enable the server and client to start under the default run-level:
 
 ```sh
 rc-update add snapserver default
@@ -255,5 +255,5 @@ Install the [openlgtv buildroot toolchain](https://github.com/openlgtv/buildroot
 2. Build the client:
 
     ```sh
-    cmake --build -j
+    cmake --build . -j
     ```

@@ -6,10 +6,10 @@ The only requirement is that the player's audio can be redirected into the Snaps
 The goal is to build the following chain:
 
 ```plain_text
-audio player software -> snapfifo -> snapserver -> network -> snapclient -> alsa
+audio player software -> snapfifo -> Snapserver -> network -> Snapclient -> alsa
 ```
 
-**NOTE** With newer kernels using FIFO pipes in a world writeable sticky dir (e.g. `/tmp`) one might also have to turn off `fs.protected_fifos`, as default settings have changed recently: `sudo sysctl fs.protected_fifos=0`.
+**NOTE** With newer kernels using FIFO pipes in a world-writable sticky dir (e.g. `/tmp`) one might also have to turn off `fs.protected_fifos`, as default settings have changed recently: `sudo sysctl fs.protected_fifos=0`.
 
 See [stackexchange](https://unix.stackexchange.com/questions/503111/group-permissions-for-root-not-working-in-tmp) for more details. You need to run this after each reboot or add it to /etc/sysctl.conf or /etc/sysctl.d/50-default.conf depending on distribution.
 
@@ -56,7 +56,7 @@ source = spotify:///librespot?name=Spotify&bitrate=160
 
 ### MPD
 
-To connect [MPD](http://www.musicpd.org/) to the Snapserver, edit `/etc/mpd.conf`, so that mpd will feed the audio into the snapserver's named pipe.
+To connect [MPD](http://www.musicpd.org/) to the Snapserver, edit `/etc/mpd.conf`, so that mpd will feed the audio into the Snapserver's named pipe.
 
 Disable alsa audio output by commenting out this section:
 
@@ -141,7 +141,7 @@ mplayer http://wms-15.streamsrus.com:11630 -novideo -channels 2 -srate 48000 -af
 If the player cannot be configured to route the audio stream into the snapfifo, Alsa or PulseAudio can be redirected, resulting in this chain:
 
 ```plain_text
-    audio player software -> Alsa -> Alsa file plugin -> snapfifo -> snapserver -> network -> snapclient -> Alsa
+    audio player software -> Alsa -> Alsa file plugin -> snapfifo -> Snapserver -> network -> Snapclient -> Alsa
 ```
 
 Edit or create your Alsa config `/etc/asound.conf` like this:
@@ -174,7 +174,7 @@ pcm.writeFile {
 Redirect the PulseAudio stream into the snapfifo:
 
 ```plain_text
-audio player software -> PulseAudio -> PulseAudio pipe sink -> snapfifo -> snapserver -> network -> snapclient -> Alsa
+audio player software -> PulseAudio -> PulseAudio pipe sink -> snapfifo -> Snapserver -> network -> Snapclient -> Alsa
 ```
 
 PulseAudio will create the pipe file for itself and will fail if it already exists; see the [Configuration section](https://github.com/snapcast/snapcast#configuration) in the main README file on how to change the pipe creation mode to read-only.
@@ -200,33 +200,32 @@ sudo apt install -y shairport-sync
 sudo systemctl disable --now shairport-sync
 ```
 
-Here is an example configuration line for `/etc/snapserver.conf` but please see [the Snapcast Airplay configuration guide](configuration.md#airplay) for more details on the syntax and options.
+Here is an example configuration line for `/etc/snapserver.conf` but please see [the Snapcast AirPlay configuration guide](configuration.md#airplay) for more details on the syntax and options.
 
 ```ini
-source = airplay:///shairport-sync?name=Airplay
+source = airplay:///shairport-sync?name=AirPlay
 ```
 
 #### in case of issues
 
-Although this _might_ be a quick and convenient way to set up an Airplay source stream, the Snapcast project has no control over how the package is compiled for different distros. Therefore, if you have issues getting the ready-compiled package to work, we recommend that you compile it yourself and re-test, before raising an issue against Snapcast.
+Although this _might_ be a quick and convenient way to set up an AirPlay source stream, the Snapcast project has no control over how the package is compiled for different distros. Therefore, if you have issues getting the ready-compiled package to work, we recommend that you compile it yourself and re-test, before raising an issue against Snapcast.
 
- 1. Install dependencies. For debian derivates: `apt-get install autoconf libpopt-dev libconfig-dev libssl-dev`  
+ 1. Install dependencies. For Debian derivatives: `apt-get install autoconf libpopt-dev libconfig-dev libssl-dev`  
  2. Build shairport-sync (version 3.3 or later) with `stdout` backend:
     * `autoreconf -i -f`
     * `./configure --with-stdout --with-avahi --with-ssl=openssl --with-metadata`
  3. Copy the `shairport-sync` binary somewhere to your `PATH`, e.g. `/usr/local/bin/`
- 4. Configure snapserver with `source = airplay:///shairport-sync?name=Airplay[&devicename=Snapcast][&port=PORT]`
-    * `PORT` is 5000 for Airplay 1 and 7000 for Airplay 2
+ 4. Configure Snapserver with `source = airplay:///shairport-sync?name=AirPlay[&devicename=Snapcast][&port=PORT]`
+    * `PORT` is 5000 for AirPlay 1 and 7000 for AirPlay 2
 
 ### Spotify
 
 Snapserver supports [librespot](https://github.com/librespot-org/librespot) with the `pipe` backend.
 
  1. Build and copy the `librespot` binary somewhere to your `PATH`, e.g. `/usr/local/bin/`
- 2. Configure snapserver with `source = spotify:///librespot?name=Spotify[&username=<my username>&password=<my password>][&devicename=Snapcast][&bitrate=320][&onstart=<start command>][&onstop=<stop command>][&volume=<volume in percent>][&cache=<cache dir>][&disable_audio_cache=false][&killall=false]`
+ 2. Configure Snapserver with `source = spotify:///librespot?name=Spotify[&username=<my username>&password=<my password>][&devicename=Snapcast][&bitrate=320][&volume=<volume in percent>][&onevent=<command>][&normalize=false][&autoplay=false][&cache=<cache dir>][&disable_audio_cache=false][&killall=false]`
     * Valid bitrates are 96, 160, 320
-    * `start command` and `stop command` are executed by Librespot at start/stop
-        * For example: `onstart=/usr/bin/logger -t Snapcast Starting spotify...`
+    * `onevent` command is executed by librespot for player events.
     * If `killall` is `true`, all running instances of Librespot will be killed. This MUST be disabled on all spotify streams by setting it to `false` if you want to use multiple spotify streams.
     * If `disable_audio_cache` is `false` (default), downloaded audio files are cached in `<cache dir>`. If set to `true` audio files will not be cached on disk.
 
@@ -234,16 +233,16 @@ Snapserver supports [librespot](https://github.com/librespot-org/librespot) with
 
 Snapserver can start any process and read PCM data from the stdout of the process:
 
-Configure snapserver with `source = process:///path/to/process?name=Process[&params=<--my list --of params>][&log_stderr=false]`
+Configure Snapserver with `source = process:///path/to/process?name=Process[&params=<url encoded process arguments>][&log_stderr=false]`
 
 For example, you could install the minimalist **mpv** media player to pick up WebRadio from a given url ...
 
 ```ini
 [stream]
 # mpv < 0.21.0
-#source = process:///usr/bin/mpv?name=Webradio&sampleformat=48000:16:2&params=http://129.122.92.10:88/broadwavehigh.mp3 --no-terminal --audio-display=no --audio-channels=stereo --audio-samplerate=48000 --audio-format=s16 --ao=pcm:file=/dev/stdout
+#source = process:///usr/bin/mpv?name=Webradio&sampleformat=48000:16:2&params=http://129.122.92.10:88/broadwavehigh.mp3%20--no-terminal%20--audio-display=no%20--audio-channels=stereo%20--audio-samplerate=48000%20--audio-format=s16%20--ao=pcm:file=/dev/stdout
 # mpv >= 0.21.0
-source = process:///usr/bin/mpv?name=Webradio&sampleformat=48000:16:2&params=http://129.122.92.10:88/broadwavehigh.mp3 --no-terminal --audio-display=no --audio-channels=stereo --audio-samplerate=48000 --audio-format=s16 --ao=pcm --ao-pcm-file=/dev/stdout
+source = process:///usr/bin/mpv?name=Webradio&sampleformat=48000:16:2&params=http://129.122.92.10:88/broadwavehigh.mp3%20--no-terminal%20--audio-display=no%20--audio-channels=stereo%20--audio-samplerate=48000%20--audio-format=s16%20--ao=pcm%20--ao-pcm-file=/dev/stdout
 
 ```
 
@@ -268,17 +267,17 @@ Audio can be played directly through the line-in via ALSA. The following guide w
 3. Edit the file `/etc/snapserver.conf` and add the following line, substituting `<device_name>` for the value derived from the previous step. Pick whatever you'd like for `<stream_name>`.
 
     ```ini
-    stream = alsa:///?name=<stream_name>&device=hw:<device_name>
+    source = alsa:///?name=<stream_name>&device=hw:<device_name>
     ```
 
-4. Restart the snapserver service.
+4. Restart the Snapserver service.
 
    ```shell
    sudo service snapserver restart
    ```
 
-5. You are done. Enjoy your new snapserver with line in. However, if you'd like to run the client on the same machine as the server then continue with the remaining steps.
-6. Get the sound devices as far as snapclient is concerned. You are looking for the device name. This is probably the same as the `aplay -l` device names so may be able to use that instead.
+5. You are done. Enjoy your new Snapserver with line in. However, if you'd like to run the client on the same machine as the server then continue with the remaining steps.
+6. Get the sound devices as far as Snapclient is concerned. You are looking for the device name. This is probably the same as the `aplay -l` device names so may be able to use that instead.
 
    ```shell
    snapclient -l
@@ -293,10 +292,10 @@ Audio can be played directly through the line-in via ALSA. The following guide w
 8. Edit the file `/etc/default/snapclient` and modify the `SNAPCLIENT_OPTS`.
 
    ```ini
-   SNAPCLIENT_OPTS=" --host <hostname> -s <dervice_name> "
+   SNAPCLIENT_OPTS=" --host <hostname> -s <device_name> "
    ```
 
-9. Restart the snapclient service.
+9. Restart the Snapclient service.
 
    ```shell
    sudo service snapclient restart
@@ -304,7 +303,7 @@ Audio can be played directly through the line-in via ALSA. The following guide w
 
 #### Pipe Method
 
-Audio captured from line-in can be redirected to the snapserver's pipe, e.g. by using:
+Audio captured from line-in can be redirected to the Snapserver's pipe, e.g. by using:
 
 ##### cpiped
 

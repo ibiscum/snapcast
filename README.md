@@ -84,7 +84,7 @@ Please follow this [guide](docs/build.md) to build Snapcast for
 ## Configuration
 
 After installation, Snapserver and Snapclient are started with the command line arguments that are configured in `/etc/default/snapserver` and `/etc/default/snapclient`.
-Allowed options are listed in the man pages (`man snapserver`, `man snapclient`) or by invoking the snapserver or snapclient with the `-h` option.
+Allowed options are listed in the man pages (`man snapserver`, `man snapclient`) or by invoking Snapserver or Snapclient with the `-h` option.
 
 ### Server
 
@@ -128,7 +128,9 @@ Available audio backends are configured using the `--player` command line parame
 
 Parameters are appended to the player name, e.g. `--player alsa:buffer_time=100`. Use `--player <name>:?` to get a list of available options.  
 For some audio backends you can configure the PCM device using the `-s` or `--soundcard` parameter, the device is chosen by index or name. Available PCM devices can be listed with `-l` or `--list`  
-If you are running MPD and Shairport-sync into a soundcard that only supports 48000 sample rate, you can use `--sampleformat <arg>` and the snapclient will resample the audio from shairport-sync, for example, which is 44100 (i.e.  `--sampleformat 48000:16:*`)
+If you are running MPD and Shairport-sync into a soundcard that only supports 48000 sample rate, you can use `--sampleformat <arg>` and Snapclient will resample the audio from shairport-sync, for example, which is 44100 (i.e.  `--sampleformat 48000:16:*`)
+
+Service setup for Linux systemd is documented in [docs/client/systemd_service.md](docs/client/systemd_service.md).
 
 ## Test
 
@@ -168,7 +170,7 @@ Snapcast can be controlled using a [JSON-RPC API](docs/json_rpc_api/control.md) 
 
 ### WebApp
 
-The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this WebApp can be reached under `http://<snapserver host>:1780` or `https://<snapserver host>:1788`, if SSL is enabled (see [HTTPS configuration](docs/configuration.md#https)).
+The server is shipped with [Snapweb](https://github.com/snapcast/snapweb), this WebApp can be reached under `http://<Snapserver host>:1780` or `https://<Snapserver host>:1788`, if SSL is enabled (see [HTTPS configuration](docs/configuration.md#https)).
 
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/snapcast/snapweb/master/snapweb_dark.png">
@@ -200,7 +202,7 @@ Another web interface running on any device is [snapcast-websockets-ui](https://
 
 A web interface called [HydraPlay](https://github.com/mariolukas/HydraPlay) integrates Snapcast and multiple Mopidy instances. It is JavaScript based and uses Angular 7. A Snapcast web socket proxy server is needed to connect Snapcast to HydraPlay over web sockets.
 
-For Windows, there's [Snap.Net](https://github.com/stijnvdb88/snap.net), a control client and player. It runs in the tray and lets you adjust client volumes with just a few clicks. The player simplifies setting up snapclient to play your music through multiple Windows sound devices simultaneously: pc speakers, hdmi audio, any usb audio devices you may have, etc. Snap.Net also runs on Android, and has limited support for iOS.
+For Windows, there's [Snap.Net](https://github.com/stijnvdb88/snap.net), a control client and player. It runs in the tray and lets you adjust client volumes with just a few clicks. The player simplifies setting up Snapclient to play your music through multiple Windows sound devices simultaneously: pc speakers, hdmi audio, any usb audio devices you may have, etc. Snap.Net also runs on Android, and has limited support for iOS.
 
 If you need an extremely small form factor and low power consumption, there is a microcontroller implementation of Snapclient written in C. The [**Snapclient for ESP32**](https://github.com/CarlosDerSeher/snapclient) project provides a lightweight, Snapcast client that runs on ESP32/ESP32-S2 microcontrollers and delivers excellent multiroom synchronization with very low latency.
 
@@ -214,7 +216,7 @@ The only requirement is that the player's audio can be redirected into the Snaps
 The goal is to build the following chain:
 
 ```plain
-audio player software -> snapfifo -> snapserver -> network -> snapclient -> alsa
+audio player software -> snapfifo -> Snapserver -> network -> Snapclient -> alsa
 ```
 
 This [guide](docs/player_setup.md) shows how to configure different players/audio sources to redirect their audio signal into the Snapserver's fifo:

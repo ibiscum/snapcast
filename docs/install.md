@@ -5,7 +5,8 @@ Snapcast packages are available for several Linux distributions:
 - [Debian](#debian)
 - [OpenWrt](#openwrt)
 - [Alpine Linux](#alpine-linux)
-- [Archlinux](#archlinux)
+- [Gentoo Linux](#gentoo-linux)
+- [Arch Linux](#arch-linux)
 - [Void Linux](#void-linux)
 
 ## Debian
@@ -14,7 +15,7 @@ For Debian (and Debian-based systems, such as Ubuntu, Linux Mint, elementary OS)
 
 e.g. for Raspberry Pi `snapclient_0.x.x_armhf.deb`, for laptops `snapclient_0.x.x_amd64.deb`
 
-### using apt 1.1 or later
+### Using apt 1.1 or later
 
     sudo apt install </path/to/snapclient_0.x.x_[arch].deb>
 
@@ -22,7 +23,7 @@ or
 
     sudo apt install </path/to/snapserver_0.x.x_[arch].deb>
 
-### using dpkg
+### Using dpkg
 
 Install the package:
 
@@ -62,9 +63,9 @@ On Gentoo Linux do:
 
     emerge --ask media-sound/snapcast
 
-## Archlinux
+## Arch Linux
 
-On Archlinux, Snapcast is available through the AUR.  To install, use your favorite AUR helper, or do:
+On Arch Linux, Snapcast is available through the AUR. To install, use your favorite AUR helper, or do:
 
     git clone https://aur.archlinux.org/snapcast
     cd snapcast
