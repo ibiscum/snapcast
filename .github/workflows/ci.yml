@@ -168,57 +168,22 @@ jobs:
       fail-fast: false
       matrix:
         compiler:
-          - clang-13
-          - clang-14
-          - clang-15
-          - clang-16
-          - clang-17
           - clang-18
-          - gcc-10
-          - gcc-11
-          - gcc-12
-          - gcc-13
+          - clang-17
           - gcc-14
+          - gcc-13
         build_type:
           - Debug
           - Release
         include:
-          - compiler: clang-13
-            cc: clang-13
-            cxx: clang++-13
-            os: ubuntu-22.04
-          - compiler: clang-14
-            cc: clang-14
-            cxx: clang++-14
-            os: ubuntu-22.04
-          - compiler: clang-15
-            cc: clang-15
-            cxx: clang++-15
-            os: ubuntu-22.04
-          - compiler: clang-16
-            cc: clang-16
-            cxx: clang++-16
+          - compiler: clang-18
+            cc: clang-18
+            cxx: clang++-18
             os: ubuntu-24.04
           - compiler: clang-17
             cc: clang-17
             cxx: clang++-17
             os: ubuntu-24.04
-          - compiler: clang-18
-            cc: clang-18
-            cxx: clang++-18
-            os: ubuntu-24.04
-          - compiler: gcc-10
-            cc: gcc-10
-            cxx: g++-10
-            os: ubuntu-22.04
-          - compiler: gcc-11
-            cc: gcc-11
-            cxx: g++-11
-            os: ubuntu-22.04
-          - compiler: gcc-12
-            cc: gcc-12
-            cxx: g++-12
-            os: ubuntu-22.04
           - compiler: gcc-13
             cc: gcc-13
             cxx: g++-13
@@ -284,6 +249,8 @@ jobs:
           # TODO: use environment variable $HOME/.ccache
           CCACHE_DIR: /home/runner/.ccache
         run: cmake --build build --parallel 3 --verbose
+      - name: unit-test
+        run: ./bin/snapcast_test
 
 
   macos:
@@ -353,6 +320,8 @@ jobs:
           DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
       - name: build
         run: cmake --build build --parallel 3 --verbose
+      - name: unit-test
+        run: ./bin/snapcast_test
 
 
   windows:
@@ -404,3 +373,5 @@ jobs:
             -DREVISION="${{ github.sha }}"
       - name: build
         run: cmake --build build --parallel 3 --verbose
+      - name: unit-test
+        run: .\bin\snapcast_test.exe

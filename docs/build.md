@@ -109,6 +109,40 @@ Binaries will be created in `<snapcast dir>/bin`:
 <snapcast dir>/bin/snapserver
 ```
 
+### Check installed Boost packages (Debian/Ubuntu)
+
+To list installed Boost packages and versions:
+
+```sh
+dpkg -l | grep -E '^ii\s+libboost'
+apt list --installed 'libboost*' 2>/dev/null
+```
+
+To check the Boost version macro from headers:
+
+```sh
+grep "#define BOOST_LIB_VERSION" /usr/include/boost/version.hpp
+```
+
+## Run all tests
+
+Configure with tests enabled, build, and run all tests:
+
+```sh
+cd <snapcast dir>
+cmake -S . -B build -DBUILD_TESTS=ON
+cmake --build build -j
+<snapcast dir>/bin/snapcast_test
+```
+
+You can list available tests:
+
+```sh
+<snapcast dir>/bin/snapcast_test --list-tests
+```
+
+Note: CTest currently reports "No tests were found" because tests are not registered via `add_test(...)` in the CMake files.
+
 ## Windows (vcpkg)
 
 Prerequisites:
