@@ -249,12 +249,16 @@ void AlsaStream::do_read()
             }
         }
 
+        const auto frameSize = chunk_->format.frameSize();
+        if (frameSize == 0)
+            throw SnapException("Invalid frame size: 0");
+
         int toRead = chunk_->payloadSize;
         auto duration = chunk_->duration<std::chrono::nanoseconds>();
         int len = 0;
         do
         {
-            snd_pcm_sframes_t count = snd_pcm_readi(handle_, chunk_->payload + len, (toRead - len) / chunk_->format.frameSize());
+            snd_pcm_sframes_t count = snd_pcm_readi(handle_, chunk_->payload + len, (toRead - len) / frameSize);
             if (count == -EAGAIN)
             {
                 LOG(INFO, LOG_TAG) << "No data availabale, playing silence.\n";
@@ -278,7 +282,7 @@ void AlsaStream::do_read()
             else
             {
                 // LOG(TRACE, LOG_TAG) << "count: " << count << ", len: " << len << ", toRead: " << toRead << "\n";
-                len += count * chunk_->format.frameSize();
+                len += count * frameSize;
             }
         } while (len < toRead);
 

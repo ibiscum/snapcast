@@ -26,7 +26,7 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat cppcheck clang-tidy libboost-dev \
+          avahi-daemon ccache expat cppcheck clang-tidy clang-tools libboost-dev \
           libpipewire-0.3-dev
       - name: configure
         run: |
@@ -39,7 +39,27 @@ jobs:
       - name: analysis
         run: |
           mkdir -p build/analysis
-          cmake --build build --target ${{ matrix.tool }} 2>&1 | tee build/analysis.log
+          if [ "${{ matrix.tool }}" = "cppcheck" ]; then
+            cppcheck -j 4 --std=c++17 --enable=all \
+              --project=build/compile_commands.json \
+              --error-exitcode=10 --inline-suppr \
+              --suppress=unusedFunction \
+              --suppress=noExplicitConstructor \
+              --suppress=missingInclude \
+              --suppress=missingIncludeSystem \
+              --suppress=useInitializationList \
+              --suppress=shadowFunction \
+              --suppress=shadowVariable \
+              --suppress=stlIfStrFind \
+              --suppress=useStlAlgorithm \
+              --suppress=unmatchedSuppression \
+              --suppress=virtualCallInConstructor \
+              --suppress=*:${{ github.workspace }}/build/* \
+              2>&1 | tee build/analysis.log
+          else
+            run-clang-tidy -j "$(nproc)" -p build -header-filter='.*' \
+              2>&1 | tee build/analysis.log
+          fi
       - name: evaluate
         run: |
           WARNINGS=$(cat build/analysis.log | sort | uniq | grep -e ": warning: " | wc -l)
