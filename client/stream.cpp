@@ -148,7 +148,7 @@ bool Stream::waitForChunk(const std::chrono::milliseconds& timeout) const
 
 void Stream::getSilentPlayerChunk(void* outputBuffer, uint32_t frames) const
 {
-    memset(outputBuffer, 0, frames * format_.frameSize());
+    memset(outputBuffer, 0, static_cast<size_t>(frames) * format_.frameSize());
 }
 
 
