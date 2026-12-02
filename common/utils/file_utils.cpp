@@ -67,9 +67,9 @@ std::optional<std::filesystem::path> isInDirectory(std::filesystem::path filenam
     filename = std::filesystem::weakly_canonical(filename);
     // check if file is located in directory
     bool res = (addLeadingSlash(filename.parent_path()).native().find(directory.native()) == 0);
-    LOG(DEBUG, LOG_TAG) << "isInDirectory: '" << addLeadingSlash(filename.parent_path()).native() << "', directory: '" << directory.native()
+    LOG(DEBUG).tag(LOG_TAG) << "isInDirectory: '" << addLeadingSlash(filename.parent_path()).native() << "', directory: '" << directory.native()
                         << "', res: " << res << "\n";
-    LOG(DEBUG, LOG_TAG) << "isInDirectory: '" << filename << "', directory: '" << directory << "', res: " << res << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "isInDirectory: '" << filename << "', directory: '" << directory << "', res: " << res << "\n";
     if (res)
         return filename;
     return std::nullopt;

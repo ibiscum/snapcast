@@ -71,8 +71,7 @@ spa_audio_format sampleFormatToPipeWire(const SampleFormat& format)
 
 PipeWireStream::PipeWireStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                                PcmStream::Source source)
-    : PcmStream(pcmListener, ioc, server_settings, uri, source), pw_main_loop_(nullptr), pw_context_(nullptr), pw_core_(nullptr), pw_stream_(nullptr),
-      first_(true), silence_(0us), stream_state_(PW_STREAM_STATE_UNCONNECTED), running_(false)
+    : PcmStream(pcmListener, ioc, server_settings, uri, source), silence_(0us)
 {
     // Parse URI parameters
     target_device_ = uri_.getQuery("target", "");
@@ -102,11 +101,11 @@ void PipeWireStream::on_state_changed(void* userdata, enum pw_stream_state old, 
     auto* stream = static_cast<PipeWireStream*>(userdata);
     stream->stream_state_ = state;
 
-    LOG(INFO, LOG_TAG) << "Stream state changed: " << pw_stream_state_as_string(old) << " -> " << pw_stream_state_as_string(state) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Stream state changed: " << pw_stream_state_as_string(old) << " -> " << pw_stream_state_as_string(state) << "\n";
 
     if (error)
     {
-        LOG(ERROR, LOG_TAG) << "Stream error: " << error << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Stream error: " << error << "\n";
     }
 
     switch (state)
@@ -118,7 +117,7 @@ void PipeWireStream::on_state_changed(void* userdata, enum pw_stream_state old, 
                 pw_main_loop_quit(stream->pw_main_loop_);
             break;
         case PW_STREAM_STATE_STREAMING:
-            LOG(INFO, LOG_TAG) << "Stream is now streaming\n";
+            LOG(INFO).tag(LOG_TAG) << "Stream is now streaming\n";
             break;
         default:
             break;
@@ -144,7 +143,7 @@ void PipeWireStream::on_param_changed(void* userdata, uint32_t id, const struct 
     if (spa_format_audio_raw_parse(param, &info.info.raw) < 0)
         return;
 
-    LOG(INFO, LOG_TAG) << "Audio format: " << spa_debug_type_find_name(spa_type_audio_format, info.info.raw.format) << ", channels: " << info.info.raw.channels
+    LOG(INFO).tag(LOG_TAG) << "Audio format: " << spa_debug_type_find_name(spa_type_audio_format, info.info.raw.format) << ", channels: " << info.info.raw.channels
                        << ", rate: " << info.info.raw.rate << "\n";
 }
 
@@ -156,7 +155,7 @@ void PipeWireStream::processAudio()
     struct pw_buffer* b = pw_stream_dequeue_buffer(pw_stream_);
     if (b == nullptr)
     {
-        LOG(WARNING, LOG_TAG) << "No buffer available\n";
+        LOG(WARNING).tag(LOG_TAG) << "No buffer available\n";
         return;
     }
 
@@ -165,7 +164,7 @@ void PipeWireStream::processAudio()
 
     if (d->data == nullptr)
     {
-        LOG(WARNING, LOG_TAG) << "Buffer data is null\n";
+        LOG(WARNING).tag(LOG_TAG) << "Buffer data is null\n";
         pw_stream_queue_buffer(pw_stream_, b);
         return;
     }
@@ -231,14 +230,14 @@ void PipeWireStream::processAudio()
 void PipeWireStream::on_core_info(void* userdata, const struct pw_core_info* info)
 {
     std::ignore = userdata; // Unused
-    LOG(DEBUG, LOG_TAG) << "Core info: " << info->name << " version " << info->version << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Core info: " << info->name << " version " << info->version << "\n";
 }
 
 void PipeWireStream::on_core_error(void* userdata, uint32_t id, int seq, int res, const char* message)
 {
     auto* stream = static_cast<PipeWireStream*>(userdata);
 
-    LOG(ERROR, LOG_TAG) << "Core error: id=" << id << " seq=" << seq << " res=" << res << " (" << spa_strerror(res) << "): " << message << "\n";
+    LOG(ERROR).tag(LOG_TAG) << "Core error: id=" << id << " seq=" << seq << " res=" << res << " (" << spa_strerror(res) << "): " << message << "\n";
 
     if (id == PW_ID_CORE && res == -EPIPE)
     {
@@ -250,7 +249,7 @@ void PipeWireStream::on_core_error(void* userdata, uint32_t id, int seq, int res
 
 void PipeWireStream::start()
 {
-    LOG(DEBUG, LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
 
     initPipeWire();
     first_ = true;
@@ -423,7 +422,7 @@ void PipeWireStream::initPipeWire()
     temp_buffer_.clear();
     temp_buffer_.reserve(chunk_->payloadSize * 2);
 
-    LOG(INFO, LOG_TAG) << "PipeWire stream initialized successfully\n";
+    LOG(INFO).tag(LOG_TAG) << "PipeWire stream initialized successfully\n";
 }
 
 void PipeWireStream::uninitPipeWire()

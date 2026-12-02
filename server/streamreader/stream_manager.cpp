@@ -167,18 +167,18 @@ PcmStreamPtr StreamManager::addStream(StreamUri& streamUri, PcmStream::Source so
 
 bool StreamManager::removeStream(const std::string& name)
 {
-    LOG(INFO, LOG_TAG) << "Removing stream '" << name << "'\n";
+    LOG(INFO).tag(LOG_TAG) << "Removing stream '" << name << "'\n";
     auto iter = std::find_if(streams_.begin(), streams_.end(), [&name](const PcmStreamPtr& stream) { return stream->getName() == name; });
     if (iter != streams_.end())
     {
         (*iter)->stop();
         streams_.erase(iter);
-        LOG(DEBUG, LOG_TAG) << "Found and removed stream '" << (*iter)->getName() << "'\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Found and removed stream '" << (*iter)->getName() << "'\n";
         return true;
     }
     else
     {
-        LOG(WARNING, LOG_TAG) << "Stream '" << name << "' not found\n";
+        LOG(WARNING).tag(LOG_TAG) << "Stream '" << name << "' not found\n";
         return false;
     }
 }

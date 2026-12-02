@@ -72,7 +72,7 @@ namespace
 {
 PcmDevice getPcmDevice(const std::string& player, const std::string& parameter, const std::string& soundcard)
 {
-    LOG(DEBUG, LOG_TAG) << "Trying to get PCM device for player: " << player << ", parameter: " << parameter << ", card: " << soundcard << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Trying to get PCM device for player: " << player << ", parameter: " << parameter << ", card: " << soundcard << "\n";
 #if defined(HAS_ALSA) || defined(HAS_PULSE) || defined(HAS_WASAPI) || defined(HAS_PIPEWIRE)
     vector<PcmDevice> pcm_devices;
 #if defined(HAS_ALSA)
@@ -344,16 +344,16 @@ int main(int argc, char** argv)
         if (settings.logging.sink.find("file:") != string::npos)
         {
             string logfile = settings.logging.sink.substr(settings.logging.sink.find(':') + 1);
-            AixLog::Log::init<AixLog::SinkFile>(logfilter, logfile, logformat);
+            AixLog::Log::init_file(logfilter, logfile, logformat);
         }
         else if (settings.logging.sink == "stdout")
-            AixLog::Log::init<AixLog::SinkCout>(logfilter, logformat);
+            AixLog::Log::init_stdout(logfilter, logformat);
         else if (settings.logging.sink == "stderr")
-            AixLog::Log::init<AixLog::SinkCerr>(logfilter, logformat);
+            AixLog::Log::init_stderr(logfilter, logformat);
         else if (settings.logging.sink == "system")
-            AixLog::Log::init<AixLog::SinkNative>("snapclient", logfilter);
+            AixLog::Log::init_native("snapclient", logfilter);
         else if (settings.logging.sink == "null")
-            AixLog::Log::init<AixLog::SinkNull>();
+            AixLog::Log::init_null();
         else
             throw SnapException("Invalid log sink: " + settings.logging.sink);
 
@@ -364,7 +364,7 @@ int main(int argc, char** argv)
 
         if (deprecated_host_opt->is_set() || deprecated_port_opt->is_set())
         {
-            LOG(WARNING, LOG_TAG) << "Options '--" << deprecated_host_opt->long_name() << "' and '--" << deprecated_port_opt->long_name()
+            LOG(WARNING).tag(LOG_TAG) << "Options '--" << deprecated_host_opt->long_name() << "' and '--" << deprecated_port_opt->long_name()
                                   << "' are deprecated. Please add the server URI as last command line argument\n";
             settings.server.uri.host = deprecated_host_opt->value();
             settings.server.uri.port = deprecated_port_opt->value();
@@ -416,9 +416,9 @@ int main(int argc, char** argv)
             else
                 settings.server.server_certificate = std::filesystem::weakly_canonical(server_cert_opt->value());
             if (settings.server.server_certificate.value_or("").empty())
-                LOG(INFO, LOG_TAG) << "Server certificate: default certificates\n";
+                LOG(INFO).tag(LOG_TAG) << "Server certificate: default certificates\n";
             else
-                LOG(INFO, LOG_TAG) << "Server certificate: " << settings.server.server_certificate.value_or("") << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Server certificate: " << settings.server.server_certificate.value_or("") << "\n";
         }
 
         if (!settings.server.certificate.empty() && !settings.server.certificate_key.empty())
@@ -441,7 +441,7 @@ int main(int argc, char** argv)
 #ifndef HAS_MDNS
             throw SnapException("Snapserver host not configured and mDNS not available, please configure with \"--host\".");
 #else
-            LOG(INFO, LOG_TAG) << "No server URL given, defaulting to '" << default_uri << "'\n";
+            LOG(INFO).tag(LOG_TAG) << "No server URL given, defaulting to '" << default_uri << "'\n";
             settings.server.uri.parse(default_uri);
 #endif
         }
@@ -471,9 +471,9 @@ int main(int argc, char** argv)
             processPriority = std::min(std::max(-20, processPriority), 19);
             if (processPriority != 0)
                 setpriority(PRIO_PROCESS, 0, processPriority);
-            LOG(NOTICE, LOG_TAG) << "daemonizing\n";
+            LOG(NOTICE).tag(LOG_TAG) << "daemonizing\n";
             daemon->daemonize();
-            LOG(NOTICE, LOG_TAG) << "daemon started\n";
+            LOG(NOTICE).tag(LOG_TAG) << "daemon started\n";
         }
 #endif
 
@@ -539,7 +539,7 @@ int main(int argc, char** argv)
 #if defined(HAS_PIPEWIRE)
             if (settings.player.player_name != player::PIPEWIRE)
 #endif
-                LOG(ERROR, LOG_TAG) << "PCM device \"" << pcm_device << "\" not found\n";
+                LOG(ERROR).tag(LOG_TAG) << "PCM device \"" << pcm_device << "\" not found\n";
             // exit(EXIT_FAILURE);
         }
 #endif
@@ -580,13 +580,13 @@ int main(int argc, char** argv)
         signals.async_wait([&](const boost::system::error_code& ec, int signal)
         {
             if (!ec)
-                LOG(INFO, LOG_TAG) << "Received signal " << signal << ": " << strsignal(signal) << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Received signal " << signal << ": " << strsignal(signal) << "\n";
             else
-                LOG(INFO, LOG_TAG) << "Failed to wait for signal, error: " << ec.message() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Failed to wait for signal, error: " << ec.message() << "\n";
             io_context.stop();
         });
 
-        LOG(INFO, LOG_TAG) << "Version " << version::code << (!version::rev().empty() ? (", revision " + version::rev(8)) : ("")) << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Version " << version::code << (!version::rev().empty() ? (", revision " + version::rev(8)) : ("")) << "\n";
 
         auto controller = make_shared<Controller>(io_context, settings);
         controller->start();
@@ -595,10 +595,10 @@ int main(int argc, char** argv)
     }
     catch (const std::exception& e)
     {
-        LOG(FATAL, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(FATAL).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
         exitcode = EXIT_FAILURE;
     }
 
-    LOG(NOTICE, LOG_TAG) << "Snapclient terminated.\n";
+    LOG(NOTICE).tag(LOG_TAG) << "Snapclient terminated.\n";
     exit(exitcode);
 }

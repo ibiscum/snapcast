@@ -159,7 +159,7 @@ TEST_CASE("JWT")
         jwt.setSub("Badaix");
         std::optional<std::string> token = jwt.getToken(key);
         REQUIRE(token.has_value());
-        LOG(INFO, "TEST") << "Token: " << *token << "\n";
+        LOG(INFO).tag("TEST") << "Token: " << *token << "\n";
         REQUIRE(token.value() == "eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9.eyJpYXQiOjE1MTYyMzkwMjIsInN1YiI6IkJhZGFpeCJ9.MIGHAkEDxp53c--"
                                  "MwMQAiTR5pnXlCunmqruZ8U6owKIfm06zgcAVswmTAhXFMIF28X9Yu2_F0o2LjgSWfBP9NEKg6BXy-gJCAevKxaKwxv1bbPOf7kGOeBzESuq8h_"
                                  "pCJwGEA1WW9tflQgpsU52oBmIA-6fAHvl_EVPh4KIXoTQ71BRfacDMDzG2AA");
@@ -174,7 +174,7 @@ TEST_CASE("JWT")
 
     /// RSA keys
     {
-        AixLog::Log::init<AixLog::SinkCout>(AixLog::Severity::debug);
+        AixLog::Log::init_stdout(AixLog::Severity::debug);
         const auto* key = "-----BEGIN PRIVATE KEY-----\n"
                           "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCwFxHHKvV6THj1\n"
                           "VjvZQJIW+OjIKF9MPfIN8wJTXn+4EkBJCoBy0NfKHG+FCb90YCPzvLrjL8jKcfhT\n"
@@ -632,10 +632,10 @@ TEST_CASE("Librespot2")
 //             else if (level == "ERROR")
 //                 severity = AixLog::Severity::error;
 
-//             LOG(severity, source) << message << "\n";
+//             LOG(severity).tag(source) << message << "\n";
 //         }
 //         else
-//             LOG(INFO, LOG_TAG) << line << "\n";
+//             LOG(INFO).tag(LOG_TAG) << line << "\n";
 
 //         // Librespot patch:
 //         // 	info!("metadata:{{\"ARTIST\":\"{}\",\"TITLE\":\"{}\"}}", artist.name, track.name);
@@ -649,7 +649,7 @@ TEST_CASE("Librespot2")
 //         if (regex_search(line, m, re_patched))
 //         {
 //             // Patched version
-//             LOG(INFO, LOG_TAG) << "metadata: <" << m[1] << ">\n";
+//             LOG(INFO).tag(LOG_TAG) << "metadata: <" << m[1] << ">\n";
 //             json j = json::parse(m[1].str());
 //             Metadata meta;
 //             meta.artist = std::vector<std::string>{j["ARTIST"].get<std::string>()};
@@ -661,7 +661,7 @@ TEST_CASE("Librespot2")
 //         }
 //         else if (regex_search(line, m, re_track_loaded))
 //         {
-//             LOG(INFO, LOG_TAG) << "metadata: <" << m[1] << ">\n";
+//             LOG(INFO).tag(LOG_TAG) << "metadata: <" << m[1] << ">\n";
 //             Metadata meta;
 //             meta.title = string(m[1]);
 //             meta.duration = cpt::stod(m[2]) / 1000.;

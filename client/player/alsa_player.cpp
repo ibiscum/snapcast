@@ -77,7 +77,7 @@ AlsaPlayer::AlsaPlayer(boost::asio::io_context& io_context, const ClientSettings
             }
         }
 
-        LOG(DEBUG, LOG_TAG) << "Mixer: " << mixer_name_ << ", device: " << mixer_device_ << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Mixer: " << mixer_name_ << ", device: " << mixer_device_ << "\n";
     }
 
     auto params = utils::string::split_pairs(settings.parameter, ',', '=');
@@ -86,7 +86,7 @@ AlsaPlayer::AlsaPlayer(boost::asio::io_context& io_context, const ClientSettings
     if (params.find("fragments") != params.end())
         periods_ = std::max(cpt::stoi(params["fragments"]), 2);
 
-    LOG(INFO, LOG_TAG) << "Using " << (buffer_time_.has_value() ? "configured" : "default")
+    LOG(INFO).tag(LOG_TAG) << "Using " << (buffer_time_.has_value() ? "configured" : "default")
                        << " buffer_time: " << buffer_time_.value_or(BUFFER_TIME).count() / 1000 << " ms, " << (periods_.has_value() ? "configured" : "default")
                        << " fragments: " << periods_.value_or(PERIODS) << "\n";
 }
@@ -104,7 +104,7 @@ void AlsaPlayer::setHardwareVolume(const Volume& volume)
         int val = volume.mute ? 0 : 1;
         int err = snd_mixer_selem_set_playback_switch_all(elem_, val);
         if (err < 0)
-            LOG(ERROR, LOG_TAG) << "Failed to mute, error: " << snd_strerror(err) << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to mute, error: " << snd_strerror(err) << "\n";
 
         long minv, maxv;
         if (err = snd_mixer_selem_get_playback_dB_range(elem_, &minv, &maxv); err == 0)
@@ -113,7 +113,7 @@ void AlsaPlayer::setHardwareVolume(const Volume& volume)
             double vol = volume.volume * (1 - min_norm) + min_norm;
             double mixer_volume = 6000.0 * log10(vol) + maxv;
 
-            LOG(DEBUG, LOG_TAG) << "Mixer playback dB range [" << minv << ", " << maxv << "], volume: " << vol << ", mixer volume: " << mixer_volume << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Mixer playback dB range [" << minv << ", " << maxv << "], volume: " << vol << ", mixer volume: " << mixer_volume << "\n";
             if (err = snd_mixer_selem_set_playback_dB_all(elem_, mixer_volume, 0); err < 0)
                 throw SnapException(std::string("Failed to set playback volume, error: ") + snd_strerror(err));
         }
@@ -123,7 +123,7 @@ void AlsaPlayer::setHardwareVolume(const Volume& volume)
                 throw SnapException(std::string("Failed to get playback volume range, error: ") + snd_strerror(err));
 
             auto mixer_volume = volume.volume * (maxv - minv) + minv;
-            LOG(DEBUG, LOG_TAG) << "Mixer playback volume range [" << minv << ", " << maxv << "], volume: " << volume.volume
+            LOG(DEBUG).tag(LOG_TAG) << "Mixer playback volume range [" << minv << ", " << maxv << "], volume: " << volume.volume
                                 << ", mixer volume: " << mixer_volume << "\n";
             if (err = snd_mixer_selem_set_playback_volume_all(elem_, mixer_volume); err < 0)
                 throw SnapException(std::string("Failed to set playback volume, error: ") + snd_strerror(err));
@@ -131,7 +131,7 @@ void AlsaPlayer::setHardwareVolume(const Volume& volume)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
         uninitMixer();
     }
 }
@@ -177,14 +177,14 @@ bool AlsaPlayer::getHardwareVolume(Volume& volume)
         if (err = snd_mixer_selem_get_playback_switch(elem_, SND_MIXER_SCHN_MONO, &val); err < 0)
             throw SnapException(std::string("Failed to get mute state, error: ") + snd_strerror(err));
         volume.mute = (val == 0);
-        LOG(DEBUG, LOG_TAG) << "Get volume, mixer volume range [" << minv << ", " << maxv << "], volume: " << volume.volume << ", muted: " << volume.mute
+        LOG(DEBUG).tag(LOG_TAG) << "Get volume, mixer volume range [" << minv << ", " << maxv << "], volume: " << volume.volume << ", muted: " << volume.mute
                             << "\n";
         snd_mixer_handle_events(mixer_);
         return true;
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
         return false;
     }
 }
@@ -197,7 +197,7 @@ void AlsaPlayer::waitForEvent()
         if (ec)
         {
             // TODO: fd is "Bad" after unplugging/plugging USB DAC, i.e. after init/uninit/init cycle
-            LOG(DEBUG, LOG_TAG) << "waitForEvent error: " << ec.message() << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "waitForEvent error: " << ec.message() << "\n";
             if (active_ && sd_.is_open())
                 waitForEvent();
             return;
@@ -219,7 +219,7 @@ void AlsaPlayer::waitForEvent()
                 auto now = std::chrono::steady_clock::now();
                 if (now - last_change_ < 1s)
                 {
-                    LOG(DEBUG, LOG_TAG) << "Last volume change by server: " << std::chrono::duration_cast<std::chrono::milliseconds>(now - last_change_).count()
+                    LOG(DEBUG).tag(LOG_TAG) << "Last volume change by server: " << std::chrono::duration_cast<std::chrono::milliseconds>(now - last_change_).count()
                                         << " ms => ignoring volume change\n";
                     waitForEvent();
                     return;
@@ -234,7 +234,7 @@ void AlsaPlayer::waitForEvent()
                     {
                         if (getHardwareVolume(volume_))
                         {
-                            LOG(DEBUG, LOG_TAG) << "Volume changed: " << volume_.volume << ", muted: " << volume_.mute << "\n";
+                            LOG(DEBUG).tag(LOG_TAG) << "Volume changed: " << volume_.volume << ", muted: " << volume_.mute << "\n";
                             notifyVolumeChange(volume_);
                         }
                     }
@@ -250,7 +250,7 @@ void AlsaPlayer::initMixer()
     if (settings_.mixer.mode != ClientSettings::Mixer::Mode::hardware)
         return;
 
-    LOG(DEBUG, LOG_TAG) << "initMixer\n";
+    LOG(DEBUG).tag(LOG_TAG) << "initMixer\n";
     std::lock_guard<std::recursive_mutex> lock(rec_mutex_);
     int err;
     if (err = snd_ctl_open(&ctl_, mixer_device_.c_str(), SND_CTL_READONLY); err < 0)
@@ -263,7 +263,7 @@ void AlsaPlayer::initMixer()
         delete p;
     });
     err = snd_ctl_poll_descriptors(ctl_, fd_.get(), 1);
-    LOG(DEBUG, LOG_TAG) << "Filled " << err << " poll descriptors, poll descriptor count: " << snd_ctl_poll_descriptors_count(ctl_) << ", fd: " << fd_->fd
+    LOG(DEBUG).tag(LOG_TAG) << "Filled " << err << " poll descriptors, poll descriptor count: " << snd_ctl_poll_descriptors_count(ctl_) << ", fd: " << fd_->fd
                         << "\n";
 
     snd_mixer_selem_id_t* sid;
@@ -321,7 +321,7 @@ void AlsaPlayer::initAlsa()
         {
             char* str;
             size_t len = snd_output_buffer_string(output, &str);
-            LOG(DEBUG, LOG_TAG) << std::string(str, len) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << std::string(str, len) << "\n";
         }
         snd_output_close(output);
     }
@@ -376,32 +376,32 @@ void AlsaPlayer::initAlsa()
     if (err = snd_pcm_hw_params_set_rate_near(handle_, params, &rate, nullptr); err < 0)
         throw SnapException("Can't set rate: " + string(snd_strerror(err)));
     if (rate != format.rate())
-        LOG(WARNING, LOG_TAG) << "Could not set sample rate to " << format.rate() << " Hz, using: " << rate << " Hz\n";
+        LOG(WARNING).tag(LOG_TAG) << "Could not set sample rate to " << format.rate() << " Hz, using: " << rate << " Hz\n";
 
     uint32_t period_time = buffer_time_.value_or(BUFFER_TIME).count() / periods_.value_or(PERIODS);
     uint32_t max_period_time = period_time;
     if (err = snd_pcm_hw_params_get_period_time_max(params, &max_period_time, nullptr); err < 0)
     {
-        LOG(ERROR, LOG_TAG) << "Can't get max period time: " << snd_strerror(err) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Can't get max period time: " << snd_strerror(err) << "\n";
     }
     else
     {
         if (period_time > max_period_time)
         {
-            LOG(INFO, LOG_TAG) << "Period time too large, changing from " << period_time << " to " << max_period_time << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Period time too large, changing from " << period_time << " to " << max_period_time << "\n";
             period_time = max_period_time;
         }
     }
     uint32_t min_period_time = period_time;
     if (err = snd_pcm_hw_params_get_period_time_min(params, &min_period_time, nullptr); err < 0)
     {
-        LOG(ERROR, LOG_TAG) << "Can't get min period time: " << snd_strerror(err) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Can't get min period time: " << snd_strerror(err) << "\n";
     }
     else
     {
         if (period_time < min_period_time)
         {
-            LOG(INFO, LOG_TAG) << "Period time too small, changing from " << period_time << " to " << min_period_time << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Period time too small, changing from " << period_time << " to " << min_period_time << "\n";
             period_time = min_period_time;
         }
     }
@@ -413,7 +413,7 @@ void AlsaPlayer::initAlsa()
     uint32_t periods = std::max<uint32_t>(periods_.value_or(PERIODS), MIN_PERIODS);
     if (buffer_time < period_time * periods)
     {
-        LOG(INFO, LOG_TAG) << "Buffer time smaller than " << periods << " * periods: " << buffer_time << " us < " << period_time * periods
+        LOG(INFO).tag(LOG_TAG) << "Buffer time smaller than " << periods << " * periods: " << buffer_time << " us < " << period_time * periods
                            << " us, raising buffer time\n";
         buffer_time = period_time * periods;
     }
@@ -434,7 +434,7 @@ void AlsaPlayer::initAlsa()
     if (snd_pcm_hw_params_get_periods(params, &periods, nullptr) < 0)
         periods = round(static_cast<double>(buffer_time) / static_cast<double>(period_time));
     snd_pcm_hw_params_get_period_size(params, &frames_, nullptr);
-    LOG(INFO, LOG_TAG) << "PCM name: " << snd_pcm_name(handle_) << ", sample rate: " << rate << " Hz, channels: " << channels
+    LOG(INFO).tag(LOG_TAG) << "PCM name: " << snd_pcm_name(handle_) << ", sample rate: " << rate << " Hz, channels: " << channels
                        << ", buffer time: " << buffer_time << " us, periods: " << periods << ", period time: " << period_time
                        << " us, period frames: " << frames_ << "\n";
 
@@ -451,7 +451,7 @@ void AlsaPlayer::initAlsa()
     if (snd_pcm_state(handle_) == SND_PCM_STATE_PREPARED)
     {
         if (err = snd_pcm_start(handle_); err < 0)
-            LOG(DEBUG, LOG_TAG) << "Failed to start PCM: " << snd_strerror(err) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Failed to start PCM: " << snd_strerror(err) << "\n";
     }
 
     if (ctl_ == nullptr)
@@ -479,7 +479,7 @@ void AlsaPlayer::uninitMixer()
     if (settings_.mixer.mode != ClientSettings::Mixer::Mode::hardware)
         return;
 
-    LOG(DEBUG, LOG_TAG) << "uninitMixer\n";
+    LOG(DEBUG).tag(LOG_TAG) << "uninitMixer\n";
     std::lock_guard<std::recursive_mutex> lock(rec_mutex_);
     if (sd_.is_open())
     {
@@ -509,7 +509,7 @@ void AlsaPlayer::start()
     }
     catch (const SnapException& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << ", code: " << e.code() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << ", code: " << e.code() << "\n";
         // Accept "Device or ressource busy", the worker loop will retry
         if (e.code() != -EBUSY)
             throw;
@@ -543,23 +543,23 @@ bool AlsaPlayer::getAvailDelay(snd_pcm_sframes_t& avail, snd_pcm_sframes_t& dela
     int result = snd_pcm_avail_delay(handle_, &avail, &delay);
     if (result < 0)
     {
-        LOG(WARNING, LOG_TAG) << "snd_pcm_avail_delay failed: " << snd_strerror(result) << " (" << result << "), avail: " << avail << ", delay: " << delay
+        LOG(WARNING).tag(LOG_TAG) << "snd_pcm_avail_delay failed: " << snd_strerror(result) << " (" << result << "), avail: " << avail << ", delay: " << delay
                               << ", using snd_pcm_avail amd snd_pcm_delay.\n";
         this_thread::sleep_for(1ms);
         avail = snd_pcm_avail(handle_);
         result = snd_pcm_delay(handle_, &delay);
         if ((result < 0) || (delay < 0))
         {
-            LOG(WARNING, LOG_TAG) << "snd_pcm_delay failed: " << snd_strerror(result) << " (" << result << "), avail: " << avail << ", delay: " << delay
+            LOG(WARNING).tag(LOG_TAG) << "snd_pcm_delay failed: " << snd_strerror(result) << " (" << result << "), avail: " << avail << ", delay: " << delay
                                   << "\n";
             return false;
         }
-        // LOG(DEBUG, LOG_TAG) << "snd_pcm_delay: " << delay << ", snd_pcm_avail: " << avail << "\n";
+        // LOG(DEBUG).tag(LOG_TAG) << "snd_pcm_delay: " << delay << ", snd_pcm_avail: " << avail << "\n";
     }
 
     if (avail < 0)
     {
-        LOG(DEBUG, LOG_TAG) << "snd_pcm_avail failed: " << snd_strerror(avail) << " (" << avail << "), using " << frames_ << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "snd_pcm_avail failed: " << snd_strerror(avail) << " (" << avail << "), using " << frames_ << "\n";
         avail = frames_;
     }
 
@@ -587,7 +587,7 @@ void AlsaPlayer::worker()
             }
             catch (const std::exception& e)
             {
-                LOG(ERROR, LOG_TAG) << "Exception in initAlsa: " << e.what() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Exception in initAlsa: " << e.what() << "\n";
                 chronos::sleep(100);
             }
             if (handle_ == nullptr)
@@ -597,12 +597,12 @@ void AlsaPlayer::worker()
         int wait_result = snd_pcm_wait(handle_, 100);
         if (wait_result == -EPIPE)
         {
-            LOG(ERROR, LOG_TAG) << "XRUN while waiting for PCM: " << snd_strerror(wait_result) << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "XRUN while waiting for PCM: " << snd_strerror(wait_result) << "\n";
             snd_pcm_prepare(handle_);
         }
         else if (wait_result < 0)
         {
-            LOG(ERROR, LOG_TAG) << "ERROR. Can't wait for PCM to become ready: " << snd_strerror(wait_result) << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "ERROR. Can't wait for PCM to become ready: " << snd_strerror(wait_result) << "\n";
             uninitAlsa(true);
             continue;
         }
@@ -627,18 +627,18 @@ void AlsaPlayer::worker()
         {
             auto frame_time = std::chrono::microseconds(static_cast<int>(frames_ / format.usRate()));
             std::chrono::microseconds wait = std::min(frame_time / 2, std::chrono::microseconds(10ms));
-            LOG(DEBUG, LOG_TAG) << "No frames available, waiting for " << wait.count() << " us\n";
+            LOG(DEBUG).tag(LOG_TAG) << "No frames available, waiting for " << wait.count() << " us\n";
             this_thread::sleep_for(wait);
             continue;
         }
 
-        // LOG(TRACE, LOG_TAG) << "res: " << result << ", framesAvail: " << framesAvail << ", delay: " << framesDelay << ", frames: " << frames_ << "\n";
+        // LOG(TRACE).tag(LOG_TAG) << "res: " << result << ", framesAvail: " << framesAvail << ", delay: " << framesDelay << ", frames: " << frames_ << "\n";
         chronos::usec delay(static_cast<chronos::usec::rep>(1000 * static_cast<double>(framesDelay) / format.msRate()));
-        // LOG(TRACE, LOG_TAG) << "delay: " << framesDelay << ", delay[ms]: " << delay.count() / 1000 << ", avail: " << framesAvail << "\n";
+        // LOG(TRACE).tag(LOG_TAG) << "delay: " << framesDelay << ", delay[ms]: " << delay.count() / 1000 << ", avail: " << framesAvail << "\n";
 
         if (buffer_.size() < static_cast<size_t>(framesAvail * format.frameSize()))
         {
-            LOG(DEBUG, LOG_TAG) << "Resizing buffer from " << buffer_.size() << " to " << framesAvail * format.frameSize() << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Resizing buffer from " << buffer_.size() << " to " << framesAvail * format.frameSize() << "\n";
             buffer_.resize(framesAvail * format.frameSize());
         }
         if (stream_->getPlayerChunk(buffer_.data(), delay, framesAvail))
@@ -647,26 +647,26 @@ void AlsaPlayer::worker()
             adjustVolume(buffer_.data(), framesAvail);
             if ((pcm = snd_pcm_writei(handle_, buffer_.data(), framesAvail)) == -EPIPE)
             {
-                LOG(ERROR, LOG_TAG) << "XRUN while writing to PCM: " << snd_strerror(pcm) << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "XRUN while writing to PCM: " << snd_strerror(pcm) << "\n";
                 snd_pcm_prepare(handle_);
             }
             else if (pcm < 0)
             {
-                LOG(ERROR, LOG_TAG) << "ERROR. Can't write to PCM device: " << snd_strerror(pcm) << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "ERROR. Can't write to PCM device: " << snd_strerror(pcm) << "\n";
                 uninitAlsa(true);
             }
         }
         else
         {
-            LOG(INFO, LOG_TAG) << "Failed to get chunk\n";
+            LOG(INFO).tag(LOG_TAG) << "Failed to get chunk\n";
             while (active_ && !stream_->waitForChunk(100ms))
             {
                 // Log "Waiting for chunk" only every second second
                 static utils::logging::TimeConditional cond(2s);
-                LOG(DEBUG, LOG_TAG) << cond << "Waiting for chunk\n";
+                LOG(DEBUG).tag(LOG_TAG) << cond << "Waiting for chunk\n";
                 if ((handle_ != nullptr) && (chronos::getTickCount() - lastChunkTick > 5000))
                 {
-                    LOG(NOTICE, LOG_TAG) << "No chunk received for 5000ms. Closing ALSA.\n";
+                    LOG(NOTICE).tag(LOG_TAG) << "No chunk received for 5000ms. Closing ALSA.\n";
                     uninitAlsa(false);
                     stream_->clearChunks();
                 }

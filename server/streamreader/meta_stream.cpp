@@ -75,7 +75,7 @@ MetaStream::~MetaStream()
 
 void MetaStream::start()
 {
-    LOG(DEBUG, LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
     PcmStream::start();
 }
 
@@ -88,7 +88,7 @@ void MetaStream::stop()
 
 void MetaStream::onPropertiesChanged(const PcmStream* pcmStream, const Properties& properties)
 {
-    LOG(DEBUG, LOG_TAG) << "onPropertiesChanged: " << pcmStream->getName() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "onPropertiesChanged: " << pcmStream->getName() << "\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())
         return;
@@ -98,7 +98,7 @@ void MetaStream::onPropertiesChanged(const PcmStream* pcmStream, const Propertie
 
 void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
 {
-    LOG(DEBUG, LOG_TAG) << "onStateChanged: " << pcmStream->getName() << ", state: " << state << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "onStateChanged: " << pcmStream->getName() << ", state: " << state << "\n";
     std::lock_guard<std::recursive_mutex> lock(active_mutex_);
 
     // Should a pause keep the stream active? E.g. Spotify can only pause, so it would never get inactive
@@ -109,7 +109,7 @@ void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
     {
         if (new_stream == active_stream_)
             return;
-        LOG(INFO, LOG_TAG) << "Stream: " << name_ << ", switching active stream: " << (active_stream_ ? active_stream_->getName() : "<null>") << " => "
+        LOG(INFO).tag(LOG_TAG) << "Stream: " << name_ << ", switching active stream: " << (active_stream_ ? active_stream_->getName() : "<null>") << " => "
                            << new_stream->getName() << "\n";
         active_stream_ = new_stream;
         setProperties(active_stream_->getProperties());
@@ -140,7 +140,7 @@ void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
 
 void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& chunk)
 {
-    // LOG(TRACE, LOG_TAG) << "onChunkRead: " << pcmStream->getName() << ", duration: " << chunk.durationMs() << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "onChunkRead: " << pcmStream->getName() << ", duration: " << chunk.durationMs() << "\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::lock_guard<std::recursive_mutex> lock(active_mutex_);
     if (pcmStream != active_stream_.get())
@@ -151,7 +151,7 @@ void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& ch
     if (first_read_)
     {
         first_read_ = false;
-        LOG(INFO, LOG_TAG) << "first read, updating timestamp\n";
+        LOG(INFO).tag(LOG_TAG) << "first read, updating timestamp\n";
         tvEncodedChunk_ = std::chrono::steady_clock::now() - chunk.duration<std::chrono::nanoseconds>();
         next_tick_ = std::chrono::steady_clock::now();
     }
@@ -166,7 +166,7 @@ void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& ch
     {
         // if (next_read >= -kResyncTolerance)
         // {
-        //     LOG(INFO, LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
+        //     LOG(INFO).tag(LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
         //                        << " ms\n";
         // }
         // else
@@ -192,14 +192,14 @@ void MetaStream::onChunkEncoded(const PcmStream* pcmStream, std::shared_ptr<msg:
     std::ignore = pcmStream;
     std::ignore = chunk;
     std::ignore = duration;
-    // LOG(TRACE, LOG_TAG) << "onChunkEncoded: " << pcmStream->getName() << ", duration: " << duration << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "onChunkEncoded: " << pcmStream->getName() << ", duration: " << duration << "\n";
     // chunkEncoded(*encoder_, chunk, duration);
 }
 
 
 void MetaStream::onResync(const PcmStream* pcmStream, double ms)
 {
-    LOG(DEBUG, LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
+    LOG(DEBUG).tag(LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())
         return;
@@ -273,7 +273,7 @@ void MetaStream::pause(ResultHandler&& handler)
 
 void MetaStream::playPause(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "PlayPause\n";
+    LOG(DEBUG).tag(LOG_TAG) << "PlayPause\n";
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (active_stream_->getState() == ReaderState::kIdle)
         play(std::move(handler));
@@ -289,7 +289,7 @@ void MetaStream::stop(ResultHandler&& handler)
 
 void MetaStream::play(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "Play\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Play\n";
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     if ((active_stream_->getProperties().can_play) && (active_stream_->getProperties().playback_status != PlaybackStatus::kPlaying))
         return active_stream_->play(std::move(handler));

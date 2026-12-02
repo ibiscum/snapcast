@@ -72,8 +72,8 @@ private:
     bool needsThread() const override;
 
     // PipeWire structures
-    struct pw_main_loop* pw_main_loop_;
-    struct pw_stream* pw_stream_;
+    struct pw_main_loop* pw_main_loop_{nullptr};
+    struct pw_stream* pw_stream_{nullptr};
 
     // PipeWire event handlers
     struct pw_stream_events stream_events_;

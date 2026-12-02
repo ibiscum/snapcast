@@ -58,7 +58,7 @@ EVP_PKEY* readKey(const std::string& key)
     std::shared_ptr<BIO> keybio(BIO_new_mem_buf((void*)key.c_str(), -1), [](auto p) { BIO_free(p); });
     if (keybio == nullptr)
     {
-        LOG(ERROR, LOG_TAG) << "BIO_new_mem_buf failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "BIO_new_mem_buf failed\n";
         return nullptr;
     }
 
@@ -74,7 +74,7 @@ EVP_PKEY* readKey(const std::string& key)
         EVP_PKEY* pkey = d2i_AutoPrivateKey(nullptr, &data_pkey, datalen);
         if (pkey == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "d2i_AutoPrivateKey failed\n";
+            LOG(ERROR).tag(LOG_TAG) << "d2i_AutoPrivateKey failed\n";
         }
 
         // Free is only required after a PEM_bio_read successful return
@@ -96,7 +96,7 @@ EVP_PKEY* readCert(const std::string& key)
     std::shared_ptr<BIO> keybio(BIO_new_mem_buf((void*)key.c_str(), -1), [](auto p) { BIO_free(p); });
     if (keybio == nullptr)
     {
-        LOG(ERROR, LOG_TAG) << "BIO_new_mem_buf failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "BIO_new_mem_buf failed\n";
         return nullptr;
     }
 
@@ -113,7 +113,7 @@ EVP_PKEY* readCert(const std::string& key)
         EVP_PKEY* pkey = X509_get_pubkey(x509.get());
         if (pkey == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "d2i_AutoPrivateKey failed\n";
+            LOG(ERROR).tag(LOG_TAG) << "d2i_AutoPrivateKey failed\n";
         }
 
         // Free is only required after a PEM_bio_read successful return
@@ -135,25 +135,25 @@ bool sign(const std::string& pem_key, const std::string& msg, std::vector<unsign
 
     if (EVP_DigestSignInit(ctx.get(), nullptr, EVP_sha256(), nullptr, key.get()) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestSignInit failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestSignInit failed\n";
         return false;
     }
     if (EVP_DigestSignUpdate(ctx.get(), msg.c_str(), msg.size()) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestSignUpdate failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestSignUpdate failed\n";
         return false;
     }
     size_t siglen;
     if (EVP_DigestSignFinal(ctx.get(), nullptr, &siglen) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestSignFinal failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestSignFinal failed\n";
         return false;
     }
 
     encoded.resize(siglen);
     if (EVP_DigestSignFinal(ctx.get(), encoded.data(), &siglen) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestSignFinal failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestSignFinal failed\n";
         return false;
     }
     return true;
@@ -168,12 +168,12 @@ bool verifySignature(const std::string& pem_cert, const unsigned char* MsgHash, 
 
     if (EVP_DigestVerifyInit(ctx.get(), nullptr, EVP_sha256(), nullptr, key.get()) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestVerifyInit failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestVerifyInit failed\n";
         return false;
     }
     if (EVP_DigestVerifyUpdate(ctx.get(), Msg, MsgLen) <= 0)
     {
-        LOG(ERROR, LOG_TAG) << "EVP_DigestVerifyInit failed\n";
+        LOG(ERROR).tag(LOG_TAG) << "EVP_DigestVerifyInit failed\n";
         return false;
     }
     int authStatus = EVP_DigestVerifyFinal(ctx.get(), MsgHash, MsgHashLen);
@@ -187,7 +187,7 @@ bool verifySignature(const std::string& pem_cert, const unsigned char* MsgHash, 
         Authentic = false;
         return true;
     }
-    LOG(ERROR, LOG_TAG) << "EVP_DigestVerifyFinal failed: " << authStatus << "\n";
+    LOG(ERROR).tag(LOG_TAG) << "EVP_DigestVerifyFinal failed: " << authStatus << "\n";
     return false;
 }
 
@@ -247,40 +247,40 @@ bool Jwt::parse(const std::string& token, const std::string& pem_cert)
     std::vector<std::string> parts = utils::string::split(token, '.');
     if (parts.size() != 3)
     {
-        LOG(ERROR, LOG_TAG) << "Token '" << token << "' not in the format <header>.<payload>.<signature>\n";
+        LOG(ERROR).tag(LOG_TAG) << "Token '" << token << "' not in the format <header>.<payload>.<signature>\n";
         return false;
     }
 
     std::string header = base64url_decode(parts[0]);
     std::string payload = base64url_decode(parts[1]);
-    LOG(DEBUG, LOG_TAG) << "Header: " << header << ", payload: " << payload << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Header: " << header << ", payload: " << payload << "\n";
 
     try
     {
         json jheader = json::parse(header);
         claims = json::parse(payload);
         std::string signature = parts[2];
-        LOG(INFO, LOG_TAG) << "Header: " << jheader << "\n";
-        LOG(INFO, LOG_TAG) << "Payload: " << claims << "\n";
-        LOG(INFO, LOG_TAG) << "Signature: " << signature << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Header: " << jheader << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Payload: " << claims << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Signature: " << signature << "\n";
         auto binary = base64url_decode(signature);
         std::string msg = parts[0] + "." + parts[1];
         bool auth;
         if (!verifySignature(pem_cert, reinterpret_cast<unsigned char*>(binary.data()), binary.size(), msg.c_str(), msg.size(), auth))
         {
-            LOG(ERROR, LOG_TAG) << "Failed to verify signature\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to verify signature\n";
             return false;
         }
         if (!auth)
         {
-            LOG(ERROR, LOG_TAG) << "Wrong signature\n";
+            LOG(ERROR).tag(LOG_TAG) << "Wrong signature\n";
             return false;
         }
         return true;
     }
     catch (std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Error parsing JWT header or payload: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error parsing JWT header or payload: " << e.what() << "\n";
     }
     return false;
 }
@@ -295,24 +295,24 @@ std::optional<std::string> Jwt::getToken(const std::string& pem_key) const
     //     header["alg"] = "ES256";
     else
     {
-        LOG(ERROR, LOG_TAG) << "PEM key must be an RSA key\n";
+        LOG(ERROR).tag(LOG_TAG) << "PEM key must be an RSA key\n";
         return std::nullopt;
     }
 
-    LOG(DEBUG, LOG_TAG) << "Header: " << header << ", payload: " << claims << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Header: " << header << ", payload: " << claims << "\n";
     std::string msg = base64url_encode(header.dump()) + "." + base64url_encode(claims.dump());
-    LOG(DEBUG, LOG_TAG) << "Encoded: " << msg << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Encoded: " << msg << "\n";
 
     std::vector<unsigned char> encoded;
     if (sign(pem_key, msg, encoded))
     {
         std::string signature = base64url_encode(encoded.data(), encoded.size());
-        LOG(DEBUG, LOG_TAG) << "Signature: " << signature << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Signature: " << signature << "\n";
         auto token = msg + "." + signature;
-        LOG(DEBUG, LOG_TAG) << "Token: " << token << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Token: " << token << "\n";
         return token;
     }
 
-    LOG(ERROR, LOG_TAG) << "Failed to sign token\n";
+    LOG(ERROR).tag(LOG_TAG) << "Failed to sign token\n";
     return std::nullopt;
 }

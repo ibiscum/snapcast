@@ -120,7 +120,7 @@ LibrespotStream::LibrespotStream(PcmStream::Listener* pcmListener, boost::asio::
         uri_.query["username"] = "xxx";
     if (uri_.query.find("password") != uri_.query.end())
         uri_.query["password"] = "xxx";
-    // LOG(DEBUG, LOG_TAG) << "params: " << params_ << "\n";
+    // LOG(DEBUG).tag(LOG_TAG) << "params: " << params_ << "\n";
 }
 
 
@@ -189,13 +189,13 @@ void LibrespotStream::onStderrMsg(const std::string& line)
 
         if (parsed)
         {
-            LOG(severity, source) << message << "\n";
+            LOG(severity).tag(source) << message << "\n";
             // std::cerr << "Parsed: " << "Severity: " << severity << ", source: " << source << ", msg: " << message << "\n";
         }
         else
         {
             return;
-            // LOG(INFO, LOG_TAG) << "(" << getName() << ") " << line << "\n";
+            // LOG(INFO).tag(LOG_TAG) << "(" << getName() << ") " << line << "\n";
         }
 
         //  [2021-06-04T07:20:47Z INFO  librespot_playback::player] <Tunnel> (310573 ms) loaded
@@ -208,7 +208,7 @@ void LibrespotStream::onStderrMsg(const std::string& line)
         {
             title_pos += 1;
             std::string title = line.substr(title_pos, line.find('>', title_pos) - title_pos);
-            LOG(INFO, LOG_TAG) << "metadata: <" << title << ">\n";
+            LOG(INFO).tag(LOG_TAG) << "metadata: <" << title << ">\n";
             ms_pos += 1;
             std::string ms = line.substr(ms_pos, n - ms_pos - 1);
             Metadata meta;
@@ -222,7 +222,7 @@ void LibrespotStream::onStderrMsg(const std::string& line)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
     }
 }
 

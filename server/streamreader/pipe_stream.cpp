@@ -45,7 +45,7 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
     umask(0);
     string mode = uri_.getQuery("mode", "create");
 
-    LOG(INFO, LOG_TAG) << "PipeStream mode: " << mode << "\n";
+    LOG(INFO).tag(LOG_TAG) << "PipeStream mode: " << mode << "\n";
     if ((mode != "read") && (mode != "create"))
         throw SnapException(R"(create mode for fifo must be "read" or "create")");
 
@@ -65,7 +65,7 @@ void PipeStream::connect()
         std::string error = "failed to open fifo \"" + uri_.path + "\": " + cpt::to_string(errno);
         if (errno == static_cast<int>(std::errc::no_such_file_or_directory))
         {
-            LOG(ERROR, LOG_TAG) << error << "\n";
+            LOG(ERROR).tag(LOG_TAG) << error << "\n";
             wait(read_timer_, 200ms, [this, self = shared_from_this()] { connect(); });
             return;
         }
@@ -76,7 +76,7 @@ void PipeStream::connect()
 #if !defined(MACOS) && !defined(FREEBSD)
     pipe_size = fcntl(fd, F_GETPIPE_SZ);
 #endif
-    LOG(TRACE, LOG_TAG) << "Stream: " << name_ << ", connect to pipe: " << uri_.path << ", fd: " << fd << ", pipe size: " << pipe_size << "\n";
+    LOG(TRACE).tag(LOG_TAG) << "Stream: " << name_ << ", connect to pipe: " << uri_.path << ", fd: " << fd << ", pipe size: " << pipe_size << "\n";
     stream_ = std::make_unique<boost::asio::posix::stream_descriptor>(strand_, fd);
     on_connect();
 }

@@ -56,7 +56,7 @@ TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
 
     port_ = cpt::stoi(uri_.getQuery("port", cpt::to_string(port_)), port_);
 
-    LOG(INFO, LOG_TAG) << "TcpStream host: " << host_ << ", port: " << port_ << ", is server: " << is_server_ << "\n";
+    LOG(INFO).tag(LOG_TAG) << "TcpStream host: " << host_ << ", port: " << port_ << ", is server: " << is_server_ << "\n";
     if (is_server_)
         acceptor_ = make_unique<tcp::acceptor>(strand_, tcp::endpoint(boost::asio::ip::make_address(host_), port_));
 }
@@ -73,13 +73,13 @@ void TcpStream::connect()
         {
             if (!ec)
             {
-                LOG(DEBUG, LOG_TAG) << "New client connection\n";
+                LOG(DEBUG).tag(LOG_TAG) << "New client connection\n";
                 stream_ = make_unique<tcp::socket>(std::move(socket));
                 on_connect();
             }
             else
             {
-                LOG(ERROR, LOG_TAG) << "Accept failed: " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Accept failed: " << ec.message() << "\n";
             }
         });
     }
@@ -91,12 +91,12 @@ void TcpStream::connect()
         {
             if (!ec)
             {
-                LOG(DEBUG, LOG_TAG) << "Connected\n";
+                LOG(DEBUG).tag(LOG_TAG) << "Connected\n";
                 on_connect();
             }
             else
             {
-                LOG(DEBUG, LOG_TAG) << "Connect failed: " << ec.message() << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "Connect failed: " << ec.message() << "\n";
                 wait(reconnect_timer_, 1s, [this, self = shared_from_this()] { connect(); });
             }
         });

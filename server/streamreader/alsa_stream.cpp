@@ -58,7 +58,7 @@ void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Per
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
         }
         else
         {
@@ -81,7 +81,7 @@ AlsaStream::AlsaStream(PcmStream::Listener* pcmListener, boost::asio::io_context
 
 void AlsaStream::start()
 {
-    LOG(DEBUG, LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Start, sampleformat: " << sampleFormat_.toString() << "\n";
 
     initAlsa();
     first_ = true;
@@ -136,7 +136,7 @@ void AlsaStream::initAlsa()
 
     if (rate != sampleFormat_.rate())
     {
-        LOG(WARNING, LOG_TAG) << "Rate is not accurate (requested: " << sampleFormat_.rate() << ", got: " << rate << "), using: " << rate << "\n";
+        LOG(WARNING).tag(LOG_TAG) << "Rate is not accurate (requested: " << sampleFormat_.rate() << ", got: " << rate << "), using: " << rate << "\n";
         sampleFormat_.setFormat(rate, sampleFormat_.bits(), sampleFormat_.channels());
     }
 
@@ -149,18 +149,18 @@ void AlsaStream::initAlsa()
 #if 0 // Period size test code
     // snd_pcm_uframes_t period_size;
     // if ((err = snd_pcm_hw_params_get_period_size(hw_params, &period_size, nullptr)) < 0)
-    //     LOG(ERROR, LOG_TAG) << "Can't get min period size: " << snd_strerror(err) << "\n";
+    //     LOG(ERROR).tag(LOG_TAG) << "Can't get min period size: " << snd_strerror(err) << "\n";
     // else
-    //     LOG(INFO, LOG_TAG) << "Period size: " << period_size << ", " << double(period_size) / double(sampleFormat_.rate()) * 1000. << " ms\n";
+    //     LOG(INFO).tag(LOG_TAG) << "Period size: " << period_size << ", " << double(period_size) / double(sampleFormat_.rate()) * 1000. << " ms\n";
 
     // period_size = sampleFormat_.msRate() * chunk_ms_;
     // if ((err = snd_pcm_hw_params_set_period_size_near(handle_, hw_params, &period_size, 0)) < 0)
-    //     LOG(ERROR, LOG_TAG) << "Can't set period size: " << snd_strerror(err) << "\n";
+    //     LOG(ERROR).tag(LOG_TAG) << "Can't set period size: " << snd_strerror(err) << "\n";
     // else
-    //     LOG(INFO, LOG_TAG) << "Period size: " << period_size << ", " << double(period_size) / double(sampleFormat_.rate()) * 1000. << " ms\n";
+    //     LOG(INFO).tag(LOG_TAG) << "Period size: " << period_size << ", " << double(period_size) / double(sampleFormat_.rate()) * 1000. << " ms\n";
 
     // chunk_ = std::make_unique<msg::PcmChunk>(sampleFormat_, 2*period_size, false);
-    // LOG(INFO, LOG_TAG) << "Chunk duration: " << chunk_->duration<std::chrono::milliseconds>().count() << "\n";
+    // LOG(INFO).tag(LOG_TAG) << "Chunk duration: " << chunk_->duration<std::chrono::milliseconds>().count() << "\n";
 #endif
 
     snd_pcm_hw_params_free(hw_params);
@@ -192,7 +192,7 @@ void AlsaStream::do_read()
     {
         if (first_)
         {
-            LOG(TRACE, LOG_TAG) << "First read, initializing nextTick to now\n";
+            LOG(TRACE).tag(LOG_TAG) << "First read, initializing nextTick to now\n";
             nextTick_ = std::chrono::steady_clock::now();
         }
 
@@ -204,10 +204,10 @@ void AlsaStream::do_read()
             if (avail > max_avail)
             {
                 max_avail = avail;
-                LOG(INFO, LOG_TAG) << "Max Available: " << avail << ", " << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms\n";
+                LOG(INFO).tag(LOG_TAG) << "Max Available: " << avail << ", " << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms\n";
             }
             static utils::logging::TimeConditional cond(1s);
-            LOG(INFO, LOG_TAG) << cond << "Available: " << avail << ", " << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms, max: " << double(max_avail) / double(sampleFormat_.rate()) * 1000. << " ms\n";
+            LOG(INFO).tag(LOG_TAG) << cond << "Available: " << avail << ", " << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms, max: " << double(max_avail) / double(sampleFormat_.rate()) * 1000. << " ms\n";
 #endif
 
             // check if enough data is available to read from alsa
@@ -216,7 +216,7 @@ void AlsaStream::do_read()
                 // Calculate when there will be enough data available, add half chunk duration tolerance and try later
                 auto available = std::chrono::milliseconds(static_cast<size_t>(double(avail) / double(sampleFormat_.rate()) * 1000.));
                 auto missing = chunk_->duration<std::chrono::milliseconds>() - available;
-                LOG(INFO, LOG_TAG) << "Not enough data available: " << available.count() << " ms, missing: " << missing.count()
+                LOG(INFO).tag(LOG_TAG) << "Not enough data available: " << available.count() << " ms, missing: " << missing.count()
                                    << " ms, needed: " << chunk_->duration<std::chrono::milliseconds>().count() << " ms\n";
                 missing += chunk_->duration<std::chrono::milliseconds>() / 2;
                 resync(missing);
@@ -230,7 +230,7 @@ void AlsaStream::do_read()
                 // Fast forward, by reading and dropping audio frames
                 // const auto newAvail = static_cast<int32_t>(chunk_->getFrameCount() + static_cast<uint32_t>(chunk_->format.msRate() * 20));
                 const auto newAvail = 1.5 * chunk_->getFrameCount();
-                LOG(INFO, LOG_TAG) << "Too many frames available, fast forwarding from " << avail << " frames ("
+                LOG(INFO).tag(LOG_TAG) << "Too many frames available, fast forwarding from " << avail << " frames ("
                                    << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms) to " << newAvail << " frames ("
                                    << double(newAvail) / double(sampleFormat_.rate()) * 1000. << " ms)\n";
                 do
@@ -242,7 +242,7 @@ void AlsaStream::do_read()
                         break;
                     }
                     avail -= count;
-                    LOG(DEBUG, LOG_TAG) << "Read " << count << " frames (" << double(count) / double(sampleFormat_.rate()) * 1000.
+                    LOG(DEBUG).tag(LOG_TAG) << "Read " << count << " frames (" << double(count) / double(sampleFormat_.rate()) * 1000.
                                         << " ms), available: " << avail << " frames (" << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms)\n";
                 } while (avail > newAvail);
                 first_ = true;
@@ -261,7 +261,7 @@ void AlsaStream::do_read()
             snd_pcm_sframes_t count = snd_pcm_readi(handle_, chunk_->payload + len, (toRead - len) / frameSize);
             if (count == -EAGAIN)
             {
-                LOG(INFO, LOG_TAG) << "No data availabale, playing silence.\n";
+                LOG(INFO).tag(LOG_TAG) << "No data availabale, playing silence.\n";
                 // no data available, fill with silence
                 memset(chunk_->payload + len, 0, toRead - len);
                 break;
@@ -273,7 +273,7 @@ void AlsaStream::do_read()
             else if (count < 0)
             {
                 // ESTRPIPE
-                LOG(ERROR, LOG_TAG) << "Error reading PCM data: " << snd_strerror(count) << " (code: " << count << ")\n";
+                LOG(ERROR).tag(LOG_TAG) << "Error reading PCM data: " << snd_strerror(count) << " (code: " << count << ")\n";
                 first_ = true;
                 uninitAlsa();
                 initAlsa();
@@ -281,7 +281,7 @@ void AlsaStream::do_read()
             }
             else
             {
-                // LOG(TRACE, LOG_TAG) << "count: " << count << ", len: " << len << ", toRead: " << toRead << "\n";
+                // LOG(TRACE).tag(LOG_TAG) << "count: " << count << ", len: " << len << ", toRead: " << toRead << "\n";
                 len += count * frameSize;
             }
         } while (len < toRead);
@@ -302,7 +302,7 @@ void AlsaStream::do_read()
             setState(ReaderState::kPlaying);
         }
 
-        // LOG(DEBUG, LOG_TAG) << "Received " << len << "/" << toRead << " bytes\n";
+        // LOG(DEBUG).tag(LOG_TAG) << "Received " << len << "/" << toRead << " bytes\n";
         if (first_)
         {
             first_ = false;
@@ -320,14 +320,14 @@ void AlsaStream::do_read()
         auto next_read = nextTick_ - currentTick;
         if (next_read >= 0ms)
         {
-            // LOG(DEBUG, LOG_TAG) << "Next read: " << std::chrono::duration_cast<std::chrono::milliseconds>(next_read).count() << "\n";
+            // LOG(DEBUG).tag(LOG_TAG) << "Next read: " << std::chrono::duration_cast<std::chrono::milliseconds>(next_read).count() << "\n";
             // synchronize reads to an interval of chunk_ms_
             wait(read_timer_, next_read, [this] { do_read(); });
             return;
         }
         else if (next_read >= -kResyncTolerance)
         {
-            LOG(INFO, LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
+            LOG(INFO).tag(LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
                                << " ms\n ";
             boost::asio::post(strand_, [this] { do_read(); });
         }
@@ -345,7 +345,7 @@ void AlsaStream::do_read()
     {
         if (lastException_ != e.what())
         {
-            LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
             lastException_ = e.what();
         }
         first_ = true;

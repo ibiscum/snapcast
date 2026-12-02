@@ -10,7 +10,7 @@ if(SOXR_FOUND)
 endif(SOXR_FOUND)
 
 add_library(common STATIC ${SOURCES})
-target_link_libraries(common PUBLIC nlohmann_json::nlohmann_json)
+target_link_libraries(common PUBLIC nlohmann_json::nlohmann_json spdlog::spdlog fmt::fmt)
 
 if(ANDROID)
   target_link_libraries(common PRIVATE soxr::soxr)

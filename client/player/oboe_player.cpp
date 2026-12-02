@@ -42,8 +42,8 @@ static constexpr double kDefaultLatency = 50;
 OboePlayer::OboePlayer(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
     : Player(io_context, settings, stream)
 {
-    LOG(DEBUG, LOG_TAG) << "Contructor\n";
-    LOG(INFO, LOG_TAG) << "Init start\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Contructor\n";
+    LOG(INFO).tag(LOG_TAG) << "Init start\n";
     char* env = getenv("SAMPLE_RATE");
     if (env)
         oboe::DefaultStreamValues::SampleRate = cpt::stoi(env, oboe::DefaultStreamValues::SampleRate);
@@ -51,28 +51,28 @@ OboePlayer::OboePlayer(boost::asio::io_context& io_context, const ClientSettings
     if (env)
         oboe::DefaultStreamValues::FramesPerBurst = cpt::stoi(env, oboe::DefaultStreamValues::FramesPerBurst);
 
-    LOG(INFO, LOG_TAG) << "DefaultStreamValues::SampleRate: " << oboe::DefaultStreamValues::SampleRate
+    LOG(INFO).tag(LOG_TAG) << "DefaultStreamValues::SampleRate: " << oboe::DefaultStreamValues::SampleRate
                        << ", DefaultStreamValues::FramesPerBurst: " << oboe::DefaultStreamValues::FramesPerBurst << "\n";
 
 
     auto result = openStream();
-    LOG(INFO, LOG_TAG) << "BufferSizeInFrames: " << out_stream_->getBufferSizeInFrames() << ", FramesPerBurst: " << out_stream_->getFramesPerBurst() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "BufferSizeInFrames: " << out_stream_->getBufferSizeInFrames() << ", FramesPerBurst: " << out_stream_->getFramesPerBurst() << "\n";
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error building AudioStream: " << oboe::convertToText(result) << "\n";
-    LOG(INFO, LOG_TAG) << "Init done\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error building AudioStream: " << oboe::convertToText(result) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Init done\n";
 }
 
 
 OboePlayer::~OboePlayer()
 {
-    LOG(DEBUG, LOG_TAG) << "Destructor\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Destructor\n";
     stop();
     auto result = out_stream_->stop(std::chrono::nanoseconds(100ms).count());
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error in AudioStream::stop: " << oboe::convertToText(result) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in AudioStream::stop: " << oboe::convertToText(result) << "\n";
     result = out_stream_->close();
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error in AudioStream::stop: " << oboe::convertToText(result) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in AudioStream::stop: " << oboe::convertToText(result) << "\n";
 }
 
 
@@ -112,16 +112,16 @@ oboe::Result OboePlayer::openStream()
                       //->setFramesPerCallback(960) // 2*192)
                       ->openStream(out_stream_);
 
-    LOG(INFO, LOG_TAG) << "Hardware sample rate: " << out_stream_->getHardwareSampleRate()
+    LOG(INFO).tag(LOG_TAG) << "Hardware sample rate: " << out_stream_->getHardwareSampleRate()
                        << ", hardware format: " << oboe::convertToText(out_stream_->getHardwareFormat()) << "\n";
     if (out_stream_->getAudioApi() == oboe::AudioApi::AAudio)
     {
-        LOG(INFO, LOG_TAG) << "AudioApi: AAudio\n";
+        LOG(INFO).tag(LOG_TAG) << "AudioApi: AAudio\n";
         latency_tuner_ = nullptr;
     }
     else
     {
-        LOG(INFO, LOG_TAG) << "AudioApi: OpenSL\n";
+        LOG(INFO).tag(LOG_TAG) << "AudioApi: OpenSL\n";
         out_stream_->setBufferSizeInFrames(4 * out_stream_->getFramesPerBurst());
     }
 
@@ -159,7 +159,7 @@ double OboePlayer::getCurrentOutputLatencyMillis() const
     }
     else
     {
-        // LOG(ERROR, LOG_TAG) << "Error calculating latency: " << oboe::convertToText(result.error()) << "\n";
+        // LOG(ERROR).tag(LOG_TAG) << "Error calculating latency: " << oboe::convertToText(result.error()) << "\n";
     }
     return outputLatencyMillis;
 }
@@ -171,7 +171,7 @@ oboe::DataCallbackResult OboePlayer::onAudioReady(oboe::AudioStream* /*oboeStrea
         latency_tuner_->tune();
 
     double output_latency = getCurrentOutputLatencyMillis();
-    // LOG(INFO, LOG_TAG) << "getCurrentOutputLatencyMillis: " << output_latency << ", frames: " << numFrames << "\n";
+    // LOG(INFO).tag(LOG_TAG) << "getCurrentOutputLatencyMillis: " << output_latency << ", frames: " << numFrames << "\n";
     chronos::usec delay(static_cast<int>(output_latency * 1000.));
 
     void* buffer = audioData;
@@ -182,7 +182,7 @@ oboe::DataCallbackResult OboePlayer::onAudioReady(oboe::AudioStream* /*oboeStrea
         size_t needed = stream_->getFormat().frameSize() * numFrames;
         if (audio_data_.size() < needed)
         {
-            LOG(INFO, LOG_TAG) << "Resizing audio buffer to " << numFrames << " frames, (" << needed << ") bytes\n";
+            LOG(INFO).tag(LOG_TAG) << "Resizing audio buffer to " << numFrames << " frames, (" << needed << ") bytes\n";
             audio_data_.resize(needed);
         }
         buffer = audio_data_.data();
@@ -190,7 +190,7 @@ oboe::DataCallbackResult OboePlayer::onAudioReady(oboe::AudioStream* /*oboeStrea
 
     if (!stream_->getPlayerChunkOrSilence(buffer, delay, numFrames))
     {
-        // LOG(INFO, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(INFO).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {
@@ -210,7 +210,7 @@ oboe::DataCallbackResult OboePlayer::onAudioReady(oboe::AudioStream* /*oboeStrea
 void OboePlayer::onErrorBeforeClose(oboe::AudioStream* oboeStream, oboe::Result error)
 {
     std::ignore = oboeStream;
-    LOG(INFO, LOG_TAG) << "onErrorBeforeClose: " << oboe::convertToText(error) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "onErrorBeforeClose: " << oboe::convertToText(error) << "\n";
     stop();
 }
 
@@ -220,10 +220,10 @@ void OboePlayer::onErrorAfterClose(oboe::AudioStream* oboeStream, oboe::Result e
     // Tech Note: Disconnected Streams and Plugin Issues
     // https://github.com/google/oboe/blob/master/docs/notes/disconnect.md
     std::ignore = oboeStream;
-    LOG(INFO, LOG_TAG) << "onErrorAfterClose: " << oboe::convertToText(error) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "onErrorAfterClose: " << oboe::convertToText(error) << "\n";
     auto result = openStream();
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error building AudioStream: " << oboe::convertToText(result) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error building AudioStream: " << oboe::convertToText(result) << "\n";
     start();
 }
 
@@ -231,19 +231,19 @@ void OboePlayer::onErrorAfterClose(oboe::AudioStream* oboeStream, oboe::Result e
 void OboePlayer::start()
 {
     // Typically, start the stream after querying some stream information, as well as some input from the user
-    LOG(INFO, LOG_TAG) << "Start\n";
+    LOG(INFO).tag(LOG_TAG) << "Start\n";
     auto result = out_stream_->requestStart();
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error in requestStart: " << oboe::convertToText(result) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in requestStart: " << oboe::convertToText(result) << "\n";
 }
 
 
 void OboePlayer::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stop\n";
+    LOG(INFO).tag(LOG_TAG) << "Stop\n";
     auto result = out_stream_->requestStop();
     if (result != oboe::Result::OK)
-        LOG(ERROR, LOG_TAG) << "Error in requestStop: " << oboe::convertToText(result) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in requestStop: " << oboe::convertToText(result) << "\n";
 }
 
 } // namespace player

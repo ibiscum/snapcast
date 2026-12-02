@@ -36,7 +36,7 @@ static constexpr auto LOG_TAG = "ControlSessionWS";
 ControlSessionWebsocket::ControlSessionWebsocket(ControlMessageReceiver* receiver, ssl_websocket&& ssl_ws, const ServerSettings& settings)
     : ControlSession(receiver, settings), ssl_ws_(std::move(ssl_ws)), strand_(boost::asio::make_strand(ssl_ws_->get_executor())), is_ssl_(true)
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionWebsocket, mode: ssl\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionWebsocket, mode: ssl\n";
 }
 #endif
 
@@ -46,13 +46,13 @@ ControlSessionWebsocket::ControlSessionWebsocket(ControlMessageReceiver* receive
 #ifndef HAS_OPENSSL
     std::ignore = is_ssl_;
 #endif
-    LOG(DEBUG, LOG_TAG) << "ControlSessionWebsocket, mode: tcp\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionWebsocket, mode: tcp\n";
 }
 
 
 ControlSessionWebsocket::~ControlSessionWebsocket()
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionWebsocket::~ControlSessionWebsocket()\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionWebsocket::~ControlSessionWebsocket()\n";
     stop(); // NOLINT
 }
 
@@ -71,7 +71,7 @@ void ControlSessionWebsocket::stop()
     //     boost::beast::error_code ec;
     //     ws_.close(beast::websocket::close_code::normal, ec);
     //     if (ec)
-    //         LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    //         LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
     // }
 }
 
@@ -83,7 +83,7 @@ void ControlSessionWebsocket::sendAsync(const std::string& message)
         messages_.push_back(std::move(msg));
         if (messages_.size() > 1)
         {
-            LOG(DEBUG, LOG_TAG) << "HTTP session outstanding async_writes: " << messages_.size() << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "HTTP session outstanding async_writes: " << messages_.size() << "\n";
             return;
         }
         send_next();
@@ -100,11 +100,11 @@ void ControlSessionWebsocket::send_next()
         messages_.pop_front();
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while writing to web socket: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while writing to web socket: " << ec.message() << "\n";
         }
         else
         {
-            LOG(TRACE, LOG_TAG) << "Wrote " << length << " bytes to web socket\n";
+            LOG(TRACE).tag(LOG_TAG) << "Wrote " << length << " bytes to web socket\n";
         }
         if (!messages_.empty())
             send_next();
@@ -149,14 +149,14 @@ void ControlSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes
 
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
         return;
     }
 
     std::string line{boost::beast::buffers_to_string(buffer_.data())};
     if (!line.empty())
     {
-        // LOG(DEBUG, LOG_TAG) << "received: " << line << "\n";
+        // LOG(DEBUG).tag(LOG_TAG) << "received: " << line << "\n";
         if (message_receiver_ != nullptr)
         {
             message_receiver_->onMessageReceived(shared_from_this(), line, [this](const std::string& response)

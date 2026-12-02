@@ -81,7 +81,7 @@ void Stream::setRealSampleRate(double sampleRate)
     else
     {
         correctAfterXFrames_ = static_cast<int32_t>(round((format_.rate() / sampleRate) / (format_.rate() / sampleRate - 1.)));
-        // LOG(TRACE, LOG_TAG) << "Correct after X: " << correctAfterXFrames_ << " (Real rate: " << sampleRate << ", rate: " << format_.rate() << ")\n";
+        // LOG(TRACE).tag(LOG_TAG) << "Correct after X: " << correctAfterXFrames_ << " (Real rate: " << sampleRate << ", rate: " << format_.rate() << ")\n";
     }
 }
 
@@ -109,7 +109,7 @@ void Stream::addChunk(unique_ptr<msg::PcmChunk> chunk)
 {
     if (!chunk)
     {
-        LOG(WARNING, LOG_TAG) << "Ignoring null PCM chunk\n";
+        LOG(WARNING).tag(LOG_TAG) << "Ignoring null PCM chunk\n";
         return;
     }
 
@@ -130,12 +130,12 @@ void Stream::addChunk(unique_ptr<msg::PcmChunk> chunk)
         {
             age = std::chrono::duration_cast<cs::msec>(TimeProvider::serverNow() - front_->start());
             if ((age > 5s + bufferMs_.load()) && chunks_.try_pop(front_))
-                LOG(TRACE, LOG_TAG) << "Oldest chunk too old: " << age.count() << " ms, removing. Chunks in queue left: " << chunks_.size() << "\n";
+                LOG(TRACE).tag(LOG_TAG) << "Oldest chunk too old: " << age.count() << " ms, removing. Chunks in queue left: " << chunks_.size() << "\n";
             else
                 break;
         }
     }
-    // LOG(TRACE, LOG_TAG) << "new chunk: " << chunk->durationMs() << " ms, age: " << age.count() << " ms, Chunks: " << chunks_.size() << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "new chunk: " << chunk->durationMs() << " ms, age: " << age.count() << " ms, Chunks: " << chunks_.size() << "\n";
 }
 
 
@@ -201,7 +201,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     // Size of each slice. The last slice may be bigger.
     auto size = max / slices;
 
-    // LOG(TRACE, LOG_TAG) << "getNextPlayerChunk, frames: " << frames << ", correction: " << framesCorrection << " (" << toRead << "), slices: " << slices
+    // LOG(TRACE).tag(LOG_TAG) << "getNextPlayerChunk, frames: " << frames << ", correction: " << framesCorrection << " (" << toRead << "), slices: " << slices
     // << "\n";
 
     size_t pos = 0;
@@ -214,7 +214,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
         if (framesCorrection < 0)
         {
             // Read one frame less per slice from the input, but write a duplicated frame per slice to the output
-            // LOG(TRACE, LOG_TAG) << "duplicate - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " <<
+            // LOG(TRACE).tag(LOG_TAG) << "duplicate - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " <<
             // pos << ", source pos: " << pos - n << "\n";
             memcpy(static_cast<char*>(outputBuffer) + pos * format_.frameSize(), read_buffer_.data() + (pos - n) * format_.frameSize(),
                    size * format_.frameSize());
@@ -237,7 +237,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
         else
         {
             // Read all input frames, but skip a frame per slice when writing to the output.
-            // LOG(TRACE, LOG_TAG) << "remove - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " << pos
+            // LOG(TRACE).tag(LOG_TAG) << "remove - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " << pos
             // - n << ", source pos: " << pos << "\n";
             memcpy(static_cast<char*>(outputBuffer) + (pos - n) * format_.frameSize(), read_buffer_.data() + pos * format_.frameSize(),
                    size * format_.frameSize());
@@ -269,7 +269,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
 {
     if (outputBufferDacTime > bufferMs_.load())
     {
-        LOG(INFO, LOG_TAG) << "outputBufferDacTime > bufferMs: " << cs::duration<cs::msec>(outputBufferDacTime) << " > "
+        LOG(INFO).tag(LOG_TAG) << "outputBufferDacTime > bufferMs: " << cs::duration<cs::msec>(outputBufferDacTime) << " > "
                            << cs::duration<cs::msec>(bufferMs_.load()) << "\n";
         return false;
     }
@@ -281,7 +281,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
         if (now != lastUpdate_)
         {
             lastUpdate_ = now;
-            LOG(INFO, LOG_TAG) << "No chunks available\n";
+            LOG(INFO).tag(LOG_TAG) << "No chunks available\n";
         }
         return false;
     }
@@ -309,7 +309,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
         {
             cs::nsec req_chunk_duration = cs::nsec(static_cast<cs::nsec::rep>(frames / format_.nsRate()));
             cs::usec age = std::chrono::duration_cast<cs::usec>(TimeProvider::serverNow() - chunk_->start()) - bufferMs_.load() + outputBufferDacTime;
-            // LOG(INFO, LOG_TAG) << "age: " << age.count() / 1000 << ", buffer: " <<
+            // LOG(INFO).tag(LOG_TAG) << "age: " << age.count() / 1000 << ", buffer: " <<
             // std::chrono::duration_cast<chrono::milliseconds>(req_chunk_duration).count() << "\n";
             if (age < -req_chunk_duration)
             {
@@ -323,14 +323,14 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             {
                 if (age.count() > 0)
                 {
-                    LOG(DEBUG, LOG_TAG) << "age > 0: " << age.count() / 1000 << "ms, dropping old chunks\n";
+                    LOG(DEBUG).tag(LOG_TAG) << "age > 0: " << age.count() / 1000 << "ms, dropping old chunks\n";
                     // age > 0: the top of the stream is too old. We must fast foward.
                     // delete the current chunk, it's too old. This will avoid an endless loop if there is no chunk in the queue.
                     chunk_ = nullptr;
                     while (chunks_.try_pop(chunk_))
                     {
                         age = std::chrono::duration_cast<cs::usec>(TimeProvider::serverNow() - chunk_->start()) - bufferMs_.load() + outputBufferDacTime;
-                        LOG(DEBUG, LOG_TAG) << "age: " << age.count() / 1000 << ", requested chunk_duration: "
+                        LOG(DEBUG).tag(LOG_TAG) << "age: " << age.count() / 1000 << ", requested chunk_duration: "
                                             << std::chrono::duration_cast<std::chrono::milliseconds>(req_chunk_duration).count()
                                             << ", duration: " << chunk_->duration<std::chrono::milliseconds>().count() << "\n";
                         // check if the current chunk's end is older than age => can be player
@@ -356,7 +356,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
                     silent_frames = std::min(silent_frames, frames);
                     if (silent_frames > 0)
                     {
-                        LOG(DEBUG, LOG_TAG) << "Silent frames: " << silent_frames << ", frames: " << frames
+                        LOG(DEBUG).tag(LOG_TAG) << "Silent frames: " << silent_frames << ", frames: " << frames
                                             << ", age: " << std::chrono::duration_cast<cs::usec>(age).count() / 1000. << "\n";
                         getSilentPlayerChunk(outputBuffer, silent_frames);
                     }
@@ -393,22 +393,22 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
         // check if we need a hard sync
         if (buffer_.full() && (cs::usec(abs(median_)) > cs::msec(2)) && (cs::abs(age) > cs::usec(500)))
         {
-            LOG(INFO, LOG_TAG) << "pBuffer->full() && (abs(median_) > 2): " << median_ << "\n";
+            LOG(INFO).tag(LOG_TAG) << "pBuffer->full() && (abs(median_) > 2): " << median_ << "\n";
             hard_sync_ = true;
         }
         else if (shortBuffer_.full() && (cs::usec(abs(shortMedian_)) > cs::msec(5)) && (cs::abs(age) > cs::usec(500)))
         {
-            LOG(INFO, LOG_TAG) << "pShortBuffer->full() && (abs(shortMedian_) > 5): " << shortMedian_ << "\n";
+            LOG(INFO).tag(LOG_TAG) << "pShortBuffer->full() && (abs(shortMedian_) > 5): " << shortMedian_ << "\n";
             hard_sync_ = true;
         }
         else if (miniBuffer_.full() && (cs::usec(abs(miniBuffer_.median())) > cs::msec(50)) && (cs::abs(age) > cs::usec(500)))
         {
-            LOG(INFO, LOG_TAG) << "pMiniBuffer->full() && (abs(pMiniBuffer->mean()) > 50): " << miniBuffer_.median() << "\n";
+            LOG(INFO).tag(LOG_TAG) << "pMiniBuffer->full() && (abs(pMiniBuffer->mean()) > 50): " << miniBuffer_.median() << "\n";
             hard_sync_ = true;
         }
         else if (cs::abs(age) > 500ms)
         {
-            LOG(INFO, LOG_TAG) << "abs(age > 500): " << cs::abs(age).count() << "\n";
+            LOG(INFO).tag(LOG_TAG) << "abs(age > 500): " << cs::abs(age).count() << "\n";
             hard_sync_ = true;
         }
         else if (shortBuffer_.full())
@@ -420,7 +420,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             {
                 double rate = (shortMedian_ / 100.) * 0.00005;
                 rate = 1.0 - std::min(rate, 0.0005);
-                // LOG(INFO, LOG_TAG) << "Rate: " << rate << "\n";
+                // LOG(INFO).tag(LOG_TAG) << "Rate: " << rate << "\n";
                 // we are late (age > 0), this means we are not playing fast enough
                 // => the real sample rate seems to be lower, we have to drop some frames
                 setRealSampleRate(format_.rate() * rate); // 0.9999);
@@ -429,7 +429,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             {
                 double rate = (-shortMedian_ / 100.) * 0.00005;
                 rate = 1.0 + std::min(rate, 0.0005);
-                // LOG(INFO, LOG_TAG) << "Rate: " << rate << "\n";
+                // LOG(INFO).tag(LOG_TAG) << "Rate: " << rate << "\n";
                 // we are early (age > 0), this means we are playing too fast
                 // => the real sample rate seems to be higher, we have to insert some frames
                 setRealSampleRate(format_.rate() * rate); // 1.0001);
@@ -445,7 +445,7 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             lastUpdate_ = now;
             median_ = buffer_.median();
             shortMedian_ = shortBuffer_.median();
-            LOG(DEBUG, "Stats") << "Chunk: " << age.count() / 100 << "\t" << miniBuffer_.median() / 100 << "\t" << shortMedian_ / 100 << "\t" << median_ / 100
+            LOG(DEBUG).tag("Stats") << "Chunk: " << age.count() / 100 << "\t" << miniBuffer_.median() / 100 << "\t" << shortMedian_ / 100 << "\t" << median_ / 100
                                 << "\t" << buffer_.size() << "\t" << cs::duration<cs::msec>(outputBufferDacTime) << "\t" << frame_delta_ << "\n";
             frame_delta_ = 0;
 
@@ -456,14 +456,14 @@ bool Stream::getPlayerChunk(void* outputBuffer, const cs::usec& outputBufferDacT
             std::stringstream ss;
             for (std::size_t n = 0; n < percents.size(); ++n)
                 ss << ((n > 0) ? ", " : "") << (int)percents[n] << "%: " << percentiles[n];
-            LOG(DEBUG, "Latency") << ss.str() << "\n";
+            LOG(DEBUG).tag("Latency") << ss.str() << "\n";
 #endif
         }
         return true;
     }
     catch (const std::exception& e)
     {
-        LOG(INFO, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
         hard_sync_ = true;
         return false;
     }
@@ -475,7 +475,7 @@ bool Stream::getPlayerChunkOrSilence(void* outputBuffer, const chronos::usec& ou
     bool result = getPlayerChunk(outputBuffer, outputBufferDacTime, frames);
     if (!result)
     {
-        LOG(DEBUG, LOG_TAG) << time_cond_ << "Failed to get chunk, returning silence\n";
+        LOG(DEBUG).tag(LOG_TAG) << time_cond_ << "Failed to get chunk, returning silence\n";
         getSilentPlayerChunk(outputBuffer, frames);
     }
     return result;

@@ -155,36 +155,36 @@ std::string path_cat(boost::beast::string_view base, boost::beast::string_view p
 ControlSessionHttp::ControlSessionHttp(ControlMessageReceiver* receiver, ssl_socket&& socket, const ServerSettings& settings)
     : ControlSession(receiver, settings), ssl_socket_(std::move(socket)), settings_(settings), is_ssl_(true)
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionHttp, mode: ssl, Local IP: " << ssl_socket_->next_layer().local_endpoint().address().to_string() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionHttp, mode: ssl, Local IP: " << ssl_socket_->next_layer().local_endpoint().address().to_string() << "\n";
 }
 #endif
 
 ControlSessionHttp::ControlSessionHttp(ControlMessageReceiver* receiver, tcp_socket&& socket, const ServerSettings& settings)
     : ControlSession(receiver, settings), tcp_socket_(std::move(socket)), settings_(settings), is_ssl_(false)
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionHttp, mode: tcp, Local IP: " << tcp_socket_->local_endpoint().address().to_string() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionHttp, mode: tcp, Local IP: " << tcp_socket_->local_endpoint().address().to_string() << "\n";
 }
 
 
 ControlSessionHttp::~ControlSessionHttp()
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionHttp::~ControlSessionHttp()\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionHttp::~ControlSessionHttp()\n";
     stop(); // NOLINT
 }
 
 
 void ControlSessionHttp::start()
 {
-    LOG(DEBUG, LOG_TAG) << "start\n";
+    LOG(DEBUG).tag(LOG_TAG) << "start\n";
 #ifdef HAS_OPENSSL
     if (is_ssl_)
     {
         ssl_socket_->async_handshake(boost::asio::ssl::stream_base::server, [this, self = shared_from_this()](const boost::system::error_code& error)
         {
-            LOG(DEBUG, LOG_TAG) << "async_handshake\n";
+            LOG(DEBUG).tag(LOG_TAG) << "async_handshake\n";
             if (error)
             {
-                LOG(ERROR, LOG_TAG) << "async_handshake error: " << error.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "async_handshake error: " << error.message() << "\n";
             }
             else
             {
@@ -293,7 +293,7 @@ void ControlSessionHttp::handle_request(http::request<Body, http::basic_fields<A
         pos += image_cache_target.size();
         target = target.substr(pos);
         auto image = ImageCache::instance().getImage(std::string(target));
-        LOG(DEBUG, LOG_TAG) << "image cache: " << target << ", found: " << image.has_value() << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "image cache: " << target << ", found: " << image.has_value() << "\n";
         if (image.has_value())
         {
             http::response<http::buffer_body> res{http::status::ok, req.version()};
@@ -324,7 +324,7 @@ void ControlSessionHttp::handle_request(http::request<Body, http::basic_fields<A
             return send(unconfigured());
     }
 
-    LOG(DEBUG, LOG_TAG) << "path: " << path << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "path: " << path << "\n";
     // Attempt to open the file
     beast::error_code ec;
     http::file_body::value_type body;
@@ -372,15 +372,15 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
             ssl_socket_->async_shutdown([&](const boost::system::error_code& error)
             {
                 if (error.failed())
-                    LOG(INFO, LOG_TAG) << "Failed to shudown ssl socket: " << error << "\n";
+                    LOG(INFO).tag(LOG_TAG) << "Failed to shudown ssl socket: " << error << "\n";
                 else if (boost::system::error_code res = ssl_socket_->next_layer().shutdown(tcp_socket::shutdown_send, ec); res.failed())
-                    LOG(ERROR, LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+                    LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
             });
 #endif
         }
         else if (boost::system::error_code res = tcp_socket_->shutdown(tcp_socket::shutdown_send, ec); res.failed())
         {
-            LOG(ERROR, LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
         }
         return;
     }
@@ -388,17 +388,17 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
     // Handle the error, if any
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "ControlSessionHttp::on_read error: " << ec.message() << ", code: " << ec.value() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "ControlSessionHttp::on_read error: " << ec.message() << ", code: " << ec.value() << "\n";
         return;
     }
 
-    LOG(DEBUG, LOG_TAG) << "read: " << bytes_transferred << ", method: " << req_.method_string() << ", content type: " << req_[beast::http::field::content_type]
+    LOG(DEBUG).tag(LOG_TAG) << "read: " << bytes_transferred << ", method: " << req_.method_string() << ", content type: " << req_[beast::http::field::content_type]
                         << ", target: " << req_.target() << ", body: " << req_.body() << "\n";
 
     // See if it is a WebSocket Upgrade
     if (websocket::is_upgrade(req_))
     {
-        LOG(DEBUG, LOG_TAG) << "websocket upgrade, target: " << req_.target() << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "websocket upgrade, target: " << req_.target() << "\n";
         if ((req_.target() == "/jsonrpc") || (req_.target() == "/stream"))
         {
 #ifdef HAS_OPENSSL
@@ -411,7 +411,7 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
                 {
                     if (ec)
                     {
-                        LOG(ERROR, LOG_TAG) << "Error during WebSocket accept (control): " << ec.message() << "\n";
+                        LOG(ERROR).tag(LOG_TAG) << "Error during WebSocket accept (control): " << ec.message() << "\n";
                     }
                     else
                     {
@@ -438,7 +438,7 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
                 {
                     if (ec)
                     {
-                        LOG(ERROR, LOG_TAG) << "Error during WebSocket accept (control): " << ec.message() << "\n";
+                        LOG(ERROR).tag(LOG_TAG) << "Error during WebSocket accept (control): " << ec.message() << "\n";
                     }
                     else
                     {
@@ -463,11 +463,11 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
     if (!authheader.empty())
     {
         // TODO: don't log passwords
-        // LOG(INFO, LOG_TAG) << "Auth header: " << authheader << "\n";
+        // LOG(INFO).tag(LOG_TAG) << "Auth header: " << authheader << "\n";
         auto auth_ec = authinfo.authenticate(std::string{authheader});
         if (auth_ec)
         {
-            LOG(ERROR, LOG_TAG) << "Authentication failed: " << auth_ec.detailed_message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Authentication failed: " << auth_ec.detailed_message() << "\n";
         }
     }
 
@@ -504,7 +504,7 @@ void ControlSessionHttp::on_write(beast::error_code ec, std::size_t bytes, bool 
     // Handle the error, if any
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "ControlSessionHttp::on_write, error: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "ControlSessionHttp::on_write, error: " << ec.message() << "\n";
         return;
     }
 
@@ -525,7 +525,7 @@ void ControlSessionHttp::on_write(beast::error_code ec, std::size_t bytes, bool 
         }
 
         if (res.failed())
-            LOG(ERROR, LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
         return;
     }
 

@@ -348,7 +348,7 @@ bool BrowseBonjour::browse(const string& serviceName, mDNSResult& result, int ti
         return false;
 
     if (resultCollection.size() > 1)
-        LOG(NOTICE, LOG_TAG) << "Multiple servers found.  Using first" << "\n";
+        LOG(NOTICE).tag(LOG_TAG) << "Multiple servers found.  Using first" << "\n";
 
     result = resultCollection.front();
 

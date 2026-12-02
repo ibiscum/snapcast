@@ -42,7 +42,7 @@ void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
+        LOG(ERROR).tag(LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
     }
 }
 
@@ -66,7 +66,7 @@ void addTag(json& j, const std::string& tag, const T& source)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "failed to add tag: '" << tag << "': " << e.what() << '\n';
+        LOG(ERROR).tag(LOG_TAG) << "failed to add tag: '" << tag << "': " << e.what() << '\n';
     }
 }
 
@@ -125,7 +125,7 @@ void Properties::fromJson(const json& j)
         bool is_rw = (rw_props.find(element.key()) != rw_props.end());
         bool is_ro = (ro_props.find(element.key()) != ro_props.end());
         if (!is_rw && !is_ro)
-            LOG(WARNING, LOG_TAG) << "Property not supported: " << element.key() << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Property not supported: " << element.key() << "\n";
     }
 
     std::optional<std::string> opt;

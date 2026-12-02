@@ -44,7 +44,7 @@ StreamSessionTcp::StreamSessionTcp(StreamMessageReceiver* receiver, const Server
 
 StreamSessionTcp::~StreamSessionTcp()
 {
-    LOG(DEBUG, LOG_TAG) << "~StreamSessionTcp\n";
+    LOG(DEBUG).tag(LOG_TAG) << "~StreamSessionTcp\n";
     stop(); // NOLINT
 }
 
@@ -57,17 +57,17 @@ void StreamSessionTcp::start()
 
 void StreamSessionTcp::stop()
 {
-    LOG(DEBUG, LOG_TAG) << "stop\n";
+    LOG(DEBUG).tag(LOG_TAG) << "stop\n";
     if (socket_.is_open())
     {
         boost::system::error_code ec;
         socket_.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
         if (ec)
-            LOG(ERROR, LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
         socket_.close(ec);
         if (ec)
-            LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
-        LOG(DEBUG, LOG_TAG) << "stopped\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "stopped\n";
     }
 }
 
@@ -92,23 +92,23 @@ void StreamSessionTcp::readNext()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error reading message header of length " << length << ": " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error reading message header of length " << length << ": " << ec.message() << "\n";
             messageReceiver_->onDisconnect(this);
             return;
         }
 
         baseMessage_.deserialize(buffer_.data());
-        LOG(DEBUG, LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
+        LOG(DEBUG).tag(LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
                             << ", refers: " << baseMessage_.refersTo << "\n";
         if (baseMessage_.type > message_type::kLast)
         {
-            LOG(ERROR, LOG_TAG) << "unknown message type received: " << baseMessage_.type << ", size: " << baseMessage_.size << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "unknown message type received: " << baseMessage_.type << ", size: " << baseMessage_.size << "\n";
             messageReceiver_->onDisconnect(this);
             return;
         }
         else if (baseMessage_.size > msg::max_size)
         {
-            LOG(ERROR, LOG_TAG) << "received message of type " << baseMessage_.type << " to large: " << baseMessage_.size << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "received message of type " << baseMessage_.type << " to large: " << baseMessage_.size << "\n";
             messageReceiver_->onDisconnect(this);
             return;
         }
@@ -120,7 +120,7 @@ void StreamSessionTcp::readNext()
         {
             if (ec)
             {
-                LOG(ERROR, LOG_TAG) << "Error reading message body of length " << length << ": " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Error reading message body of length " << length << ": " << ec.message() << "\n";
                 messageReceiver_->onDisconnect(this);
                 return;
             }

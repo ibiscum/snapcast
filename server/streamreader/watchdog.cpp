@@ -49,7 +49,7 @@ Watchdog::~Watchdog()
 
 void Watchdog::start(const std::chrono::milliseconds& timeout, TimeoutHandler&& handler)
 {
-    LOG(INFO, LOG_TAG) << "Starting watchdog, timeout: " << std::chrono::duration_cast<std::chrono::seconds>(timeout).count() << "s\n";
+    LOG(INFO).tag(LOG_TAG) << "Starting watchdog, timeout: " << std::chrono::duration_cast<std::chrono::seconds>(timeout).count() << "s\n";
     handler_ = std::move(handler);
     timeout_ms_ = timeout;
     trigger();
@@ -70,7 +70,7 @@ void Watchdog::trigger()
     {
         if (!ec)
         {
-            LOG(INFO, LOG_TAG) << "Timed out: " << std::chrono::duration_cast<std::chrono::seconds>(timeout_ms_).count() << "s\n";
+            LOG(INFO).tag(LOG_TAG) << "Timed out: " << std::chrono::duration_cast<std::chrono::seconds>(timeout_ms_).count() << "s\n";
             if (handler_)
                 handler_(timeout_ms_);
         }

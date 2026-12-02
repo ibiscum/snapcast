@@ -64,7 +64,7 @@ void PcmEncoder::encode(const msg::PcmChunk& chunk)
 
 void PcmEncoder::initEncoder()
 {
-    LOG(INFO, LOG_TAG) << "Init\n";
+    LOG(INFO).tag(LOG_TAG) << "Init\n";
     headerChunk_->payloadSize = 44;
     headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
     char* payload = headerChunk_->payload;

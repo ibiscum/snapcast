@@ -65,7 +65,7 @@ void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interfa
     switch (event)
     {
         case AVAHI_RESOLVER_FAILURE:
-            LOG(ERROR, LOG_TAG) << "(Resolver) Failed to resolve service '" << name << "' of type '" << type << "' in domain '" << domain
+            LOG(ERROR).tag(LOG_TAG) << "(Resolver) Failed to resolve service '" << name << "' of type '" << type << "' in domain '" << domain
                                 << "': " << avahi_strerror(avahi_client_errno(avahi_service_resolver_get_client(r))) << "\n";
             break;
 
@@ -73,7 +73,7 @@ void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interfa
         {
             char a[AVAHI_ADDRESS_STR_MAX], *t; // NOLINT
 
-            LOG(INFO, LOG_TAG) << "Service '" << name << "' of type '" << type << "' in domain '" << domain << "':\n";
+            LOG(INFO).tag(LOG_TAG) << "Service '" << name << "' of type '" << type << "' in domain '" << domain << "':\n";
 
             avahi_address_snprint(a, sizeof(a), address);
             browseAvahi->result_.host = host_name;
@@ -85,15 +85,15 @@ void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interfa
             browseAvahi->result_.iface_idx = interface;
 
             t = avahi_string_list_to_string(txt);
-            LOG(INFO, LOG_TAG) << "\t" << host_name << ":" << port << " (" << a << ")\n";
-            LOG(DEBUG, LOG_TAG) << "\tTXT=" << t << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tProto=" << static_cast<int>(protocol) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tcookie is " << avahi_string_list_get_service_cookie(txt) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tis_local: " << !((flags & AVAHI_LOOKUP_RESULT_LOCAL) == 0) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tour_own: " << !((flags & AVAHI_LOOKUP_RESULT_OUR_OWN) == 0) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\twide_area: " << !((flags & AVAHI_LOOKUP_RESULT_WIDE_AREA) == 0) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tmulticast: " << !((flags & AVAHI_LOOKUP_RESULT_MULTICAST) == 0) << "\n";
-            LOG(DEBUG, LOG_TAG) << "\tcached: " << !((flags & AVAHI_LOOKUP_RESULT_CACHED) == 0) << "\n";
+            LOG(INFO).tag(LOG_TAG) << "\t" << host_name << ":" << port << " (" << a << ")\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tTXT=" << t << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tProto=" << static_cast<int>(protocol) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tcookie is " << avahi_string_list_get_service_cookie(txt) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tis_local: " << !((flags & AVAHI_LOOKUP_RESULT_LOCAL) == 0) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tour_own: " << !((flags & AVAHI_LOOKUP_RESULT_OUR_OWN) == 0) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\twide_area: " << !((flags & AVAHI_LOOKUP_RESULT_WIDE_AREA) == 0) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tmulticast: " << !((flags & AVAHI_LOOKUP_RESULT_MULTICAST) == 0) << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "\tcached: " << !((flags & AVAHI_LOOKUP_RESULT_CACHED) == 0) << "\n";
             avahi_free(t);
         }
     }
@@ -115,14 +115,14 @@ void BrowseAvahi::browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface
     switch (event)
     {
         case AVAHI_BROWSER_FAILURE:
-            LOG(ERROR, LOG_TAG) << "(Browser) " << avahi_strerror(avahi_client_errno(avahi_service_browser_get_client(b))) << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "(Browser) " << avahi_strerror(avahi_client_errno(avahi_service_browser_get_client(b))) << "\n";
             browseAvahi->browse_failed_ = true;
             if (browseAvahi->simple_poll_ != nullptr)
                 avahi_simple_poll_quit(browseAvahi->simple_poll_);
             return;
 
         case AVAHI_BROWSER_NEW:
-            LOG(INFO, LOG_TAG) << "(Browser) NEW: service '" << name << "' of type '" << type << "' in domain '" << domain << "'\n";
+            LOG(INFO).tag(LOG_TAG) << "(Browser) NEW: service '" << name << "' of type '" << type << "' in domain '" << domain << "'\n";
 
             /* We ignore the returned resolver object. In the callback
                function we free it. If the server is terminated before
@@ -132,18 +132,18 @@ void BrowseAvahi::browse_callback(AvahiServiceBrowser* b, AvahiIfIndex interface
             // NOLINTBEGIN
             if ((avahi_service_resolver_new(browseAvahi->client_, interface, protocol, name, type, domain, AVAHI_PROTO_UNSPEC, static_cast<AvahiLookupFlags>(0),
                                             resolve_callback, userdata)) == nullptr)
-                LOG(ERROR, LOG_TAG) << "Failed to resolve service '" << name << "': " << avahi_strerror(avahi_client_errno(browseAvahi->client_)) << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Failed to resolve service '" << name << "': " << avahi_strerror(avahi_client_errno(browseAvahi->client_)) << "\n";
             // NOLINTEND
 
             break;
 
         case AVAHI_BROWSER_REMOVE:
-            LOG(INFO, LOG_TAG) << "(Browser) REMOVE: service '" << name << "' of type '" << type << "' in domain '" << domain << "'\n";
+            LOG(INFO).tag(LOG_TAG) << "(Browser) REMOVE: service '" << name << "' of type '" << type << "' in domain '" << domain << "'\n";
             break;
 
         case AVAHI_BROWSER_ALL_FOR_NOW:
         case AVAHI_BROWSER_CACHE_EXHAUSTED:
-            LOG(INFO, LOG_TAG) << "(Browser) " << (event == AVAHI_BROWSER_CACHE_EXHAUSTED ? "CACHE_EXHAUSTED" : "ALL_FOR_NOW") << "\n";
+            LOG(INFO).tag(LOG_TAG) << "(Browser) " << (event == AVAHI_BROWSER_CACHE_EXHAUSTED ? "CACHE_EXHAUSTED" : "ALL_FOR_NOW") << "\n";
             break;
     }
 }
@@ -158,7 +158,7 @@ void BrowseAvahi::client_callback(AvahiClient* c, AvahiClientState state, void* 
     /* Called whenever the client or server state changes */
     if (state == AVAHI_CLIENT_FAILURE)
     {
-        LOG(ERROR, LOG_TAG) << "Server connection failure: " << avahi_strerror(avahi_client_errno(c)) << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Server connection failure: " << avahi_strerror(avahi_client_errno(c)) << "\n";
         browseAvahi->browse_failed_ = true;
         if (browseAvahi->simple_poll_ != nullptr)
             avahi_simple_poll_quit(browseAvahi->simple_poll_);

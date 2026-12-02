@@ -88,7 +88,7 @@ bool FlacDecoder::decode(msg::PcmChunk* chunk)
 
         if (lastError_)
         {
-            LOG(ERROR, LOG_TAG) << "FLAC decode error: " << FLAC__StreamDecoderErrorStatusString[*lastError_] << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "FLAC decode error: " << FLAC__StreamDecoderErrorStatusString[*lastError_] << "\n";
             lastError_ = nullptr;
             return false;
         }
@@ -99,7 +99,7 @@ bool FlacDecoder::decode(msg::PcmChunk* chunk)
         double diffMs = static_cast<double>(cacheInfo_.cachedBlocks_) / (static_cast<double>(cacheInfo_.sampleRate_) / 1000.);
         auto us = static_cast<uint64_t>(diffMs * 1000.);
         tv diff(static_cast<int32_t>(us / 1000000), static_cast<int32_t>(us % 1000000));
-        LOG(TRACE, LOG_TAG) << "Cached: " << cacheInfo_.cachedBlocks_ << ", " << diffMs << "ms, " << diff.sec << "s, " << diff.usec << "us\n";
+        LOG(TRACE).tag(LOG_TAG) << "Cached: " << cacheInfo_.cachedBlocks_ << ", " << diffMs << "ms, " << diff.sec << "s, " << diff.usec << "us\n";
         chunk->timestamp = chunk->timestamp - diff;
     }
     return true;
@@ -201,7 +201,7 @@ FLAC__StreamDecoderWriteStatus FlacDecoder::writeCallback(const FLAC__Frame* fra
     {
         if (buffer[channel] == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "ERROR: buffer[" << channel << "] is NULL\n";
+            LOG(ERROR).tag(LOG_TAG) << "ERROR: buffer[" << channel << "] is NULL\n";
             return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
         }
 
@@ -225,7 +225,7 @@ FLAC__StreamDecoderWriteStatus FlacDecoder::writeCallback(const FLAC__Frame* fra
         }
         else
         {
-            LOG(ERROR, LOG_TAG) << "Unsupported sample size: " << sampleFormat_.sampleSize() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Unsupported sample size: " << sampleFormat_.sampleSize() << "\n";
             return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
         }
     }
@@ -245,7 +245,7 @@ void FlacDecoder::metadataCallback(const FLAC__StreamMetadata* metadata)
 
 void FlacDecoder::errorCallback(FLAC__StreamDecoderErrorStatus status)
 {
-    LOG(ERROR, LOG_TAG) << "Got error callback: " << FLAC__StreamDecoderErrorStatusString[status] << "\n";
+    LOG(ERROR).tag(LOG_TAG) << "Got error callback: " << FLAC__StreamDecoderErrorStatusString[status] << "\n";
     lastError_ = std::make_unique<FLAC__StreamDecoderErrorStatus>(status);
 }
 

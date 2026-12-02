@@ -148,7 +148,7 @@ std::vector<PcmDevice> PipeWirePlayer::pcm_list(const std::string& parameter)
         {
             // std::lock_guard<std::mutex> lock(g_devices_mutex);
             g_devices.emplace_back(id, name, description);
-            LOG(DEBUG, LOG_TAG) << "Found audio sink: " << name << " (" << description << ")\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Found audio sink: " << name << " (" << description << ")\n";
         }
     };
 
@@ -181,16 +181,16 @@ std::vector<PcmDevice> PipeWirePlayer::pcm_list(const std::string& parameter)
     // Add default device
     devices.emplace(devices.begin(), -1, DEFAULT_DEVICE, "Let PipeWire choose the device");
 
-    LOG(INFO, LOG_TAG) << "Found " << devices.size() << " audio devices\n";
+    LOG(INFO).tag(LOG_TAG) << "Found " << devices.size() << " audio devices\n";
 
     return devices;
 }
 
 
 PipeWirePlayer::PipeWirePlayer(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
-    : Player(io_context, settings, std::move(stream)), pw_main_loop_(nullptr), pw_stream_(nullptr), node_latency_(std::nullopt)
+    : Player(io_context, settings, std::move(stream)), node_latency_(std::nullopt)
 {
-    LOG(DEBUG, LOG_TAG) << "Pipewire player\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Pipewire player\n";
 
     auto params = utils::string::split_pairs_to_container<std::vector<std::string>>(settings.parameter, ',', '=');
 
@@ -201,7 +201,7 @@ PipeWirePlayer::PipeWirePlayer(boost::asio::io_context& io_context, const Client
 
 PipeWirePlayer::~PipeWirePlayer()
 {
-    LOG(DEBUG, LOG_TAG) << "Destructor\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Destructor\n";
     stop(); // NOLINT
 }
 
@@ -210,14 +210,14 @@ void PipeWirePlayer::worker()
 {
     while (active_)
     {
-        LOG(DEBUG, LOG_TAG) << "Starting main loop\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Starting main loop\n";
         int res = pw_main_loop_run(pw_main_loop_);
         const SEVERITY severity = active_ ? SEVERITY::ERROR : SEVERITY::DEBUG;
-        LOG(severity, LOG_TAG) << "PipeWire main loop exited with result: " << res << "\n";
+        LOG(severity).tag(LOG_TAG) << "PipeWire main loop exited with result: " << res << "\n";
         if (active_)
         {
             // sleep and run the main loop again
-            LOG(INFO, LOG_TAG) << "Still active, sleeping before running the main loop again\n";
+            LOG(INFO).tag(LOG_TAG) << "Still active, sleeping before running the main loop again\n";
             this_thread::sleep_for(100ms);
             try
             {
@@ -225,7 +225,7 @@ void PipeWirePlayer::worker()
             }
             catch (const std::exception& e)
             {
-                LOG(ERROR, LOG_TAG) << "Exception while uninitializing PipeWire: " << e.what() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Exception while uninitializing PipeWire: " << e.what() << "\n";
             }
 
             try
@@ -234,7 +234,7 @@ void PipeWirePlayer::worker()
             }
             catch (const std::exception& e)
             {
-                LOG(ERROR, LOG_TAG) << "Exception while initializing PipeWire: " << e.what() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Exception while initializing PipeWire: " << e.what() << "\n";
             }
         }
     }
@@ -249,7 +249,7 @@ bool PipeWirePlayer::needsThread() const
 
 void PipeWirePlayer::start()
 {
-    LOG(DEBUG, LOG_TAG) << "Start\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Start\n";
     initPipewire();
     Player::start();
 }
@@ -257,7 +257,7 @@ void PipeWirePlayer::start()
 
 void PipeWirePlayer::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stop\n";
+    LOG(INFO).tag(LOG_TAG) << "Stop\n";
     Player::stop();
     uninitPipewire();
 }
@@ -274,7 +274,7 @@ void PipeWirePlayer::onProcess()
     struct pw_buffer* b;
     if ((b = pw_stream_dequeue_buffer(pw_stream_)) == nullptr)
     {
-        LOG(WARNING, LOG_TAG) << "No buffer available: " << strerror(errno) << "\n";
+        LOG(WARNING).tag(LOG_TAG) << "No buffer available: " << strerror(errno) << "\n";
         return;
     }
 
@@ -282,7 +282,7 @@ void PipeWirePlayer::onProcess()
     int16_t* dst;
     if ((dst = reinterpret_cast<int16_t*>(buf->datas[0].data)) == nullptr)
     {
-        LOG(WARNING, LOG_TAG) << "Failed to get buffer\n";
+        LOG(WARNING).tag(LOG_TAG) << "Failed to get buffer\n";
         return;
     }
 
@@ -292,9 +292,9 @@ void PipeWirePlayer::onProcess()
 #if PW_CHECK_VERSION(0, 3, 49)
     if (b->requested)
         n_frames = std::min<int>(static_cast<int>(b->requested), n_frames);
-        // LOG(TRACE, LOG_TAG) << "on_process - frames: " << n_frames << ", requested: " << b->requested << "\n";
+        // LOG(TRACE).tag(LOG_TAG) << "on_process - frames: " << n_frames << ", requested: " << b->requested << "\n";
 #else
-    // LOG(TRACE, LOG_TAG) << "on_process - frames: " << n_frames << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "on_process - frames: " << n_frames << "\n";
 #endif
 
     // if (delay.count() == 0)
@@ -310,9 +310,9 @@ void PipeWirePlayer::onProcess()
     //     double rate = sampleformat.rate();
     //     double latency_ms = (time.buffered * 1000. / rate) + (time.queued * 1000. / rate) +
     //                         ((time.delay - elapsed) * 1000. * static_cast<double>(time.rate.num) / static_cast<double>(time.rate.denom));
-    //     LOG(DEBUG, LOG_TAG) << "time.buffered: " << time.buffered << ", time.queued: " << time.queued << ", time.delay: " << time.delay
+    //     LOG(DEBUG).tag(LOG_TAG) << "time.buffered: " << time.buffered << ", time.queued: " << time.queued << ", time.delay: " << time.delay
     //                         << ", elapsed: " << elapsed << ", time.rate.num: " << time.rate.num << ", time.rate.denom: " << time.rate.denom << "\n";
-    //     LOG(DEBUG, LOG_TAG) << "latency: " << latency_ms << "\n";
+    //     LOG(DEBUG).tag(LOG_TAG) << "latency: " << latency_ms << "\n";
     //     delay = chronos::usec(static_cast<int>(latency_ms * 1000));
     // }
 
@@ -332,10 +332,10 @@ void PipeWirePlayer::onProcess()
         delay_us = (n_frames * 1000000) / sampleformat.rate();
     }
 
-    // LOG(TRACE, LOG_TAG) << "Delay: " << time.delay << ", rate: " << time.rate.num << "/" << time.rate.denom << ", ms: " << delay_us / 1000 << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "Delay: " << time.delay << ", rate: " << time.rate.num << "/" << time.rate.denom << ", ms: " << delay_us / 1000 << "\n";
     if (!stream_->getPlayerChunkOrSilence(dst, chronos::usec(delay_us), n_frames))
     {
-        // LOG(DEBUG, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(DEBUG).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {
@@ -359,7 +359,7 @@ void PipeWirePlayer::on_process(void* userdata)
 
 void PipeWirePlayer::onParamChanged(uint32_t id, const struct spa_pod* param)
 {
-    LOG(DEBUG, LOG_TAG) << "Stream param changed, type: " << id << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Stream param changed, type: " << id << "\n";
 
     if (id == SPA_PARAM_Props)
     {
@@ -369,22 +369,22 @@ void PipeWirePlayer::onParamChanged(uint32_t id, const struct spa_pod* param)
         int csize = 0, ctype = 0, n_vals = 0;
         float* vals = nullptr;
         int res = spa_pod_parse_object(param, SPA_TYPE_OBJECT_Props, nullptr, SPA_PROP_channelVolumes, SPA_POD_Array(&csize, &ctype, &n_vals, &vals));
-        LOG(DEBUG, LOG_TAG) << "get SPA_PROP_channelVolumes result: " << res << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "get SPA_PROP_channelVolumes result: " << res << "\n";
         if (res == 1)
         {
-            LOG(DEBUG, LOG_TAG) << "csize: " << csize << ", ctype: " << ctype << ", n: " << n_vals << ", vals: " << vals[0] << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "csize: " << csize << ", ctype: " << ctype << ", n: " << n_vals << ", vals: " << vals[0] << "\n";
             volume_.volume = vals[0];
         }
 
         bool mute = false;
         res = spa_pod_parse_object(param, SPA_TYPE_OBJECT_Props, nullptr, SPA_PROP_mute, SPA_POD_Bool(&mute));
-        LOG(DEBUG, LOG_TAG) << "get SPA_PROP_mute result: " << res << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "get SPA_PROP_mute result: " << res << "\n";
         if (res == 1)
         {
             volume_.mute = mute;
         }
 
-        LOG(INFO, LOG_TAG) << "Volume changed: " << volume_.volume << ", mute: " << volume_.mute << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Volume changed: " << volume_.volume << ", mute: " << volume_.mute << "\n";
         notifyVolumeChange(volume_);
         return;
     }
@@ -398,7 +398,7 @@ void PipeWirePlayer::onParamChanged(uint32_t id, const struct spa_pod* param)
         if (spa_format_audio_raw_parse(param, &info) < 0)
             return;
 
-        LOG(INFO, LOG_TAG) << "Format changed - rate: " << info.rate << ", channels: " << info.channels << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Format changed - rate: " << info.rate << ", channels: " << info.channels << "\n";
     }
 }
 
@@ -459,7 +459,7 @@ void PipeWirePlayer::initPipewire()
         const SampleFormat& format = stream_->getFormat();
         uint32_t latency_samples = (node_latency_->count() * format.rate()) / 1000;
         std::string latency = std::to_string(latency_samples) + "/" + std::to_string(format.rate());
-        LOG(INFO, LOG_TAG) << "Setting Node-latency to: " << node_latency_->count() << " ms, fraction: " << latency << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Setting Node-latency to: " << node_latency_->count() << " ms, fraction: " << latency << "\n";
         pw_properties_set(props, PW_KEY_NODE_LATENCY, latency.c_str());
     }
 
@@ -469,11 +469,11 @@ void PipeWirePlayer::initPipewire()
     {
         if (settings_.pcm_device.idx == -1)
         {
-            LOG(WARNING, LOG_TAG) << "Device '" << settings_.pcm_device.name << "' not found, using default\n";
+            LOG(WARNING).tag(LOG_TAG) << "Device '" << settings_.pcm_device.name << "' not found, using default\n";
         }
         else
         {
-            LOG(INFO, LOG_TAG) << "Using device '" << settings_.pcm_device.name << "'\n";
+            LOG(INFO).tag(LOG_TAG) << "Using device '" << settings_.pcm_device.name << "'\n";
 #if PW_CHECK_VERSION(0, 3, 64)
             pw_properties_set(props, PW_KEY_TARGET_OBJECT, settings_.pcm_device.name.c_str());
 #else
@@ -554,7 +554,7 @@ void PipeWirePlayer::setHardwareVolume(const Volume& volume)
     {
         auto* self = static_cast<PipeWirePlayer*>(user_data);
         const auto* volume = static_cast<const Volume*>(data);
-        LOG(TRACE, LOG_TAG) << "pw_loop_invoke - volume: " << volume->volume << ", mute: " << volume->mute << "\n";
+        LOG(TRACE).tag(LOG_TAG) << "pw_loop_invoke - volume: " << volume->volume << ", mute: " << volume->mute << "\n";
         auto vol = static_cast<float>(volume->volume);
         std::array<float, 2> values = {vol, vol}; // Same volume for both channels
 
@@ -566,9 +566,9 @@ void PipeWirePlayer::setHardwareVolume(const Volume& volume)
         }
 
         if (ret >= 0)
-            LOG(DEBUG, LOG_TAG) << "Set hardware volume to " << (volume->volume * 100.0) << "%, mute: " << volume->mute << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Set hardware volume to " << (volume->volume * 100.0) << "%, mute: " << volume->mute << "\n";
         else
-            LOG(ERROR, LOG_TAG) << "Failed to set hardware volume: " << ret << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to set hardware volume: " << ret << "\n";
 
         return 0;
     },
@@ -594,7 +594,7 @@ bool PipeWirePlayer::getHardwareVolume(Volume& volume)
     const pw_stream_control* ret = pw_stream_get_control(pw_stream_, SPA_PROP_channelVolumes);
     if (!ret)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to query 'SPA_PROP_channelVolumes': " << ret << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to query 'SPA_PROP_channelVolumes': " << ret << "\n";
         return false;
     }
 
@@ -605,14 +605,14 @@ bool PipeWirePlayer::getHardwareVolume(Volume& volume)
     ret = pw_stream_get_control(pw_stream_, SPA_PROP_mute);
     if (!ret)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to query 'SPA_PROP_mute': " << ret << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to query 'SPA_PROP_mute': " << ret << "\n";
         return false;
     }
 
     if (ret->n_values >= 1)
         volume.mute = (ret->values[0] == 1);
 
-    LOG(DEBUG, LOG_TAG) << "getHardwareVolume: " << volume.volume << ", mute: " << volume.mute << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "getHardwareVolume: " << volume.volume << ", mute: " << volume.mute << "\n";
 
     return true;
 }

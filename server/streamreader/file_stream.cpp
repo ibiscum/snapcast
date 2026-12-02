@@ -62,7 +62,7 @@ FileStream::FileStream(PcmStream::Listener* pcmListener, boost::asio::io_context
 
 void FileStream::connect()
 {
-    LOG(DEBUG, LOG_TAG) << "connect\n";
+    LOG(DEBUG).tag(LOG_TAG) << "connect\n";
     int fd = open(uri_.path.c_str(), O_RDONLY | O_NONBLOCK);
     stream_ = std::make_unique<boost::asio::posix::stream_descriptor>(strand_, fd);
     on_connect();

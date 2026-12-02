@@ -272,16 +272,16 @@ int main(int argc, char* argv[])
         if (settings.logging.sink.find("file:") != string::npos)
         {
             string logfile = settings.logging.sink.substr(settings.logging.sink.find(':') + 1);
-            AixLog::Log::init<AixLog::SinkFile>(logfilter, logfile, logformat);
+            AixLog::Log::init_file(logfilter, logfile, logformat);
         }
         else if (settings.logging.sink == "stdout")
-            AixLog::Log::init<AixLog::SinkCout>(logfilter, logformat);
+            AixLog::Log::init_stdout(logfilter, logformat);
         else if (settings.logging.sink == "stderr")
-            AixLog::Log::init<AixLog::SinkCerr>(logfilter, logformat);
+            AixLog::Log::init_stderr(logfilter, logformat);
         else if (settings.logging.sink == "system")
-            AixLog::Log::init<AixLog::SinkNative>("snapserver", logfilter);
+            AixLog::Log::init_native("snapserver", logfilter);
         else if (settings.logging.sink == "null")
-            AixLog::Log::init<AixLog::SinkNull>();
+            AixLog::Log::init_null();
         else
             throw SnapException("Invalid log sink: " + settings.logging.sink);
 
@@ -294,25 +294,25 @@ int main(int argc, char* argv[])
             settings.stream.default_source = defaultSourceValue->value();
 
         if (deprecated_tcp_enabled->is_set())
-            LOG(WARNING, LOG_TAG) << "Option '" << deprecated_tcp_enabled->long_name() << "' is " << deprecated_tcp_enabled->description() << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Option '" << deprecated_tcp_enabled->long_name() << "' is " << deprecated_tcp_enabled->description() << "\n";
         if (deprecated_tcp_port->is_set())
-            LOG(WARNING, LOG_TAG) << "Option '" << deprecated_tcp_port->long_name() << "' is " << deprecated_tcp_port->description() << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Option '" << deprecated_tcp_port->long_name() << "' is " << deprecated_tcp_port->description() << "\n";
         if (deprecated_tcp_bind_to_address->is_set())
         {
-            LOG(WARNING, LOG_TAG) << "Option '" << deprecated_tcp_bind_to_address->long_name() << "' is " << deprecated_tcp_bind_to_address->description()
+            LOG(WARNING).tag(LOG_TAG) << "Option '" << deprecated_tcp_bind_to_address->long_name() << "' is " << deprecated_tcp_bind_to_address->description()
                                   << "\n";
             if (!control_bind_to_address->is_set())
                 control_bind_to_address = deprecated_tcp_bind_to_address;
         }
         if (deprecated_stream_bind_to_address->is_set())
         {
-            LOG(WARNING, LOG_TAG) << "Option '" << deprecated_stream_bind_to_address->long_name() << "' is " << deprecated_stream_bind_to_address->description()
+            LOG(WARNING).tag(LOG_TAG) << "Option '" << deprecated_stream_bind_to_address->long_name() << "' is " << deprecated_stream_bind_to_address->description()
                                   << "\n";
             if (!stream_bind_to_address->is_set())
                 stream_bind_to_address = deprecated_stream_bind_to_address;
         }
         if (deprecated_stream_port->is_set())
-            LOG(WARNING, LOG_TAG) << "Option '" << deprecated_stream_port->long_name() << "' is " << deprecated_stream_port->description() << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Option '" << deprecated_stream_port->long_name() << "' is " << deprecated_stream_port->description() << "\n";
 
         if (control_bind_to_address->is_set())
         {
@@ -376,10 +376,10 @@ int main(int argc, char* argv[])
                 throw SnapException("HTTPS enabled ([http] ssl_enabled), but no certificates specified");
         }
 
-        LOG(INFO, LOG_TAG) << "Version " << version::code << (!version::rev().empty() ? (", revision " + version::rev(8)) : ("")) << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Version " << version::code << (!version::rev().empty() ? (", revision " + version::rev(8)) : ("")) << "\n";
 
         if (settings.ssl.enabled())
-            LOG(INFO, LOG_TAG) << "SSL enabled - certificate file: '" << settings.ssl.certificate.native() << "', certificate key file: '"
+            LOG(INFO).tag(LOG_TAG) << "SSL enabled - certificate file: '" << settings.ssl.certificate.native() << "', certificate key file: '"
                                << settings.ssl.certificate_key.native() << "'\n";
 
         if (!streamValue->is_set() && !sourceValue->is_set())
@@ -387,15 +387,15 @@ int main(int argc, char* argv[])
 
         settings.stream.plugin_dir = std::filesystem::weakly_canonical(settings.stream.plugin_dir);
         settings.stream.sandbox_dir = std::filesystem::weakly_canonical(settings.stream.sandbox_dir);
-        LOG(INFO, LOG_TAG) << "Stream plugin directory: '" << settings.stream.plugin_dir << "', sandbox directory: '" << settings.stream.sandbox_dir << "'\n";
+        LOG(INFO).tag(LOG_TAG) << "Stream plugin directory: '" << settings.stream.plugin_dir << "', sandbox directory: '" << settings.stream.sandbox_dir << "'\n";
         for (size_t n = 0; n < streamValue->count(); ++n)
         {
-            LOG(INFO, LOG_TAG) << "Adding stream: " << streamValue->value(n) << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Adding stream: " << streamValue->value(n) << "\n";
             settings.stream.sources.push_back(streamValue->value(n));
         }
         for (size_t n = 0; n < sourceValue->count(); ++n)
         {
-            LOG(INFO, LOG_TAG) << "Adding source: " << sourceValue->value(n) << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Adding source: " << sourceValue->value(n) << "\n";
             settings.stream.sources.push_back(sourceValue->value(n));
         }
 
@@ -415,9 +415,9 @@ int main(int argc, char* argv[])
             settings.auth.init(roles, users);
 
             for (const auto& role : settings.auth.roles)
-                LOG(DEBUG, LOG_TAG) << "Role: " << role->role << ", permissions: " << utils::string::container_to_string(role->permissions) << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "Role: " << role->role << ", permissions: " << utils::string::container_to_string(role->permissions) << "\n";
             for (const auto& user : settings.auth.users)
-                LOG(DEBUG, LOG_TAG) << "User: " << user.name << ", pw: " << user.password << ", role: " << user.role_name << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "User: " << user.name << ", pw: " << user.password << ", role: " << user.role_name << "\n";
         }
 
 #ifdef HAS_DAEMON
@@ -435,9 +435,9 @@ int main(int argc, char* argv[])
             processPriority = std::min(std::max(-20, processPriority), 19);
             if (processPriority != 0)
                 setpriority(PRIO_PROCESS, 0, processPriority);
-            LOG(NOTICE, LOG_TAG) << "daemonizing" << "\n";
+            LOG(NOTICE).tag(LOG_TAG) << "daemonizing" << "\n";
             daemon->daemonize();
-            LOG(NOTICE, LOG_TAG) << "daemon started" << "\n";
+            LOG(NOTICE).tag(LOG_TAG) << "daemon started" << "\n";
         }
         else
             Config::instance().init(settings.server.data_dir);
@@ -478,20 +478,20 @@ int main(int argc, char* argv[])
             if ((settings.http.host == "<hostname>") || settings.http.host.empty())
             {
                 settings.http.host = boost::asio::ip::host_name();
-                LOG(INFO, LOG_TAG) << "Using HTTP host name: " << settings.http.host << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Using HTTP host name: " << settings.http.host << "\n";
             }
         }
 
         if (settings.stream.streamChunkMs < 10)
         {
-            LOG(WARNING, LOG_TAG) << "Stream read chunk size is less than 10ms, changing to 10ms\n";
+            LOG(WARNING).tag(LOG_TAG) << "Stream read chunk size is less than 10ms, changing to 10ms\n";
             settings.stream.streamChunkMs = 10;
         }
 
         static constexpr chrono::milliseconds MIN_BUFFER_DURATION = 20ms;
         if (settings.stream.bufferMs < MIN_BUFFER_DURATION.count())
         {
-            LOG(WARNING, LOG_TAG) << "Buffer is less than " << MIN_BUFFER_DURATION.count() << "ms, changing to " << MIN_BUFFER_DURATION.count() << "ms\n";
+            LOG(WARNING).tag(LOG_TAG) << "Buffer is less than " << MIN_BUFFER_DURATION.count() << "ms, changing to " << MIN_BUFFER_DURATION.count() << "ms\n";
             settings.stream.bufferMs = MIN_BUFFER_DURATION.count();
         }
 
@@ -500,16 +500,16 @@ int main(int argc, char* argv[])
 
         if (settings.server.threads < 0)
             settings.server.threads = std::max(2, std::min(4, static_cast<int>(std::thread::hardware_concurrency())));
-        LOG(INFO, LOG_TAG) << "Number of threads: " << settings.server.threads << ", hw threads: " << std::thread::hardware_concurrency() << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Number of threads: " << settings.server.threads << ", hw threads: " << std::thread::hardware_concurrency() << "\n";
 
         // Construct a signal set registered for process termination.
         boost::asio::signal_set signals(io_context, SIGHUP, SIGINT, SIGTERM);
         signals.async_wait([&io_context](const boost::system::error_code& ec, int signal)
         {
             if (!ec)
-                LOG(INFO, LOG_TAG) << "Received signal " << signal << ": " << strsignal(signal) << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Received signal " << signal << ": " << strsignal(signal) << "\n";
             else
-                LOG(INFO, LOG_TAG) << "Failed to wait for signal, error: " << ec.message() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Failed to wait for signal, error: " << ec.message() << "\n";
             io_context.stop();
         });
 
@@ -523,16 +523,16 @@ int main(int argc, char* argv[])
         for (auto& t : threads)
             t.join();
 
-        LOG(INFO, LOG_TAG) << "Stopping streamServer\n";
+        LOG(INFO).tag(LOG_TAG) << "Stopping streamServer\n";
         server->stop();
-        LOG(INFO, LOG_TAG) << "done\n";
+        LOG(INFO).tag(LOG_TAG) << "done\n";
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
         exitcode = EXIT_FAILURE;
     }
     Config::instance().save();
-    LOG(NOTICE, LOG_TAG) << "Snapserver terminated.\n";
+    LOG(NOTICE).tag(LOG_TAG) << "Snapserver terminated.\n";
     exit(exitcode);
 }

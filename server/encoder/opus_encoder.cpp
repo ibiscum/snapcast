@@ -91,7 +91,7 @@ void OpusEncoder::initEncoder()
         throw SnapException("Opus requires a stereo signal");
     SampleFormat out{48000, 16, 2};
     if ((sampleFormat_.rate() != 48000) || (sampleFormat_.bits() != 16))
-        LOG(INFO, LOG_TAG) << "Resampling input from " << sampleFormat_.toString() << " to " << out.toString() << " as required by Opus\n";
+        LOG(INFO).tag(LOG_TAG) << "Resampling input from " << sampleFormat_.toString() << " to " << out.toString() << " as required by Opus\n";
 
     resampler_ = make_unique<Resampler>(sampleFormat_, out);
     sampleFormat_ = out;
@@ -148,7 +148,7 @@ void OpusEncoder::initEncoder()
             throw SnapException("Opus error parsing options: " + codecOptions_);
     }
 
-    LOG(INFO, LOG_TAG) << "Init - bitrate: " << bitrate << " bps, complexity: " << complexity << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Init - bitrate: " << bitrate << " bps, complexity: " << complexity << "\n";
 
     int error;
     enc_ = opus_encoder_create(sampleFormat_.rate(), sampleFormat_.channels(), OPUS_APPLICATION_RESTRICTED_LOWDELAY, &error);
@@ -190,7 +190,7 @@ void OpusEncoder::encode(const msg::PcmChunk& chunk)
         return;
     // chunk = out.get();
 
-    // LOG(TRACE, LOG_TAG) << "encode " << chunk->duration<std::chrono::milliseconds>().count() << "ms\n";
+    // LOG(TRACE).tag(LOG_TAG) << "encode " << chunk->duration<std::chrono::milliseconds>().count() << "ms\n";
     uint32_t offset = 0;
 
     // check if there is something left from the last call to encode and fill the remainder buffer to
@@ -199,12 +199,12 @@ void OpusEncoder::encode(const msg::PcmChunk& chunk)
     {
         offset = std::min(static_cast<uint32_t>(remainder_max_size_ - remainder_->payloadSize), out->payloadSize);
         memcpy(remainder_->payload + remainder_->payloadSize, out->payload, offset);
-        // LOG(TRACE, LOG_TAG) << "remainder buffer size: " << remainder_->payloadSize << "/" << remainder_max_size_ << ", appending " << offset << " bytes\n";
+        // LOG(TRACE).tag(LOG_TAG) << "remainder buffer size: " << remainder_->payloadSize << "/" << remainder_max_size_ << ", appending " << offset << " bytes\n";
         remainder_->payloadSize += offset;
 
         if (remainder_->payloadSize < remainder_max_size_)
         {
-            LOG(DEBUG, LOG_TAG) << "not enough data to encode (" << remainder_->payloadSize << " of " << remainder_max_size_ << " bytes)" << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "not enough data to encode (" << remainder_->payloadSize << " of " << remainder_max_size_ << " bytes)" << "\n";
             return;
         }
         encode(out->format, remainder_->payload, remainder_->payloadSize);
@@ -219,7 +219,7 @@ void OpusEncoder::encode(const msg::PcmChunk& chunk)
         uint32_t bytes = ms2bytes(duration);
         while (out->payloadSize - offset >= bytes)
         {
-            // LOG(TRACE, LOG_TAG) << "encoding " << duration << "ms (" << bytes << "), offset: " << offset << ", chunk size: " << chunk->payloadSize - offset
+            // LOG(TRACE).tag(LOG_TAG) << "encoding " << duration << "ms (" << bytes << "), offset: " << offset << ", chunk size: " << chunk->payloadSize - offset
             // << "\n";
             encode(out->format, out->payload + offset, bytes);
             offset += bytes;
@@ -240,13 +240,13 @@ void OpusEncoder::encode(const msg::PcmChunk& chunk)
 void OpusEncoder::encode(const SampleFormat& format, const char* data, size_t size)
 {
     // void* buffer;
-    // LOG(INFO, LOG_TAG) << "frames: " << chunk->readFrames(buffer, std::chrono::milliseconds(10)) << "\n";
+    // LOG(INFO).tag(LOG_TAG) << "frames: " << chunk->readFrames(buffer, std::chrono::milliseconds(10)) << "\n";
     int samples_per_channel = size / format.frameSize();
     if (encoded_.size() < size)
         encoded_.resize(size);
 
     opus_int32 len = opus_encode(enc_, reinterpret_cast<const opus_int16*>(data), samples_per_channel, encoded_.data(), size);
-    LOG(TRACE, LOG_TAG) << "Encode " << samples_per_channel << " frames, size " << size << " bytes, encoded: " << len << " bytes" << '\n';
+    LOG(TRACE).tag(LOG_TAG) << "Encode " << samples_per_channel << " frames, size " << size << " bytes, encoded: " << len << " bytes" << '\n';
 
     if (len > 0)
     {
@@ -259,7 +259,7 @@ void OpusEncoder::encode(const SampleFormat& format, const char* data, size_t si
     }
     else
     {
-        LOG(ERROR, LOG_TAG) << "Failed to encode chunk: " << opus_strerror(len) << ", samples / channel: " << samples_per_channel << ", bytes:  " << size
+        LOG(ERROR).tag(LOG_TAG) << "Failed to encode chunk: " << opus_strerror(len) << ", samples / channel: " << samples_per_channel << ", bytes:  " << size
                             << '\n';
     }
 }

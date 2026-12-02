@@ -54,14 +54,14 @@ Server::Server(boost::asio::io_context& io_context, ServerSettings serverSetting
 
 void Server::onNewSession(std::shared_ptr<StreamSession> session)
 {
-    LOG(DEBUG, LOG_TAG) << "onNewSession\n";
+    LOG(DEBUG).tag(LOG_TAG) << "onNewSession\n";
     streamServer_->addSession(session);
 }
 
 
 void Server::onPropertiesChanged(const PcmStream* pcmStream, const Properties& properties)
 {
-    LOG(DEBUG, LOG_TAG) << "Properties changed, stream: " << pcmStream->getName() << ", properties: " << properties.toJson().dump(3) << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Properties changed, stream: " << pcmStream->getName() << ", properties: " << properties.toJson().dump(3) << "\n";
 
     // Send properties to all connected control clients
     json notification =
@@ -75,8 +75,8 @@ void Server::onStateChanged(const PcmStream* pcmStream, ReaderState state)
     // clang-format off
     // Notification: {"jsonrpc":"2.0","method":"Stream.OnUpdate","params":{"id":"stream 1","stream":{"id":"stream 1","status":"idle","uri":{"fragment":"","host":"","path":"/tmp/snapfifo","query":{"chunk_ms":"20","codec":"flac","name":"stream 1","sampleformat":"48000:16:2"},"raw":"pipe:///tmp/snapfifo?name=stream 1","scheme":"pipe"}}}}
     // clang-format on
-    LOG(INFO, LOG_TAG) << "onStateChanged (" << pcmStream->getName() << "): " << state << "\n";
-    //	LOG(INFO, LOG_TAG) << pcmStream->toJson().dump(4);
+    LOG(INFO).tag(LOG_TAG) << "onStateChanged (" << pcmStream->getName() << "): " << state << "\n";
+    //	LOG(INFO).tag(LOG_TAG) << pcmStream->toJson().dump(4);
     json notification = jsonrpcpp::Notification("Stream.OnUpdate", jsonrpcpp::Parameter("id", pcmStream->getId(), "stream", pcmStream->toJson())).to_json();
     controlServer_->send(notification.dump(), nullptr);
     // cout << "Notification: " << notification.dump() << "\n";
@@ -98,7 +98,7 @@ void Server::onChunkEncoded(const PcmStream* pcmStream, std::shared_ptr<msg::Pcm
 
 void Server::onResync(const PcmStream* pcmStream, double ms)
 {
-    LOG(INFO, LOG_TAG) << "onResync (" << pcmStream->getName() << "): " << ms << " ms\n";
+    LOG(INFO).tag(LOG_TAG) << "onResync (" << pcmStream->getName() << "): " << ms << " ms\n";
 }
 
 
@@ -156,21 +156,21 @@ void Server::processRequest(const jsonrpcpp::request_ptr& request, AuthInfo& aut
         }
         catch (const jsonrpcpp::RequestException& e)
         {
-            LOG(ERROR, LOG_TAG) << "Server::onMessageReceived JsonRequestException: " << e.to_json().dump() << ", message: " << request->to_json().dump()
+            LOG(ERROR).tag(LOG_TAG) << "Server::onMessageReceived JsonRequestException: " << e.to_json().dump() << ", message: " << request->to_json().dump()
                                 << "\n";
             auto response = std::make_shared<jsonrpcpp::RequestException>(e);
             on_response(std::move(response), nullptr);
         }
         catch (const exception& e)
         {
-            LOG(ERROR, LOG_TAG) << "Server::onMessageReceived exception: " << e.what() << ", message: " << request->to_json().dump() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Server::onMessageReceived exception: " << e.what() << ", message: " << request->to_json().dump() << "\n";
             auto response = std::make_shared<jsonrpcpp::InternalErrorException>(e.what(), request->id());
             on_response(std::move(response), nullptr);
         }
     }
     else
     {
-        LOG(ERROR, LOG_TAG) << "Method not found: " << request->method() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Method not found: " << request->method() << "\n";
         auto response = std::make_shared<jsonrpcpp::MethodNotFoundException>(request->id());
         on_response(std::move(response), nullptr);
     }
@@ -179,7 +179,7 @@ void Server::processRequest(const jsonrpcpp::request_ptr& request, AuthInfo& aut
 
 void Server::onMessageReceived(std::shared_ptr<ControlSession> controlSession, const std::string& message, const ResponseHandler& response_handler)
 {
-    // LOG(DEBUG, LOG_TAG) << "onMessageReceived: " << message << "\n";
+    // LOG(DEBUG).tag(LOG_TAG) << "onMessageReceived: " << message << "\n";
     std::lock_guard<std::mutex> lock(Config::instance().getMutex());
     jsonrpcpp::entity_ptr entity(nullptr);
     try
@@ -207,7 +207,7 @@ void Server::onMessageReceived(std::shared_ptr<ControlSession> controlSession, c
         {
             // if (controlSession->authinfo.isAuthenticated())
             // {
-            //     LOG(INFO, LOG_TAG) << "Request auth info - username: " << controlSession->authinfo->username()
+            //     LOG(INFO).tag(LOG_TAG) << "Request auth info - username: " << controlSession->authinfo->username()
             //                        << ", valid: " << controlSession->authinfo->valid() << "\n";
             // }
             saveConfig();
@@ -264,7 +264,7 @@ void Server::onMessageReceived(std::shared_ptr<ControlSession> controlSession, c
 
 void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSession, const msg::BaseMessage& baseMessage, char* buffer)
 {
-    LOG(DEBUG, LOG_TAG) << "onMessageReceived: " << baseMessage.type << ", size: " << baseMessage.size << ", id: " << baseMessage.id
+    LOG(DEBUG).tag(LOG_TAG) << "onMessageReceived: " << baseMessage.type << ", size: " << baseMessage.size << ", id: " << baseMessage.id
                         << ", refers: " << baseMessage.refersTo << ", sent: " << baseMessage.sent.sec << "," << baseMessage.sent.usec
                         << ", recv: " << baseMessage.received.sec << "," << baseMessage.received.usec << "\n";
 
@@ -275,7 +275,7 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
         timeMsg->deserialize(baseMessage, buffer);
         timeMsg->refersTo = timeMsg->id;
         timeMsg->latency = timeMsg->received - timeMsg->sent;
-        // LOG(INFO, LOG_TAG) << "Latency sec: " << timeMsg.latency.sec << ", usec: " << timeMsg.latency.usec << ", refers to: " << timeMsg.refersTo <<
+        // LOG(INFO).tag(LOG_TAG) << "Latency sec: " << timeMsg.latency.sec << ", usec: " << timeMsg.latency.usec << ", refers to: " << timeMsg.refersTo <<
         // "\n";
         streamSession->send(timeMsg);
 
@@ -292,7 +292,7 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
         ClientInfoPtr clientInfo = Config::instance().getClientInfo(streamSession->clientId);
         if (clientInfo == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "client not found: " << streamSession->clientId << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "client not found: " << streamSession->clientId << "\n";
             return;
         }
         msg::ClientInfo infoMsg;
@@ -311,7 +311,7 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
         streamSession->clientId = helloMsg.getUniqueId();
         auto auth = helloMsg.getAuth();
         // TODO: don't log passwords
-        LOG(INFO, LOG_TAG) << "Hello from " << streamSession->clientId << ", host: " << helloMsg.getHostName() << ", v" << helloMsg.getVersion()
+        LOG(INFO).tag(LOG_TAG) << "Hello from " << streamSession->clientId << ", host: " << helloMsg.getHostName() << ", v" << helloMsg.getVersion()
                            << ", ClientName: " << helloMsg.getClientName() << ", OS: " << helloMsg.getOS() << ", Arch: " << helloMsg.getArch()
                            << ", Protocol version: " << helloMsg.getProtocolVersion() << ", Auth: " << auth.value_or(msg::Hello::Auth{}).toJson().dump()
                            << "\n";
@@ -326,15 +326,15 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
             if (!auth.has_value() || ec)
             {
                 if (ec)
-                    LOG(ERROR, LOG_TAG) << "Authentication failed: " << ec.detailed_message() << "\n";
+                    LOG(ERROR).tag(LOG_TAG) << "Authentication failed: " << ec.detailed_message() << "\n";
                 else
-                    LOG(ERROR, LOG_TAG) << "Authentication required\n";
+                    LOG(ERROR).tag(LOG_TAG) << "Authentication required\n";
                 error_msg = make_shared<msg::Error>(401, "Unauthorized", ec ? ec.detailed_message() : "Authentication required");
             }
             else if (!streamSession->authinfo.hasPermission("Streaming"))
             {
                 std::string error = "Permission 'Streaming' missing";
-                LOG(ERROR, LOG_TAG) << error << "\n";
+                LOG(ERROR).tag(LOG_TAG) << error << "\n";
                 error_msg = make_shared<msg::Error>(403, "Forbidden", error);
             }
 
@@ -343,7 +343,7 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
                 error_msg->refersTo = helloMsg.id;
                 streamSession->send(error_msg, [streamSession](boost::system::error_code ec, std::size_t length)
                 {
-                    LOG(DEBUG, LOG_TAG) << "Sent result: " << ec << ", len: " << length << "\n";
+                    LOG(DEBUG).tag(LOG_TAG) << "Sent result: " << ec << ", len: " << length << "\n";
                     streamSession->stop();
                 });
                 return;
@@ -364,7 +364,7 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
             client->config.volume.percent = settings_.streamingclient.initialVolume;
         }
 
-        LOG(DEBUG, LOG_TAG) << "Sending ServerSettings to " << streamSession->clientId << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Sending ServerSettings to " << streamSession->clientId << "\n";
         auto serverSettings = make_shared<msg::ServerSettings>();
         serverSettings->setVolume(client->config.volume.percent);
         serverSettings->setMuted(client->config.volume.muted || group->muted);
@@ -392,15 +392,15 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
             stream = streamManager_->getDefaultStream();
             group->streamId = stream->getId();
         }
-        LOG(DEBUG, LOG_TAG) << "Group: " << group->id << ", stream: " << group->streamId << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Group: " << group->id << ", stream: " << group->streamId << "\n";
 
         saveConfig();
 
-        // LOG(DEBUG, LOG_TAG) << "Sending meta data to " << streamSession->clientId << "\n";
+        // LOG(DEBUG).tag(LOG_TAG) << "Sending meta data to " << streamSession->clientId << "\n";
         // streamSession->send(stream->getMeta());
         streamSession->setPcmStream(stream);
         auto headerChunk = stream->getHeader();
-        LOG(DEBUG, LOG_TAG) << "Sending codec header to " << streamSession->clientId << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Sending codec header to " << streamSession->clientId << "\n";
         streamSession->send(headerChunk);
 
         if (newGroup)
@@ -437,7 +437,7 @@ void Server::saveConfig(const std::chrono::milliseconds& deferred)
     {
         if (!ec)
         {
-            LOG(DEBUG, LOG_TAG) << "Saving config\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Saving config\n";
             Config::instance().save();
         }
     });
@@ -460,7 +460,7 @@ void Server::start()
                 continue;
             PcmStreamPtr stream = streamManager_->addStream(streamUri, PcmStream::Source::config);
             if (stream)
-                LOG(INFO, LOG_TAG) << "Stream: " << stream->getUri().toJson() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Stream: " << stream->getUri().toJson() << "\n";
         }
         // Add meta sources second
         for (const auto& sourceUri : settings_.stream.sources)
@@ -470,7 +470,7 @@ void Server::start()
                 continue;
             PcmStreamPtr stream = streamManager_->addStream(streamUri, PcmStream::Source::config);
             if (stream)
-                LOG(INFO, LOG_TAG) << "Stream: " << stream->getUri().toJson() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Stream: " << stream->getUri().toJson() << "\n";
         }
 
         // Validate the default source if set
@@ -483,7 +483,7 @@ void Server::start()
     }
     catch (const std::exception& e)
     {
-        LOG(NOTICE, LOG_TAG) << "Server::start: " << e.what() << "\n";
+        LOG(NOTICE).tag(LOG_TAG) << "Server::start: " << e.what() << "\n";
         stop();
         throw;
     }

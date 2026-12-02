@@ -75,7 +75,7 @@ AirplayStream::AirplayStream(PcmStream::Listener* pcmListener, boost::asio::io_c
     createParser();
     metadata_dirty_ = false;
 #else
-    LOG(INFO, LOG_TAG) << "Metadata support not enabled (HAS_EXPAT not defined)" << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Metadata support not enabled (HAS_EXPAT not defined)" << "\n";
 #endif
 }
 
@@ -167,11 +167,11 @@ void AirplayStream::push()
     if (is_cover)
     {
         setMetaData(meta_.art_data, Metadata::ArtData{data, "jpg"});
-        // LOG(INFO, LOG_TAG) << "Metadata type: " << entry_->type << " code: " << entry_->code << " data length: " << data.length() << "\n";
+        // LOG(INFO).tag(LOG_TAG) << "Metadata type: " << entry_->type << " code: " << entry_->code << " data length: " << data.length() << "\n";
     }
     else
     {
-        // LOG(INFO, LOG_TAG) << "Metadata type: " << entry_->type << " code: " << entry_->code << " data: " << data << "\n";
+        // LOG(INFO).tag(LOG_TAG) << "Metadata type: " << entry_->type << " code: " << entry_->code << " data: " << data << "\n";
     }
 
     if (entry_->type == "core" && entry_->code == "asal")
@@ -224,7 +224,7 @@ void AirplayStream::disconnect()
     ProcessStream::disconnect();
     // Shairpot-sync created but does not remove the pipe
     if (utils::file::exists(pipePath_) && (remove(pipePath_.c_str()) != 0))
-        LOG(INFO, LOG_TAG) << "Failed to remove metadata pipe \"" << pipePath_ << "\": " << errno << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Failed to remove metadata pipe \"" << pipePath_ << "\": " << errno << "\n";
 }
 
 
@@ -236,11 +236,11 @@ void AirplayStream::pipeReadLine()
         {
             int fd = open(pipePath_.c_str(), O_RDONLY | O_NONBLOCK);
             pipe_fd_ = std::make_unique<boost::asio::posix::stream_descriptor>(strand_, fd);
-            LOG(INFO, LOG_TAG) << "Metadata pipe opened: " << pipePath_ << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Metadata pipe opened: " << pipePath_ << "\n";
         }
         catch (const std::exception& e)
         {
-            LOG(ERROR, LOG_TAG) << "Error opening metadata pipe, retrying in 500ms. Error: " << e.what() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error opening metadata pipe, retrying in 500ms. Error: " << e.what() << "\n";
             pipe_fd_ = nullptr;
             wait(pipe_open_timer_, 500ms, [this] { pipeReadLine(); });
             return;
@@ -257,13 +257,13 @@ void AirplayStream::pipeReadLine()
                 // For some reason, EOF is returned until the first metadata is written to the pipe.
                 // If shairport-sync has not finished setting up the pipe, bad file descriptor is returned.
                 static constexpr auto retry_ms = 2500ms;
-                LOG(read_logseverity_, LOG_TAG) << "Waiting for metadata, retrying in " << retry_ms.count() << "ms\n";
+                LOG(read_logseverity_).tag(LOG_TAG) << "Waiting for metadata, retrying in " << retry_ms.count() << "ms\n";
                 read_logseverity_ = AixLog::Severity::debug;
                 wait(pipe_open_timer_, retry_ms, [this] { pipeReadLine(); });
             }
             else
             {
-                LOG(ERROR, LOG_TAG) << "Error while reading from metadata pipe: " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Error while reading from metadata pipe: " << ec.message() << "\n";
             }
             return;
         }
@@ -307,17 +307,17 @@ void AirplayStream::onStderrMsg(const std::string& line)
 {
     if (line.empty())
         return;
-    LOG(INFO, LOG_TAG) << "(" << getName() << ") " << line << "\n";
+    LOG(INFO).tag(LOG_TAG) << "(" << getName() << ") " << line << "\n";
     if (line.find("Is another instance of Shairport Sync running on this device") != string::npos)
     {
-        LOG(ERROR, LOG_TAG) << "It seems there is another Shairport Sync runnig on port " << port_ << ", switching to port " << port_ + 1 << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "It seems there is another Shairport Sync runnig on port " << port_ << ", switching to port " << port_ + 1 << "\n";
         ++port_;
         setParamsAndPipePathFromPort();
     }
     else if (line.find("Invalid audio output specified") != string::npos)
     {
-        LOG(ERROR, LOG_TAG) << "shairport sync compiled without stdout audio backend\n";
-        LOG(ERROR, LOG_TAG) << "build with: \"./configure --with-stdout --with-avahi --with-ssl=openssl --with-metadata\"\n";
+        LOG(ERROR).tag(LOG_TAG) << "shairport sync compiled without stdout audio backend\n";
+        LOG(ERROR).tag(LOG_TAG) << "build with: \"./configure --with-stdout --with-avahi --with-ssl=openssl --with-metadata\"\n";
     }
 }
 

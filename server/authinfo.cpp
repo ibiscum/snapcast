@@ -135,7 +135,7 @@ ErrorCode AuthInfo::authenticate(const std::string& scheme, const std::string& p
 
 ErrorCode AuthInfo::authenticate(const std::string& auth)
 {
-    LOG(INFO, LOG_TAG) << "authenticate: " << auth << "\n";
+    LOG(INFO).tag(LOG_TAG) << "authenticate: " << auth << "\n";
     std::string param;
     std::string scheme = utils::string::split_left(utils::string::trim_copy(auth), ' ', param);
     return authenticate(scheme, param);
@@ -150,7 +150,7 @@ ErrorCode AuthInfo::authenticateBasic(const std::string& credentials)
     username_ = utils::string::split_left(username, ':', password);
     auto ec = validateUser(username_, password);
 
-    LOG(INFO, LOG_TAG) << "Authorization basic: " << credentials << ", user: " << username_ << ", password: " << password << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization basic: " << credentials << ", user: " << username_ << ", password: " << password << "\n";
     is_authenticated_ = (ec.value() == 0);
     return ec;
 }
@@ -164,7 +164,7 @@ ErrorCode AuthInfo::authenticatePlain(const std::string& user_password)
     auto ec = validateUser(username_, password);
 
     // TODO: don't log passwords
-    LOG(INFO, LOG_TAG) << "Authorization basic: " << user_password << ", user: " << username_ << "\n"; // , password: " << password << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization basic: " << user_password << ", user: " << username_ << "\n"; // , password: " << password << "\n";
     is_authenticated_ = (ec.value() == 0);
     return ec;
 }
@@ -183,7 +183,7 @@ ErrorCode AuthInfo::authenticateBearer(const std::string& token)
         expires_ = jwt.getExp().value();
     username_ = jwt.getSub().value_or("");
 
-    LOG(INFO, LOG_TAG) << "Authorization token: " << token << ", user: " << username_ << ", claims: " << jwt.claims.dump() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization token: " << token << ", user: " << username_ << ", claims: " << jwt.claims.dump() << "\n";
 
     if (auto ec = validateUser(username_); ec)
         return ec;
@@ -224,7 +224,7 @@ bool AuthInfo::isExpired() const
 {
     if (expires_.has_value())
     {
-        LOG(INFO, LOG_TAG) << "Expires in " << std::chrono::duration_cast<std::chrono::seconds>(expires_.value() - std::chrono::system_clock::now()).count()
+        LOG(INFO).tag(LOG_TAG) << "Expires in " << std::chrono::duration_cast<std::chrono::seconds>(expires_.value() - std::chrono::system_clock::now()).count()
                            << " sec\n";
         if (std::chrono::system_clock::now() > expires_.value())
             return true;
@@ -287,11 +287,11 @@ bool AuthInfo::hasPermission(const std::string& resource) const
 
         if (not_perm_iter != role->permissions.end())
         {
-            LOG(DEBUG, LOG_TAG) << "Found non-permission for ressource '" << resource << "': '" << *perm_iter << "'\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Found non-permission for ressource '" << resource << "': '" << *perm_iter << "'\n";
             return false;
         }
 
-        LOG(DEBUG, LOG_TAG) << "Found permission for ressource '" << resource << "': '" << *perm_iter << "'\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Found permission for ressource '" << resource << "': '" << *perm_iter << "'\n";
         return true;
     }
 

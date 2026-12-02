@@ -75,7 +75,7 @@ Player::Player(boost::asio::io_context& io_context, const ClientSettings::Player
         else
             return "<none>";
     };
-    LOG(INFO, LOG_TAG) << "Player name: " << not_empty(settings_.player_name) << ", device: " << not_empty(settings_.pcm_device.name)
+    LOG(INFO).tag(LOG_TAG) << "Player name: " << not_empty(settings_.player_name) << ", device: " << not_empty(settings_.pcm_device.name)
                        << ", description: " << not_empty(settings_.pcm_device.description) << ", idx: " << settings_.pcm_device.idx
                        << ", sharing mode: " << sharing_mode << ", parameters: " << not_empty(settings.parameter) << "\n";
 
@@ -95,8 +95,8 @@ Player::Player(boost::asio::io_context& io_context, const ClientSettings::Player
             mixer = "none";
             break;
     }
-    LOG(INFO, LOG_TAG) << "Mixer mode: " << mixer << ", parameters: " << not_empty(settings_.mixer.parameter) << "\n";
-    LOG(INFO, LOG_TAG) << "Sampleformat: " << (settings_.sample_format.isInitialized() ? settings_.sample_format.toString() : stream_->getFormat().toString())
+    LOG(INFO).tag(LOG_TAG) << "Mixer mode: " << mixer << ", parameters: " << not_empty(settings_.mixer.parameter) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Sampleformat: " << (settings_.sample_format.isInitialized() ? settings_.sample_format.toString() : stream_->getFormat().toString())
                        << ", stream: " << stream_->getFormat().toString() << "\n";
 }
 
@@ -120,7 +120,7 @@ void Player::start()
     // {
     //     if (getHardwareVolume(volume_, muted_))
     //     {
-    //         LOG(DEBUG, LOG_TAG) << "Volume: " << volume_ << ", muted: " << muted_ << "\n";
+    //         LOG(DEBUG).tag(LOG_TAG) << "Volume: " << volume_ << ", muted: " << muted_ << "\n";
     //         notifyVolumeChange(volume_, muted_);
     //     }
     // }
@@ -188,7 +188,7 @@ void Player::adjustVolume(char* buffer, size_t frames)
 void Player::setVolume_poly(double volume, double exp)
 {
     volume_.volume = std::pow(volume, exp);
-    LOG(DEBUG, LOG_TAG) << "setVolume poly with exp " << exp << ": " << volume << " => " << volume_.volume << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setVolume poly with exp " << exp << ": " << volume << " => " << volume_.volume << "\n";
 }
 
 
@@ -198,7 +198,7 @@ void Player::setVolume_exp(double volume, double base)
     //	double base = M_E;
     //	double base = 10.;
     volume_.volume = (pow(base, volume) - 1) / (base - 1);
-    LOG(DEBUG, LOG_TAG) << "setVolume exp with base " << base << ": " << volume << " => " << volume_.volume << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setVolume exp with base " << base << ": " << volume << " => " << volume_.volume << "\n";
 }
 
 
@@ -252,7 +252,7 @@ void Player::setVolume(const Volume& volume)
         if (mixer_script_process.running())
         {
             pending_volume_change = volume;
-            LOG(DEBUG, LOG_TAG) << "Volume mixer script still running, deferring this volume change\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Volume mixer script still running, deferring this volume change\n";
         }
         else
         {
@@ -265,7 +265,7 @@ void Player::setVolume(const Volume& volume)
                                                      [&](int ret_val, std::error_code ec)
                 {
                     std::unique_lock<std::mutex> lock(mutex_);
-                    LOG(DEBUG, LOG_TAG) << "Error code: " << ec.message() << ", i: " << ret_val << "\n";
+                    LOG(DEBUG).tag(LOG_TAG) << "Error code: " << ec.message() << ", i: " << ret_val << "\n";
                     if (pending_volume_change.has_value())
                     {
                         Volume v = pending_volume_change.value();
@@ -278,12 +278,12 @@ void Player::setVolume(const Volume& volume)
             }
             catch (const std::exception& e)
             {
-                LOG(ERROR, LOG_TAG) << "Failed to run script '" + settings_.mixer.parameter + "', error: " << e.what() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Failed to run script '" + settings_.mixer.parameter + "', error: " << e.what() << "\n";
                 pending_volume_change = std::nullopt;
             }
         }
 #else
-        LOG(ERROR, LOG_TAG) << "Mixer mode 'script' not supported\n";
+        LOG(ERROR).tag(LOG_TAG) << "Mixer mode 'script' not supported\n";
 #endif
     }
 }

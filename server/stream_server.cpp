@@ -51,7 +51,7 @@ void StreamServer::cleanup()
     auto count = distance(new_end, sessions_.end());
     if (count > 0)
     {
-        LOG(INFO, LOG_TAG) << "Removing " << count << " inactive session(s), active sessions: " << sessions_.size() - count << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Removing " << count << " inactive session(s), active sessions: " << sessions_.size() - count << "\n";
         sessions_.erase(new_end, sessions_.end());
     }
 }
@@ -71,7 +71,7 @@ void StreamServer::addSession(const std::shared_ptr<StreamSession>& session)
 
 void StreamServer::onChunkEncoded(const PcmStream* pcmStream, bool isDefaultStream, const std::shared_ptr<msg::PcmChunk>& chunk, double /*duration*/)
 {
-    // LOG(TRACE, LOG_TAG) << "onChunkRead (" << pcmStream->getName() << "): " << duration << "ms\n";
+    // LOG(TRACE).tag(LOG_TAG) << "onChunkRead (" << pcmStream->getName() << "): " << duration << "ms\n";
     shared_const_buffer buffer(*chunk);
 
     // make a copy of the sessions to avoid that a session get's deleted
@@ -121,7 +121,7 @@ void StreamServer::onMessageReceived(const std::shared_ptr<StreamSession>& strea
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Server::onMessageReceived exception: " << e.what() << ", message type: " << baseMessage.type << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Server::onMessageReceived exception: " << e.what() << ", message type: " << baseMessage.type << "\n";
         auto session = getStreamSession(streamSession.get());
         session->stop();
     }
@@ -136,8 +136,8 @@ void StreamServer::onDisconnect(StreamSession* streamSession)
     if (session == nullptr)
         return;
 
-    LOG(INFO, LOG_TAG) << "onDisconnect: " << session->clientId << "\n";
-    LOG(DEBUG, LOG_TAG) << "sessions: " << sessions_.size() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "onDisconnect: " << session->clientId << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
     sessions_.erase(std::remove_if(sessions_.begin(), sessions_.end(),
                                    [streamSession](const std::weak_ptr<StreamSession>& session)
     {
@@ -145,7 +145,7 @@ void StreamServer::onDisconnect(StreamSession* streamSession)
         return s.get() == streamSession;
     }),
                     sessions_.end());
-    LOG(DEBUG, LOG_TAG) << "sessions: " << sessions_.size() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
     if (messageReceiver_ != nullptr)
         messageReceiver_->onDisconnect(streamSession);
     cleanup();
@@ -168,7 +168,7 @@ session_ptr StreamServer::getStreamSession(const StreamSession* streamSession) c
 
 session_ptr StreamServer::getStreamSession(const std::string& clientId) const
 {
-    //	LOG(INFO, LOG_TAG) << "getStreamSession: " << mac << "\n";
+    //	LOG(INFO).tag(LOG_TAG) << "getStreamSession: " << mac << "\n";
     std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
     for (const auto& session : sessions_)
     {
@@ -187,7 +187,7 @@ void StreamServer::startAccept()
         if (!ec)
             handleAccept(std::move(socket));
         else
-            LOG(ERROR, LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
     };
 
     for (auto& acceptor : acceptor_)
@@ -208,13 +208,13 @@ void StreamServer::handleAccept(tcp::socket socket)
         /// experimental: turn on tcp::no_delay
         socket.set_option(tcp::no_delay(true));
 
-        LOG(NOTICE, LOG_TAG) << "StreamServer::NewConnection: " << socket.remote_endpoint().address().to_string() << "\n";
+        LOG(NOTICE).tag(LOG_TAG) << "StreamServer::NewConnection: " << socket.remote_endpoint().address().to_string() << "\n";
         shared_ptr<StreamSession> session = make_shared<StreamSessionTcp>(this, settings_, std::move(socket));
         addSession(session);
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception in StreamServer::handleAccept: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception in StreamServer::handleAccept: " << e.what() << "\n";
     }
     startAccept();
 }
@@ -228,13 +228,13 @@ void StreamServer::start()
         {
             try
             {
-                LOG(INFO, LOG_TAG) << "Creating TCP stream acceptor for address: " << address << ", port: " << settings_.tcp_stream.port << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Creating TCP stream acceptor for address: " << address << ", port: " << settings_.tcp_stream.port << "\n";
                 acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                   tcp::endpoint(boost::asio::ip::make_address(address), settings_.tcp_stream.port)));
             }
             catch (const boost::system::system_error& e)
             {
-                LOG(ERROR, LOG_TAG) << "error creating TCP stream acceptor: " << e.what() << ", code: " << e.code() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "error creating TCP stream acceptor: " << e.what() << ", code: " << e.code() << "\n";
             }
         }
     }

@@ -92,7 +92,7 @@ EXTERN_C const PROPERTYKEY DECLSPEC_SELECTANY PKEY_Device_FriendlyName = {{0xa45
     {                                                                                                                                                          \
         stringstream ss;                                                                                                                                       \
         ss << "HRESULT fault status: " << hex << (hres) << " line " << dec << __LINE__ << "\n";                                                                \
-        LOG(FATAL, LOG_TAG) << ss.str();                                                                                                                       \
+        LOG(FATAL).tag(LOG_TAG) << ss.str();                                                                                                                       \
         throw SnapException(ss.str());                                                                                                                         \
     }
 
@@ -255,7 +255,7 @@ void WASAPIPlayer::worker()
     CHECK_HR(hr);
 
     PWAVEFORMATEX formatEx = (PWAVEFORMATEX)format.blob.pBlobData;
-    LOG(INFO, LOG_TAG) << "Device accepts format: " << formatEx->nSamplesPerSec << ":" << formatEx->wBitsPerSample << ":" << formatEx->nChannels << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Device accepts format: " << formatEx->nSamplesPerSec << ":" << formatEx->wBitsPerSample << ":" << formatEx->nChannels << "\n";
     // Activate the device
     IAudioClientPtr audioClient = nullptr;
     hr = device->Activate(IID_IAudioClient, CLSCTX_SERVER, NULL, (void**)&audioClient);
@@ -294,7 +294,7 @@ void WASAPIPlayer::worker()
     hr = audioClient->GetDevicePeriod(NULL, &hnsRequestedDuration);
     CHECK_HR(hr);
 
-    LOG(INFO, LOG_TAG) << "Initializing WASAPI in " << (settings_.sharing_mode == ClientSettings::SharingMode::shared ? "shared" : "exclusive") << " mode\n";
+    LOG(INFO).tag(LOG_TAG) << "Initializing WASAPI in " << (settings_.sharing_mode == ClientSettings::SharingMode::shared ? "shared" : "exclusive") << " mode\n";
 
     _AUDCLNT_SHAREMODE share_mode = settings_.sharing_mode == ClientSettings::SharingMode::shared ? AUDCLNT_SHAREMODE_SHARED : AUDCLNT_SHAREMODE_EXCLUSIVE;
     DWORD stream_flags = settings_.sharing_mode == ClientSettings::SharingMode::shared
@@ -361,7 +361,7 @@ void WASAPIPlayer::worker()
         if (returnVal != WAIT_OBJECT_0)
         {
             // stop();
-            LOG(INFO, LOG_TAG) << "Got timeout waiting for audio device callback\n";
+            LOG(INFO).tag(LOG_TAG) << "Got timeout waiting for audio device callback\n";
             CHECK_HR(ERROR_TIMEOUT);
 
             hr = audioClient->Stop();
@@ -370,7 +370,7 @@ void WASAPIPlayer::worker()
             CHECK_HR(hr);
 
             while (active_ && !stream_->waitForChunk(std::chrono::milliseconds(100)))
-                LOG(INFO, LOG_TAG) << "Waiting for chunk\n";
+                LOG(INFO).tag(LOG_TAG) << "Waiting for chunk\n";
 
             hr = audioClient->Start();
             CHECK_HR(hr);
@@ -421,7 +421,7 @@ void WASAPIPlayer::worker()
         }
         else
         {
-            LOG(INFO, LOG_TAG) << "Failed to get chunk\n";
+            LOG(INFO).tag(LOG_TAG) << "Failed to get chunk\n";
 
             hr = audioClient->Stop();
             CHECK_HR(hr);
@@ -429,7 +429,7 @@ void WASAPIPlayer::worker()
             CHECK_HR(hr);
 
             while (active_ && !stream_->waitForChunk(std::chrono::milliseconds(100)))
-                LOG(INFO, LOG_TAG) << "Waiting for chunk\n";
+                LOG(INFO).tag(LOG_TAG) << "Waiting for chunk\n";
 
             hr = audioClient->Start();
             CHECK_HR(hr);
@@ -467,11 +467,11 @@ HRESULT STDMETHODCALLTYPE AudioSessionEventListener::OnSimpleVolumeChanged(float
 
     if (NewMute)
     {
-        LOG(DEBUG, LOG_TAG) << ("MUTE\n");
+        LOG(DEBUG).tag(LOG_TAG) << ("MUTE\n");
     }
     else
     {
-        LOG(DEBUG, LOG_TAG) << "Volume = " << (UINT32)(100 * NewVolume + 0.5) << " percent\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Volume = " << (UINT32)(100 * NewVolume + 0.5) << " percent\n";
     }
 
     return S_OK;
@@ -490,7 +490,7 @@ HRESULT STDMETHODCALLTYPE AudioSessionEventListener::OnStateChanged(AudioSession
             pszState = "inactive";
             break;
     }
-    LOG(DEBUG, LOG_TAG) << "New session state = " << pszState << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "New session state = " << pszState << "\n";
 
     return S_OK;
 }
@@ -520,7 +520,7 @@ HRESULT STDMETHODCALLTYPE AudioSessionEventListener::OnSessionDisconnected(Audio
             pszReason = "exclusive-mode override";
             break;
     }
-    LOG(INFO, LOG_TAG) << "Audio session disconnected (reason: " << pszReason << ")";
+    LOG(INFO).tag(LOG_TAG) << "Audio session disconnected (reason: " << pszReason << ")";
 
     return S_OK;
 }
@@ -536,10 +536,10 @@ HRESULT STDMETHODCALLTYPE AudioEndpointVolumeCallback::OnNotify(PAUDIO_VOLUME_NO
 
     if (pNotify->bMuted)
     {
-        LOG(DEBUG, LOG_TAG) << ("MASTER MUTE\n");
+        LOG(DEBUG).tag(LOG_TAG) << ("MASTER MUTE\n");
     }
 
-    LOG(DEBUG, LOG_TAG) << "Volume = " << (UINT32)(100 * pNotify->fMasterVolume + 0.5) << " percent\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Volume = " << (UINT32)(100 * pNotify->fMasterVolume + 0.5) << " percent\n";
 
     volume_ = pNotify->fMasterVolume;
     muted_ = pNotify->bMuted;

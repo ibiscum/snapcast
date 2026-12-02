@@ -44,7 +44,7 @@ ControlSessionTcp::ControlSessionTcp(ControlMessageReceiver* receiver, tcp::sock
 
 ControlSessionTcp::~ControlSessionTcp()
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSessionTcp::~ControlSessionTcp()\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSessionTcp::~ControlSessionTcp()\n";
     stop(); // NOLINT
 }
 
@@ -57,7 +57,7 @@ void ControlSessionTcp::do_read()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while reading from control socket: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while reading from control socket: " << ec.message() << "\n";
             return;
         }
 
@@ -67,7 +67,7 @@ void ControlSessionTcp::do_read()
         {
             if (line.back() == '\r')
                 line.resize(line.size() - 1);
-            // LOG(DEBUG, LOG_TAG) << "received: " << line << "\n";
+            // LOG(DEBUG).tag(LOG_TAG) << "received: " << line << "\n";
             if ((message_receiver_ != nullptr) && !line.empty())
             {
                 message_receiver_->onMessageReceived(shared_from_this(), line, [this](const std::string& response)
@@ -91,15 +91,15 @@ void ControlSessionTcp::start()
 
 void ControlSessionTcp::stop()
 {
-    LOG(DEBUG, LOG_TAG) << "ControlSession::stop\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSession::stop\n";
     boost::system::error_code ec;
     socket_.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
     if (ec)
-        LOG(ERROR, LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
     socket_.close(ec);
     if (ec)
-        LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
-    LOG(DEBUG, LOG_TAG) << "ControlSession ControlSession stopped\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "ControlSession ControlSession stopped\n";
 }
 
 
@@ -110,7 +110,7 @@ void ControlSessionTcp::sendAsync(const std::string& message)
         messages_.emplace_back(message + "\r\n");
         if (messages_.size() > 1)
         {
-            LOG(DEBUG, LOG_TAG) << "TCP session outstanding async_writes: " << messages_.size() << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "TCP session outstanding async_writes: " << messages_.size() << "\n";
             return;
         }
         send_next();
@@ -124,11 +124,11 @@ void ControlSessionTcp::send_next()
         messages_.pop_front();
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while writing to control socket: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while writing to control socket: " << ec.message() << "\n";
         }
         else
         {
-            LOG(TRACE, LOG_TAG) << "Wrote " << length << " bytes to control socket\n";
+            LOG(TRACE).tag(LOG_TAG) << "Wrote " << length << " bytes to control socket\n";
         }
         if (!messages_.empty())
             send_next();

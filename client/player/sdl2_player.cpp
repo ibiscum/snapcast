@@ -41,7 +41,7 @@ static constexpr auto LATENCY = 30ms;
 Sdl2Player::Sdl2Player(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
     : Player(io_context, settings, std::move(stream)), audio_device_(0), initialized_(false)
 {
-    LOG(INFO, LOG_TAG) << "Sdl2Player created\n";
+    LOG(INFO).tag(LOG_TAG) << "Sdl2Player created\n";
 }
 
 
@@ -49,7 +49,7 @@ Sdl2Player::~Sdl2Player()
 {
     stop();
     cleanupAudio();
-    LOG(INFO, LOG_TAG) << "Sdl2Player destroyed\n";
+    LOG(INFO).tag(LOG_TAG) << "Sdl2Player destroyed\n";
 }
 
 
@@ -61,7 +61,7 @@ bool Sdl2Player::needsThread() const
 
 void Sdl2Player::start()
 {
-    LOG(INFO, LOG_TAG) << "Starting SDL2 player\n";
+    LOG(INFO).tag(LOG_TAG) << "Starting SDL2 player\n";
 
     if (!initializeAudio())
         throw SnapException("Failed to initialize SDL2 audio");
@@ -71,30 +71,30 @@ void Sdl2Player::start()
     // Start SDL audio playback
     SDL_PauseAudioDevice(audio_device_, 0);
 
-    LOG(INFO, LOG_TAG) << "SDL2 player started successfully\n";
+    LOG(INFO).tag(LOG_TAG) << "SDL2 player started successfully\n";
 }
 
 
 void Sdl2Player::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stopping SDL2 player\n";
+    LOG(INFO).tag(LOG_TAG) << "Stopping SDL2 player\n";
 
     if (audio_device_ != 0)
         SDL_PauseAudioDevice(audio_device_, 1);
 
     Player::stop();
 
-    LOG(INFO, LOG_TAG) << "SDL2 player stopped\n";
+    LOG(INFO).tag(LOG_TAG) << "SDL2 player stopped\n";
 }
 
 
 bool Sdl2Player::initializeAudio()
 {
-    LOG(INFO, LOG_TAG) << "Initializing SDL audio subsystem\n";
+    LOG(INFO).tag(LOG_TAG) << "Initializing SDL audio subsystem\n";
 
     if (SDL_Init(SDL_INIT_AUDIO) < 0)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to initialize SDL audio: " << SDL_GetError() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to initialize SDL audio: " << SDL_GetError() << "\n";
         return false;
     }
 
@@ -112,7 +112,7 @@ bool Sdl2Player::initializeAudio()
     audio_spec_.callback = audio_callback;
     audio_spec_.userdata = this;
 
-    LOG(INFO, LOG_TAG) << "Audio format: " << format.rate() << "Hz, " << format.channels() << " channels, " << format.bits() << " bits\n";
+    LOG(INFO).tag(LOG_TAG) << "Audio format: " << format.rate() << "Hz, " << format.channels() << " channels, " << format.bits() << " bits\n";
 
     // Open audio device
     SDL_AudioSpec obtained_spec;
@@ -120,12 +120,12 @@ bool Sdl2Player::initializeAudio()
 
     if (audio_device_ == 0)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to open audio device: " << SDL_GetError() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to open audio device: " << SDL_GetError() << "\n";
         SDL_Quit();
         return false;
     }
 
-    LOG(INFO, LOG_TAG) << "Obtained audio format: " << obtained_spec.freq << "Hz, " << (int)obtained_spec.channels << " channels\n";
+    LOG(INFO).tag(LOG_TAG) << "Obtained audio format: " << obtained_spec.freq << "Hz, " << (int)obtained_spec.channels << " channels\n";
 
     // Update our spec with what we actually got
     audio_spec_ = obtained_spec;
@@ -149,7 +149,7 @@ void Sdl2Player::cleanupAudio()
         initialized_ = false;
     }
 
-    LOG(INFO, LOG_TAG) << "SDL audio cleaned up\n";
+    LOG(INFO).tag(LOG_TAG) << "SDL audio cleaned up\n";
 }
 
 
@@ -174,10 +174,10 @@ void Sdl2Player::audioCallback(void* stream, int len)
     auto latency = std::chrono::milliseconds(static_cast<size_t>(audio_spec_.samples / fmt.msRate()));
     latency += LATENCY;
 
-    // LOG(DEBUG, LOG_TAG) << "audioCallback: " << frames << " frames\n";
+    // LOG(DEBUG).tag(LOG_TAG) << "audioCallback: " << frames << " frames\n";
     if (!stream_->getPlayerChunkOrSilence(stream, latency, frames))
     {
-        // LOG(INFO, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(INFO).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {

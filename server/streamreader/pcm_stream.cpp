@@ -66,9 +66,9 @@ PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     sampleFormat_ = SampleFormat(uri_.query[kUriSampleFormat]);
     chunk_ = std::make_unique<msg::PcmChunk>(sampleFormat_, chunk_ms_);
     silent_chunk_ = std::vector<char>(chunk_->payloadSize, 0);
-    LOG(DEBUG, LOG_TAG) << "Chunk duration: " << chunk_->durationMs() << " ms, frames: " << chunk_->getFrameCount() << ", size: " << chunk_->payloadSize
+    LOG(DEBUG).tag(LOG_TAG) << "Chunk duration: " << chunk_->durationMs() << " ms, frames: " << chunk_->getFrameCount() << ", size: " << chunk_->payloadSize
                         << "\n";
-    LOG(INFO, LOG_TAG) << "PcmStream: " << name_ << ", sampleFormat: " << sampleFormat_.toString() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "PcmStream: " << name_ << ", sampleFormat: " << sampleFormat_.toString() << "\n";
 
     if (uri_.query.find(kControlScript) != uri_.query.end())
     {
@@ -91,7 +91,7 @@ PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     }
     int32_t max_amplitude = std::pow(2, sampleFormat_.bits() - 1) - 1;
     silence_threshold_ = max_amplitude * (silence_threshold_percent / 100.);
-    LOG(DEBUG, LOG_TAG) << "Silence threshold percent: " << silence_threshold_percent << ", silence threshold amplitude: " << silence_threshold_ << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Silence threshold percent: " << silence_threshold_percent << ", silence threshold amplitude: " << silence_threshold_ << "\n";
 }
 
 
@@ -99,7 +99,7 @@ PcmStream::~PcmStream()
 {
     stop(); // NOLINT
     property_timer_.cancel();
-    LOG(DEBUG, LOG_TAG) << "PcmStream '" << name_ << "' destroyed\n";
+    LOG(DEBUG).tag(LOG_TAG) << "PcmStream '" << name_ << "' destroyed\n";
 }
 
 
@@ -141,7 +141,7 @@ std::string PcmStream::getCodec() const
 
 void PcmStream::onControlRequest(const jsonrpcpp::Request& request)
 {
-    LOG(INFO, LOG_TAG) << "Request: " << request.method() << ", id: " << request.id() << ", params: " << request.params().to_json() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Request: " << request.method() << ", id: " << request.id() << ", params: " << request.params().to_json() << "\n";
 }
 
 
@@ -154,7 +154,7 @@ void PcmStream::pollProperties()
         {
             stream_ctrl_->command({++req_id_, "Plugin.Stream.Player.GetProperties"}, [this, self](const jsonrpcpp::Response& response)
             {
-                LOG(INFO, LOG_TAG) << "Response for Plugin.Stream.Player.GetProperties: " << response.to_json() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Response for Plugin.Stream.Player.GetProperties: " << response.to_json() << "\n";
                 if (response.error().code() == 0)
                     setProperties(Properties(response.result()));
             });
@@ -168,18 +168,18 @@ void PcmStream::onControlNotification(const jsonrpcpp::Notification& notificatio
 {
     try
     {
-        LOG(DEBUG, LOG_TAG) << "Notification method: " << notification.method() << ", params: " << notification.params().to_json() << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Notification method: " << notification.method() << ", params: " << notification.params().to_json() << "\n";
         if (notification.method() == "Plugin.Stream.Player.Properties")
         {
-            LOG(DEBUG, LOG_TAG) << "Received properties notification\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Received properties notification\n";
             setProperties(Properties(notification.params().to_json()));
         }
         else if (notification.method() == "Plugin.Stream.Ready")
         {
-            LOG(DEBUG, LOG_TAG) << "Plugin is ready\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Plugin is ready\n";
             stream_ctrl_->command({++req_id_, "Plugin.Stream.Player.GetProperties"}, [this, self = shared_from_this()](const jsonrpcpp::Response& response)
             {
-                LOG(INFO, LOG_TAG) << "Response for Plugin.Stream.Player.GetProperties: " << response.to_json() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Response for Plugin.Stream.Player.GetProperties: " << response.to_json() << "\n";
                 if (response.error().code() == 0)
                     setProperties(Properties(response.result()));
             });
@@ -192,14 +192,14 @@ void PcmStream::onControlNotification(const jsonrpcpp::Notification& notificatio
         {
             std::string severity = notification.params().get("severity");
             std::string message = notification.params().get("message");
-            LOG(INFO, LOG_TAG) << "Plugin log - severity: " << severity << ", message: " << message << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Plugin log - severity: " << severity << ", message: " << message << "\n";
         }
         else
-            LOG(WARNING, LOG_TAG) << "Received unknown notification method: '" << notification.method() << "'\n";
+            LOG(WARNING).tag(LOG_TAG) << "Received unknown notification method: '" << notification.method() << "'\n";
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Error while receiving notification: " << e.what() << '\n';
+        LOG(ERROR).tag(LOG_TAG) << "Error while receiving notification: " << e.what() << '\n';
     }
 }
 
@@ -224,13 +224,13 @@ void PcmStream::onControlLog(std::string line)
         severity = AixLog::Severity::error;
     else if ((tmp.find(" fatal") != string::npos) || (tmp.find(" critical") != string::npos))
         severity = AixLog::Severity::fatal;
-    LOG(severity, LOG_TAG) << "Stream: " << getId() << ", message: " << line << "\n";
+    LOG(severity).tag(LOG_TAG) << "Stream: " << getId() << ", message: " << line << "\n";
 }
 
 
 void PcmStream::start()
 {
-    LOG(DEBUG, LOG_TAG) << "Start: " << name_ << ", type: " << uri_.scheme << ", sampleformat: " << sampleFormat_.toString() << ", codec: " << getCodec()
+    LOG(DEBUG).tag(LOG_TAG) << "Start: " << name_ << ", type: " << uri_.scheme << ", sampleformat: " << sampleFormat_.toString() << ", codec: " << getCodec()
                         << "\n";
 
     auto onChunkEncoded = [me = weak_from_this()](const encoder::Encoder& encoder, const std::shared_ptr<msg::PcmChunk>& chunk, double duration)
@@ -269,7 +269,7 @@ void PcmStream::start()
 
 void PcmStream::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stop " << name_ << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Stop " << name_ << "\n";
     active_ = false;
     setState(ReaderState::kIdle);
 }
@@ -321,7 +321,7 @@ void PcmStream::setState(ReaderState newState)
 {
     if (newState != state_)
     {
-        LOG(INFO, LOG_TAG) << "State changed: " << name_ << ", state: " << state_ << " => " << newState << "\n";
+        LOG(INFO).tag(LOG_TAG) << "State changed: " << name_ << ", state: " << state_ << " => " << newState << "\n";
         state_ = newState;
         for (auto* listener : pcmListeners_)
         {
@@ -335,7 +335,7 @@ void PcmStream::setState(ReaderState newState)
 void PcmStream::chunkEncoded(const encoder::Encoder& encoder, const std::shared_ptr<msg::PcmChunk>& chunk, double duration)
 {
     std::ignore = encoder;
-    // LOG(TRACE, LOG_TAG) << "onChunkEncoded: " << getName() << ", duration: " << duration
+    // LOG(TRACE).tag(LOG_TAG) << "onChunkEncoded: " << getName() << ", duration: " << duration
     //                     << " ms, compression ratio: " << 100 - ceil(100 * (chunk->durationMs() / duration)) << "%\n";
     if (duration <= 0)
         return;
@@ -406,7 +406,7 @@ const Properties& PcmStream::getProperties() const
 
 void PcmStream::setShuffle(bool shuffle, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setShuffle: " << shuffle << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setShuffle: " << shuffle << "\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.SetProperty", {"shuffle", shuffle}, std::move(handler));
@@ -415,7 +415,7 @@ void PcmStream::setShuffle(bool shuffle, ResultHandler&& handler)
 
 void PcmStream::setLoopStatus(LoopStatus status, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setLoopStatus: " << status << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setLoopStatus: " << status << "\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.SetProperty", {"loopStatus", to_string(status)}, std::move(handler));
@@ -424,7 +424,7 @@ void PcmStream::setLoopStatus(LoopStatus status, ResultHandler&& handler)
 
 void PcmStream::setVolume(uint16_t volume, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setVolume: " << volume << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setVolume: " << volume << "\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.SetProperty", {"volume", volume}, std::move(handler));
@@ -433,7 +433,7 @@ void PcmStream::setVolume(uint16_t volume, ResultHandler&& handler)
 
 void PcmStream::setMute(bool mute, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setMute: " << mute << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setMute: " << mute << "\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.SetProperty", {"mute", mute}, std::move(handler));
@@ -442,7 +442,7 @@ void PcmStream::setMute(bool mute, ResultHandler&& handler)
 
 void PcmStream::setRate(float rate, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setRate: " << rate << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setRate: " << rate << "\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.SetProperty", {"rate", rate}, std::move(handler));
@@ -451,7 +451,7 @@ void PcmStream::setRate(float rate, ResultHandler&& handler)
 
 void PcmStream::setPosition(std::chrono::milliseconds position, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "setPosition\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setPosition\n";
     if (!properties_.can_seek)
         return handler({ControlErrc::can_seek_is_false});
     json params;
@@ -465,7 +465,7 @@ void PcmStream::setPosition(std::chrono::milliseconds position, ResultHandler&& 
 
 void PcmStream::seek(std::chrono::milliseconds offset, ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "seek\n";
+    LOG(DEBUG).tag(LOG_TAG) << "seek\n";
     if (!properties_.can_seek)
         return handler({ControlErrc::can_seek_is_false});
     json params;
@@ -479,7 +479,7 @@ void PcmStream::seek(std::chrono::milliseconds offset, ResultHandler&& handler)
 
 void PcmStream::next(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "next\n";
+    LOG(DEBUG).tag(LOG_TAG) << "next\n";
     if (!properties_.can_go_next)
         return handler({ControlErrc::can_go_next_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "next"}, std::move(handler));
@@ -488,7 +488,7 @@ void PcmStream::next(ResultHandler&& handler)
 
 void PcmStream::previous(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "previous\n";
+    LOG(DEBUG).tag(LOG_TAG) << "previous\n";
     if (!properties_.can_go_previous)
         return handler({ControlErrc::can_go_previous_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "previous"}, std::move(handler));
@@ -497,7 +497,7 @@ void PcmStream::previous(ResultHandler&& handler)
 
 void PcmStream::pause(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "pause\n";
+    LOG(DEBUG).tag(LOG_TAG) << "pause\n";
     if (!properties_.can_pause)
         return handler({ControlErrc::can_pause_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "pause"}, std::move(handler));
@@ -506,7 +506,7 @@ void PcmStream::pause(ResultHandler&& handler)
 
 void PcmStream::playPause(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "playPause\n";
+    LOG(DEBUG).tag(LOG_TAG) << "playPause\n";
     if (!properties_.can_pause)
         return handler({ControlErrc::can_play_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "playPause"}, std::move(handler));
@@ -515,7 +515,7 @@ void PcmStream::playPause(ResultHandler&& handler)
 
 void PcmStream::stop(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "stop\n";
+    LOG(DEBUG).tag(LOG_TAG) << "stop\n";
     if (!properties_.can_control)
         return handler({ControlErrc::can_control_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "stop"}, std::move(handler));
@@ -524,7 +524,7 @@ void PcmStream::stop(ResultHandler&& handler)
 
 void PcmStream::play(ResultHandler&& handler)
 {
-    LOG(DEBUG, LOG_TAG) << "play\n";
+    LOG(DEBUG).tag(LOG_TAG) << "play\n";
     if (!properties_.can_play)
         return handler({ControlErrc::can_play_is_false});
     sendRequest("Plugin.Stream.Player.Control", {"command", "play"}, std::move(handler));
@@ -588,13 +588,13 @@ void PcmStream::setProperties(const Properties& properties)
 
     if (props == properties_)
     {
-        LOG(DEBUG, LOG_TAG) << "setProperties: Properties did not change\n";
+        LOG(DEBUG).tag(LOG_TAG) << "setProperties: Properties did not change\n";
         return;
     }
 
     properties_ = std::move(props);
 
-    LOG(DEBUG, LOG_TAG) << "setProperties, stream: " << getId() << ", properties: " << properties_.toJson() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "setProperties, stream: " << getId() << ", properties: " << properties_.toJson() << "\n";
 
     // Trigger a stream update
     for (auto* listener : pcmListeners_)

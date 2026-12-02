@@ -339,6 +339,8 @@ else()
 endif()
 
 find_package(nlohmann_json 3.11.3 REQUIRED)
+find_package(spdlog REQUIRED)
+find_package(fmt REQUIRED)
 
 if(BUILD_WITH_SSL)
   if(ANDROID)

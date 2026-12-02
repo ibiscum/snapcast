@@ -43,7 +43,7 @@ void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
+        LOG(ERROR).tag(LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
     }
 }
 
@@ -62,7 +62,7 @@ void addTag(json& j, const std::string& tag, const std::optional<T>& source)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "failed to add tag: '" << tag << "': " << e.what() << '\n';
+        LOG(ERROR).tag(LOG_TAG) << "failed to add tag: '" << tag << "': " << e.what() << '\n';
     }
 }
 } // namespace
@@ -173,7 +173,7 @@ void Metadata::fromJson(const json& j)
     for (const auto& element : j.items())
     {
         if (supported_tags.find(element.key()) == supported_tags.end())
-            LOG(WARNING, LOG_TAG) << "Tag not supported: " << element.key() << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Tag not supported: " << element.key() << "\n";
     }
 
     readTag(j, "trackId", track_id);

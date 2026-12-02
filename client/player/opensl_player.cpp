@@ -76,7 +76,7 @@ void OpenslPlayer::playerCallback(SLAndroidSimpleBufferQueueItf bq)
 {
     if (bq != bqPlayerBufferQueue)
     {
-        LOG(ERROR, LOG_TAG) << "Wrong bq!\n";
+        LOG(ERROR).tag(LOG_TAG) << "Wrong bq!\n";
         return;
     }
 
@@ -86,7 +86,7 @@ void OpenslPlayer::playerCallback(SLAndroidSimpleBufferQueueItf bq)
     chronos::usec delay(ms_ * 1000);
     if (!pubStream_->getPlayerChunkOrSilence(buffer[curBuffer], delay, frames_))
     {
-        // LOG(INFO, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(INFO).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {
@@ -171,7 +171,7 @@ void OpenslPlayer::initOpensl()
     if (active_)
         return;
 
-    LOG(INFO, LOG_TAG) << "Init start\n";
+    LOG(INFO).tag(LOG_TAG) << "Init start\n";
 
     const SampleFormat& format = stream_->getFormat();
 
@@ -179,7 +179,7 @@ void OpenslPlayer::initOpensl()
     frames_ = format.rate() / (1000 / ms_); // * format.channels(); // 1920; // 48000 * 2 / 50  // => 50ms
 
     buff_size = frames_ * format.frameSize() /* 2 -> sample size */;
-    LOG(INFO, LOG_TAG) << "frames: " << frames_ << ", channels: " << format.channels() << ", rate: " << format.rate() << ", buff: " << buff_size << "\n";
+    LOG(INFO).tag(LOG_TAG) << "frames: " << frames_ << ", channels: " << format.channels() << ", rate: " << format.rate() << ", buff: " << buff_size << "\n";
 
     SLresult result;
     // create engine
@@ -315,7 +315,7 @@ void OpenslPlayer::initOpensl()
     result = (*bqPlayerBufferQueue)->Enqueue(bqPlayerBufferQueue, buffer[curBuffer], sizeof(buffer[curBuffer]));
     throwUnsuccess(kPhaseInit, "PlayerBufferQueue::Enqueue", result);
     curBuffer ^= 1;
-    LOG(INFO, LOG_TAG) << "Init done\n";
+    LOG(INFO).tag(LOG_TAG) << "Init done\n";
 }
 
 
@@ -324,17 +324,17 @@ void OpenslPlayer::uninitOpensl()
     //	if (!active_)
     //		return;
 
-    LOG(INFO, LOG_TAG) << "uninitOpensl\n";
+    LOG(INFO).tag(LOG_TAG) << "uninitOpensl\n";
     SLresult result;
-    LOG(INFO, LOG_TAG) << "OpenSLWrap_Shutdown - stopping playback\n";
+    LOG(INFO).tag(LOG_TAG) << "OpenSLWrap_Shutdown - stopping playback\n";
     if (bqPlayerPlay != nullptr)
     {
         result = (*bqPlayerPlay)->SetPlayState(bqPlayerPlay, SL_PLAYSTATE_STOPPED);
         if (SL_RESULT_SUCCESS != result)
-            LOG(ERROR, LOG_TAG) << "SetPlayState failed\n";
+            LOG(ERROR).tag(LOG_TAG) << "SetPlayState failed\n";
     }
 
-    LOG(INFO, LOG_TAG) << "OpenSLWrap_Shutdown - deleting player object\n";
+    LOG(INFO).tag(LOG_TAG) << "OpenSLWrap_Shutdown - deleting player object\n";
 
     if (bqPlayerObject != nullptr)
     {
@@ -345,7 +345,7 @@ void OpenslPlayer::uninitOpensl()
         bqPlayerVolume = nullptr;
     }
 
-    LOG(INFO, LOG_TAG) << "OpenSLWrap_Shutdown - deleting mix object\n";
+    LOG(INFO).tag(LOG_TAG) << "OpenSLWrap_Shutdown - deleting mix object\n";
 
     if (outputMixObject != nullptr)
     {
@@ -353,7 +353,7 @@ void OpenslPlayer::uninitOpensl()
         outputMixObject = nullptr;
     }
 
-    LOG(INFO, LOG_TAG) << "OpenSLWrap_Shutdown - deleting engine object\n";
+    LOG(INFO).tag(LOG_TAG) << "OpenSLWrap_Shutdown - deleting engine object\n";
 
     if (engineObject != nullptr)
     {
@@ -368,7 +368,7 @@ void OpenslPlayer::uninitOpensl()
     delete[] buffer[1];
     buffer[1] = nullptr;
 
-    LOG(INFO, LOG_TAG) << "OpenSLWrap_Shutdown - finished\n";
+    LOG(INFO).tag(LOG_TAG) << "OpenSLWrap_Shutdown - finished\n";
     active_ = false;
 }
 

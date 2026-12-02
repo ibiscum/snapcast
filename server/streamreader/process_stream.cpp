@@ -46,7 +46,7 @@ ProcessStream::ProcessStream(PcmStream::Listener* pcmListener, boost::asio::io_c
 {
     params_ = uri_.getQuery("params");
     wd_timeout_sec_ = cpt::stoul(uri_.getQuery("wd_timeout", "0"));
-    LOG(DEBUG, LOG_TAG) << "Watchdog timeout: " << wd_timeout_sec_ << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Watchdog timeout: " << wd_timeout_sec_ << "\n";
     logStderr_ = (uri_.getQuery("log_stderr", "false") == "true");
 
     if (source == Source::rpc)
@@ -110,7 +110,7 @@ void ProcessStream::connect()
     if (!active_)
         return;
     initExeAndPath(uri_.path);
-    LOG(DEBUG, LOG_TAG) << "Launching: '" << path_ + exe_ << "', with params: '" << params_ << "', in path: '" << path_ << "'\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Launching: '" << path_ + exe_ << "', with params: '" << params_ << "', in path: '" << path_ << "'\n";
 
     pipe_stdout_ = bp::pipe();
     // could use bp::async_pipe, but this is broken in boost 1.72:
@@ -159,7 +159,7 @@ void ProcessStream::onStderrMsg(const std::string& line)
 {
     if (logStderr_)
     {
-        LOG(INFO, LOG_TAG) << "(" << getName() << ") " << line << "\n";
+        LOG(INFO).tag(LOG_TAG) << "(" << getName() << ") " << line << "\n";
     }
 }
 
@@ -172,7 +172,7 @@ void ProcessStream::stderrReadLine()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
             return;
         }
 
@@ -195,7 +195,7 @@ void ProcessStream::stderrReadLine()
 
 void ProcessStream::onTimeout(std::chrono::milliseconds ms)
 {
-    LOG(ERROR, LOG_TAG) << "Watchdog timeout: " << ms.count() / 1000 << "s\n";
+    LOG(ERROR).tag(LOG_TAG) << "Watchdog timeout: " << ms.count() / 1000 << "s\n";
     if (process_)
         ::kill(-process_.native_handle(), SIGINT);
 }

@@ -85,7 +85,7 @@ FilePlayer::FilePlayer(boost::asio::io_context& io_context, const ClientSettings
 
 FilePlayer::~FilePlayer()
 {
-    LOG(DEBUG, LOG_TAG) << "Destructor\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Destructor\n";
     stop(); // NOLINT
 }
 
@@ -105,7 +105,7 @@ void FilePlayer::requestAudio()
 
     if (!stream_->getPlayerChunkOrSilence(buffer_.data(), 10ms, numFrames))
     {
-        // LOG(INFO, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(INFO).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {
@@ -148,7 +148,7 @@ void FilePlayer::start()
 
 void FilePlayer::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stop\n";
+    LOG(INFO).tag(LOG_TAG) << "Stop\n";
     timer_.cancel();
 }
 

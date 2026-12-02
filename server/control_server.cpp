@@ -58,7 +58,7 @@ ControlServer::ControlServer(boost::asio::io_context& io_context, const ServerSe
         {
             ssl_context_.set_password_callback([pw = ssl.key_password](size_t max_length, boost::asio::ssl::context_base::password_purpose purpose) -> string
             {
-                LOG(DEBUG, LOG_TAG) << "getPassword, purpose: " << purpose << ", max length: " << max_length << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "getPassword, purpose: " << purpose << ", max length: " << max_length << "\n";
                 return pw;
             });
         }
@@ -79,10 +79,10 @@ ControlServer::ControlServer(boost::asio::io_context& io_context, const ServerSe
             boost::system::error_code ec;
             ssl_context_.set_default_verify_paths(ec);
             if (ec.failed())
-                LOG(WARNING, LOG_TAG) << "Failed to load system certificates: " << ec << "\n";
+                LOG(WARNING).tag(LOG_TAG) << "Failed to load system certificates: " << ec << "\n";
             for (const auto& cert_path : settings_.ssl.client_certs)
             {
-                LOG(DEBUG, LOG_TAG) << "Loading client certificate: " << cert_path << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "Loading client certificate: " << cert_path << "\n";
                 ssl_context_.load_verify_file(cert_path.string(), ec);
                 if (ec.failed())
                     throw SnapException("Failed to load client certificate: " + cert_path.string() + ": " + ec.message());
@@ -102,7 +102,7 @@ ControlServer::ControlServer(boost::asio::io_context& io_context, const ServerSe
                 std::array<char, 256> subject_name;
                 X509* cert = X509_STORE_CTX_get_current_cert(ctx.native_handle());
                 X509_NAME_oneline(X509_get_subject_name(cert), subject_name.data(), subject_name.size());
-                LOG(INFO, LOG_TAG) << "Verifying cert: '" << subject_name.data() << "', pre verified: " << preverified << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Verifying cert: '" << subject_name.data() << "', pre verified: " << preverified << "\n";
 
                 return preverified;
             });
@@ -125,7 +125,7 @@ void ControlServer::cleanup()
     auto count = distance(new_end, sessions_.end());
     if (count > 0)
     {
-        LOG(INFO, LOG_TAG) << "Removing " << count << " inactive session(s), active sessions: " << sessions_.size() - count << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Removing " << count << " inactive session(s), active sessions: " << sessions_.size() - count << "\n";
         sessions_.erase(new_end, sessions_.end());
     }
 }
@@ -148,7 +148,7 @@ void ControlServer::send(const std::string& message, const ControlSession* exclu
 
 void ControlServer::onMessageReceived(std::shared_ptr<ControlSession> session, const std::string& message, const ResponseHandler& response_handler)
 {
-    // LOG(DEBUG, LOG_TAG) << "received: \"" << message << "\"\n";
+    // LOG(DEBUG).tag(LOG_TAG) << "received: \"" << message << "\"\n";
     if (controlMessageReceiver_ != nullptr)
         controlMessageReceiver_->onMessageReceived(std::move(session), message, response_handler);
 }
@@ -183,7 +183,7 @@ void ControlServer::startAccept()
             setsockopt(socket.native_handle(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
             //	socket->set_option(boost::asio::ip::tcp::no_delay(false));
             auto port = socket.local_endpoint().port();
-            LOG(NOTICE, LOG_TAG) << "New connection from: " << socket.remote_endpoint().address().to_string() << ", port: " << port << "\n";
+            LOG(NOTICE).tag(LOG_TAG) << "New connection from: " << socket.remote_endpoint().address().to_string() << ", port: " << port << "\n";
 
             if (port == settings_.tcp_control.port)
             {
@@ -204,13 +204,13 @@ void ControlServer::startAccept()
 #endif
             else
             {
-                LOG(ERROR, LOG_TAG) << "Port unknown, should not listen on this port?!?\n";
+                LOG(ERROR).tag(LOG_TAG) << "Port unknown, should not listen on this port?!?\n";
             }
 
             startAccept();
         }
         else
-            LOG(ERROR, LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
     };
 
     for (auto& acceptor : acceptor_)
@@ -226,13 +226,13 @@ void ControlServer::start()
         {
             try
             {
-                LOG(INFO, LOG_TAG) << "Creating TCP control acceptor for address: " << address << ", port: " << settings_.tcp_control.port << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Creating TCP control acceptor for address: " << address << ", port: " << settings_.tcp_control.port << "\n";
                 acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                   tcp::endpoint(boost::asio::ip::make_address(address), settings_.tcp_control.port)));
             }
             catch (const boost::system::system_error& e)
             {
-                LOG(ERROR, LOG_TAG) << "error creating TCP control acceptor: " << e.what() << ", code: " << e.code() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "error creating TCP control acceptor: " << e.what() << ", code: " << e.code() << "\n";
             }
         }
     }
@@ -244,13 +244,13 @@ void ControlServer::start()
             {
                 try
                 {
-                    LOG(INFO, LOG_TAG) << "Creating HTTP acceptor for address: " << address << ", port: " << settings_.http.port << "\n";
+                    LOG(INFO).tag(LOG_TAG) << "Creating HTTP acceptor for address: " << address << ", port: " << settings_.http.port << "\n";
                     acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                       tcp::endpoint(boost::asio::ip::make_address(address), settings_.http.port)));
                 }
                 catch (const boost::system::system_error& e)
                 {
-                    LOG(ERROR, LOG_TAG) << "error creating HTTP acceptor: " << e.what() << ", code: " << e.code() << "\n";
+                    LOG(ERROR).tag(LOG_TAG) << "error creating HTTP acceptor: " << e.what() << ", code: " << e.code() << "\n";
                 }
             }
         }
@@ -261,13 +261,13 @@ void ControlServer::start()
             {
                 try
                 {
-                    LOG(INFO, LOG_TAG) << "Creating HTTPS acceptor for address: " << address << ", port: " << settings_.http.ssl_port << "\n";
+                    LOG(INFO).tag(LOG_TAG) << "Creating HTTPS acceptor for address: " << address << ", port: " << settings_.http.ssl_port << "\n";
                     acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                       tcp::endpoint(boost::asio::ip::make_address(address), settings_.http.ssl_port)));
                 }
                 catch (const boost::system::system_error& e)
                 {
-                    LOG(ERROR, LOG_TAG) << "error creating HTTP acceptor: " << e.what() << ", code: " << e.code() << "\n";
+                    LOG(ERROR).tag(LOG_TAG) << "error creating HTTP acceptor: " << e.what() << ", code: " << e.code() << "\n";
                 }
             }
         }

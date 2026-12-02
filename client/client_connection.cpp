@@ -147,24 +147,24 @@ void ClientConnection::connect(const ResultHandler& handler)
     if (!server_.uri.port.has_value())
     {
         uint16_t default_port = 1704;
-        LOG(WARNING, LOG_TAG) << "Port not configured, using default port: " << default_port << "\n";
+        LOG(WARNING).tag(LOG_TAG) << "Port not configured, using default port: " << default_port << "\n";
         server_.uri.port = default_port;
     }
-    LOG(INFO, LOG_TAG) << "Resolving host IP for: " << server_.uri.host << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Resolving host IP for: " << server_.uri.host << "\n";
     auto iterator = resolver_.resolve(server_.uri.host, cpt::to_string(server_.uri.port.value()), boost::asio::ip::resolver_query_base::numeric_service, ec);
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to resolve host '" << server_.uri.host << "', error: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to resolve host '" << server_.uri.host << "', error: " << ec.message() << "\n";
         handler(ec);
         return;
     }
 
     for (const auto& iter : iterator)
-        LOG(DEBUG, LOG_TAG) << "Resolved IP: " << iter.endpoint().address().to_string() << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Resolved IP: " << iter.endpoint().address().to_string() << "\n";
 
     for (const auto& iter : iterator)
     {
-        LOG(INFO, LOG_TAG) << "Connecting to host: " << iter.endpoint() << ", port: " << server_.uri.port.value() << ", protocol: " << server_.uri.scheme
+        LOG(INFO).tag(LOG_TAG) << "Connecting to host: " << iter.endpoint() << ", port: " << server_.uri.port.value() << ", protocol: " << server_.uri.scheme
                            << "\n";
         ec = doConnect(iter.endpoint());
         if (!ec || (ec == boost::system::errc::interrupted))
@@ -176,11 +176,11 @@ void ClientConnection::connect(const ResultHandler& handler)
 
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to connect to host '" << server_.uri.host << "', error: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to connect to host '" << server_.uri.host << "', error: " << ec.message() << "\n";
         disconnect();
     }
     else
-        LOG(NOTICE, LOG_TAG) << "Connected to " << server_.uri.host << "\n";
+        LOG(NOTICE).tag(LOG_TAG) << "Connected to " << server_.uri.host << "\n";
 
     handler(ec);
 
@@ -188,7 +188,7 @@ void ClientConnection::connect(const ResultHandler& handler)
     resolver_.async_resolve(query, host_, cpt::to_string(port_), [this, handler](const boost::system::error_code& ec, tcp::resolver::results_type results) {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Failed to resolve host '" << host_ << "', error: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to resolve host '" << host_ << "', error: " << ec.message() << "\n";
             handler(ec);
             return;
         }
@@ -197,12 +197,12 @@ void ClientConnection::connect(const ResultHandler& handler)
         socket_.async_connect(*results, [this, handler](const boost::system::error_code& ec) {
             if (ec)
             {
-                LOG(ERROR, LOG_TAG) << "Failed to connect to host '" << host_ << "', error: " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Failed to connect to host '" << host_ << "', error: " << ec.message() << "\n";
                 handler(ec);
                 return;
             }
 
-            LOG(NOTICE, LOG_TAG) << "Connected to " << socket_.remote_endpoint().address().to_string() << "\n";
+            LOG(NOTICE).tag(LOG_TAG) << "Connected to " << socket_.remote_endpoint().address().to_string() << "\n";
             handler(ec);
             getNextMessage();
         });
@@ -224,9 +224,9 @@ void ClientConnection::sendNext()
     {
         streambuf_.consume(length);
         if (ec)
-            LOG(ERROR, LOG_TAG) << "Failed to send message, error: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to send message, error: " << ec.message() << "\n";
         else
-            LOG(TRACE, LOG_TAG) << "Wrote " << length << " bytes to socket\n";
+            LOG(TRACE).tag(LOG_TAG) << "Wrote " << length << " bytes to socket\n";
 
         messages_.pop_front();
         if (handler)
@@ -245,7 +245,7 @@ void ClientConnection::send(const msg::message_ptr& message, const ResultHandler
         messages_.emplace_back(message, handler);
         if (messages_.size() > 1)
         {
-            LOG(DEBUG, LOG_TAG) << "outstanding async_write\n";
+            LOG(DEBUG).tag(LOG_TAG) << "outstanding async_write\n";
             return;
         }
         sendNext();
@@ -343,22 +343,22 @@ ClientConnectionTcp::~ClientConnectionTcp()
 
 void ClientConnectionTcp::disconnect()
 {
-    LOG(DEBUG, LOG_TAG) << "Disconnecting\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnecting\n";
     if (!socket_.is_open())
     {
-        LOG(DEBUG, LOG_TAG) << "Not connected\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Not connected\n";
         return;
     }
     boost::system::error_code ec;
     socket_.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
     if (ec)
-        LOG(ERROR, LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
     socket_.close(ec);
     if (ec)
-        LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
 
     cancelRequests();
-    LOG(DEBUG, LOG_TAG) << "Disconnected\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnected\n";
 }
 
 
@@ -372,7 +372,7 @@ std::string ClientConnectionTcp::getMacAddress()
 #endif
     if (mac.empty())
         mac = "00:00:00:00:00:00";
-    LOG(INFO, LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << socket_.native_handle() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << socket_.native_handle() << "\n";
     return mac;
 }
 
@@ -383,7 +383,7 @@ void ClientConnectionTcp::getNextMessage(const MessageHandler<msg::BaseMessage>&
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error reading message header of length " << length << ": " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error reading message header of length " << length << ": " << ec.message() << "\n";
             if (handler)
                 handler(ec, nullptr);
             return;
@@ -392,18 +392,18 @@ void ClientConnectionTcp::getNextMessage(const MessageHandler<msg::BaseMessage>&
         base_message_.deserialize(buffer_.data());
         tv t;
         base_message_.received = t;
-        // LOG(TRACE, LOG_TAG) << "getNextMessage: " << base_message_.type << ", size: " << base_message_.size << ", id: " <<
+        // LOG(TRACE).tag(LOG_TAG) << "getNextMessage: " << base_message_.type << ", size: " << base_message_.size << ", id: " <<
         // base_message_.id << ", refers: " << base_message_.refersTo << "\n";
         if (base_message_.type > message_type::kLast)
         {
-            LOG(ERROR, LOG_TAG) << "unknown message type received: " << base_message_.type << ", size: " << base_message_.size << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "unknown message type received: " << base_message_.type << ", size: " << base_message_.size << "\n";
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
             return;
         }
         else if (base_message_.size > msg::max_size)
         {
-            LOG(ERROR, LOG_TAG) << "received message of type " << base_message_.type << " to large: " << base_message_.size << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "received message of type " << base_message_.type << " to large: " << base_message_.size << "\n";
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
             return;
@@ -417,7 +417,7 @@ void ClientConnectionTcp::getNextMessage(const MessageHandler<msg::BaseMessage>&
         {
             if (ec)
             {
-                LOG(ERROR, LOG_TAG) << "Error reading message body of length " << length << ": " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Error reading message body of length " << length << ": " << ec.message() << "\n";
                 if (handler)
                     handler(ec, nullptr);
                 return;
@@ -425,7 +425,7 @@ void ClientConnectionTcp::getNextMessage(const MessageHandler<msg::BaseMessage>&
 
             auto response = msg::factory::createMessage(base_message_, buffer_.data());
             if (!response)
-                LOG(WARNING, LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
+                LOG(WARNING).tag(LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
 
             messageReceived(std::move(response), handler);
         });
@@ -478,13 +478,13 @@ tcp_websocket& ClientConnectionWs::getWs()
 
 void ClientConnectionWs::disconnect()
 {
-    LOG(DEBUG, LOG_TAG) << "Disconnecting\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnecting\n";
     boost::system::error_code ec;
 
     if (getWs().is_open())
         getWs().close(websocket::close_code::normal, ec);
     // if (ec)
-    //     LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    //     LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
     if (getWs().next_layer().is_open())
     {
         getWs().next_layer().shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
@@ -493,7 +493,7 @@ void ClientConnectionWs::disconnect()
 
     cancelRequests();
     tcp_ws_ = std::nullopt;
-    LOG(DEBUG, LOG_TAG) << "Disconnected\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnected\n";
 }
 
 
@@ -507,7 +507,7 @@ std::string ClientConnectionWs::getMacAddress()
 #endif
     if (mac.empty())
         mac = "00:00:00:00:00:00";
-    LOG(INFO, LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << getWs().next_layer().native_handle() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << getWs().next_layer().native_handle() << "\n";
     return mac;
 }
 
@@ -517,7 +517,7 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
     getWs().async_read(buffer_, [this, handler](beast::error_code ec, std::size_t bytes_transferred) mutable
     {
         tv now;
-        LOG(TRACE, LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
+        LOG(TRACE).tag(LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
 
         // This indicates that the session was closed
         if (ec == websocket::error::closed)
@@ -529,7 +529,7 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
 
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
             if (handler)
                 handler(ec, nullptr);
             return;
@@ -537,7 +537,7 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
 
         if (bytes_transferred < base_msg_size_)
         {
-            LOG(ERROR, LOG_TAG) << "Received short websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Received short websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
             buffer_.consume(bytes_transferred);
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
@@ -547,7 +547,7 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
         auto* data = boost::asio::buffer_cast<const char*>(buffer_.data());
         if (!data)
         {
-            LOG(ERROR, LOG_TAG) << "Failed to get websocket payload buffer\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to get websocket payload buffer\n";
             buffer_.consume(bytes_transferred);
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
@@ -559,7 +559,7 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
         const auto expected_size = base_msg_size_ + static_cast<size_t>(base_message_.size);
         if (base_message_.type > message_type::kLast || base_message_.size > msg::max_size || expected_size != bytes_transferred)
         {
-            LOG(ERROR, LOG_TAG) << "Invalid websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
+            LOG(ERROR).tag(LOG_TAG) << "Invalid websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
                                 << ", bytes=" << bytes_transferred << ", expected=" << expected_size << "\n";
             buffer_.consume(bytes_transferred);
             if (handler)
@@ -570,9 +570,9 @@ void ClientConnectionWs::getNextMessage(const MessageHandler<msg::BaseMessage>& 
         auto response = msg::factory::createMessage(base_message_, const_cast<char*>(data + base_msg_size_));
         buffer_.consume(bytes_transferred);
         if (!response)
-            LOG(WARNING, LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
         else
-            LOG(TRACE, LOG_TAG) << "getNextMessage: " << response->type << ", size: " << response->size << ", id: " << response->id
+            LOG(TRACE).tag(LOG_TAG) << "getNextMessage: " << response->type << ", size: " << response->size << ", id: " << response->id
                                 << ", refers: " << response->refersTo << "\n";
 
         messageReceived(std::move(response), handler);
@@ -644,7 +644,7 @@ ssl_websocket& ClientConnectionWss::getWs()
             std::array<char, 256> subject_name;
             X509* cert = X509_STORE_CTX_get_current_cert(ctx.native_handle());
             X509_NAME_oneline(X509_get_subject_name(cert), subject_name.data(), static_cast<int>(subject_name.size()));
-            LOG(INFO, LOG_TAG) << "Verifying cert: '" << subject_name.data() << "', pre verified: " << preverified << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Verifying cert: '" << subject_name.data() << "', pre verified: " << preverified << "\n";
 
             return preverified;
         });
@@ -661,13 +661,13 @@ ClientConnectionWss::~ClientConnectionWss()
 
 void ClientConnectionWss::disconnect()
 {
-    LOG(DEBUG, LOG_TAG) << "Disconnecting\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnecting\n";
     boost::system::error_code ec;
 
     if (getWs().is_open())
         getWs().close(websocket::close_code::normal, ec);
     // if (ec)
-    //     LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    //     LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
     if (getWs().next_layer().lowest_layer().is_open())
     {
         getWs().next_layer().lowest_layer().shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
@@ -676,7 +676,7 @@ void ClientConnectionWss::disconnect()
 
     cancelRequests();
     ssl_ws_ = std::nullopt;
-    LOG(DEBUG, LOG_TAG) << "Disconnected\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Disconnected\n";
 }
 
 
@@ -690,7 +690,7 @@ std::string ClientConnectionWss::getMacAddress()
 #endif
     if (mac.empty())
         mac = "00:00:00:00:00:00";
-    LOG(INFO, LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << getWs().next_layer().lowest_layer().native_handle() << "\n";
+    LOG(INFO).tag(LOG_TAG) << "My MAC: \"" << mac << "\", socket: " << getWs().next_layer().lowest_layer().native_handle() << "\n";
     return mac;
 }
 
@@ -700,7 +700,7 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
     getWs().async_read(buffer_, [this, handler](beast::error_code ec, std::size_t bytes_transferred) mutable
     {
         tv now;
-        LOG(TRACE, LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
+        LOG(TRACE).tag(LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
 
         // This indicates that the session was closed
         if (ec == websocket::error::closed)
@@ -712,7 +712,7 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
 
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
             if (handler)
                 handler(ec, nullptr);
             return;
@@ -720,7 +720,7 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
 
         if (bytes_transferred < base_msg_size_)
         {
-            LOG(ERROR, LOG_TAG) << "Received short secure websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Received short secure websocket message: " << bytes_transferred << " bytes, expected at least " << base_msg_size_ << "\n";
             buffer_.consume(bytes_transferred);
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
@@ -730,7 +730,7 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
         auto* data = boost::asio::buffer_cast<const char*>(buffer_.data());
         if (!data)
         {
-            LOG(ERROR, LOG_TAG) << "Failed to get secure websocket payload buffer\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to get secure websocket payload buffer\n";
             buffer_.consume(bytes_transferred);
             if (handler)
                 handler(boost::asio::error::invalid_argument, nullptr);
@@ -742,7 +742,7 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
         const auto expected_size = base_msg_size_ + static_cast<size_t>(base_message_.size);
         if (base_message_.type > message_type::kLast || base_message_.size > msg::max_size || expected_size != bytes_transferred)
         {
-            LOG(ERROR, LOG_TAG) << "Invalid secure websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
+            LOG(ERROR).tag(LOG_TAG) << "Invalid secure websocket message received: type=" << base_message_.type << ", payload=" << base_message_.size
                                 << ", bytes=" << bytes_transferred << ", expected=" << expected_size << "\n";
             buffer_.consume(bytes_transferred);
             if (handler)
@@ -753,9 +753,9 @@ void ClientConnectionWss::getNextMessage(const MessageHandler<msg::BaseMessage>&
         auto response = msg::factory::createMessage(base_message_, const_cast<char*>(data + base_msg_size_));
         buffer_.consume(bytes_transferred);
         if (!response)
-            LOG(WARNING, LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Failed to deserialize message of type: " << base_message_.type << "\n";
         else
-            LOG(TRACE, LOG_TAG) << "getNextMessage: " << response->type << ", size: " << response->size << ", id: " << response->id
+            LOG(TRACE).tag(LOG_TAG) << "getNextMessage: " << response->type << ", size: " << response->size << ", id: " << response->id
                                 << ", refers: " << response->refersTo << "\n";
 
         messageReceived(std::move(response), handler);
@@ -780,7 +780,7 @@ boost::system::error_code ClientConnectionWss::doConnect(boost::asio::ip::basic_
     // Set SNI Hostname (many hosts need this to handshake successfully)
     if (!SSL_set_tlsext_host_name(getWs().next_layer().native_handle(), server_.uri.host.c_str()))
     {
-        LOG(ERROR, LOG_TAG) << "Failed to set SNI Hostname\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to set SNI Hostname\n";
         return {static_cast<int>(::ERR_get_error()), boost::asio::error::get_ssl_category()};
     }
 

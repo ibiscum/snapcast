@@ -71,7 +71,7 @@ void StreamSession::sendNext()
             messages_.pop_front();
             if (ec)
             {
-                LOG(ERROR, LOG_TAG) << "StreamSession write error (msg length: " << length << "): " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "StreamSession write error (msg length: " << length << "): " << ec.message() << "\n";
                 messageReceiver_->onDisconnect(this);
                 return;
             }
@@ -103,7 +103,7 @@ void StreamSession::send(shared_const_buffer const_buf, WriteHandler&& handler)
 
         if (messages_.size() > 1)
         {
-            LOG(TRACE, LOG_TAG) << "outstanding async_write\n";
+            LOG(TRACE).tag(LOG_TAG) << "outstanding async_write\n";
             return;
         }
         sendNext();

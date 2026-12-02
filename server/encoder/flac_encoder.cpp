@@ -89,7 +89,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
 
     int samples = chunk.getSampleCount();
     int frames = chunk.getFrameCount();
-    // LOG(TRACE, LOG_TAG) << "payload: " << chunk.payloadSize << "\tframes: " << frames << "\tsamples: " << samples
+    // LOG(TRACE).tag(LOG_TAG) << "payload: " << chunk.payloadSize << "\tframes: " << frames << "\tsamples: " << samples
     //                     << "\tduration: " << chunk.duration<chronos::msec>().count() << ", format: " << chunk.format.toString() << "\n";
 
     if (samples > 0 && pcmBufferSize_ < samples)
@@ -140,7 +140,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
     if (encodedSamples_ > 0)
     {
         double resMs = static_cast<double>(encodedSamples_) / sampleFormat_.msRate();
-        //		LOG(INFO, LOG_TAG) << "encoded: " << chunk->payloadSize << "\tframes: " << encodedSamples_ << "\tres: " << resMs << "\n";
+        //		LOG(INFO).tag(LOG_TAG) << "encoded: " << chunk->payloadSize << "\tframes: " << encodedSamples_ << "\tres: " << resMs << "\n";
         encodedSamples_ = 0;
         encoded_callback_(*this, flacChunk_, resMs);
         flacChunk_ = make_shared<msg::PcmChunk>(chunk.format, 0);
@@ -152,7 +152,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
 FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEncoder* /*encoder*/, const FLAC__byte* buffer, size_t bytes, unsigned samples,
                                                            unsigned current_frame)
 {
-    //	LOG(INFO, LOG_TAG) << "write_callback: " << bytes << ", " << samples << ", " << current_frame << "\n";
+    //	LOG(INFO).tag(LOG_TAG) << "write_callback: " << bytes << ", " << samples << ", " << current_frame << "\n";
     if ((current_frame == 0) && (bytes > 0) && (samples == 0))
     {
         headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize + bytes));
@@ -196,7 +196,7 @@ void FlacEncoder::initEncoder()
         throw SnapException("compression level has to be between 0 and 8");
     }
 
-    LOG(INFO, LOG_TAG) << "Init - compression level: " << compression_level << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Init - compression level: " << compression_level << "\n";
 
     FLAC__bool ok = 1;
     FLAC__StreamEncoderInitStatus init_status;

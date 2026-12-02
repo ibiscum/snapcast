@@ -100,10 +100,10 @@ Controller::Controller(boost::asio::io_context& io_context, const ClientSettings
         boost::system::error_code ec;
         if (settings.server.server_certificate.has_value())
         {
-            LOG(DEBUG, LOG_TAG) << "Loading server certificate\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Loading server certificate\n";
             ssl_context_.set_default_verify_paths(ec);
             if (ec.failed())
-                LOG(WARNING, LOG_TAG) << "Failed to load system certificates: " << ec << "\n";
+                LOG(WARNING).tag(LOG_TAG) << "Failed to load system certificates: " << ec << "\n";
             if (!settings.server.server_certificate->empty())
             {
                 ssl_context_.load_verify_file(settings.server.server_certificate.value().string(), ec);
@@ -119,15 +119,15 @@ Controller::Controller(boost::asio::io_context& io_context, const ClientSettings
                 ssl_context_.set_password_callback(
                     [pw = settings.server.key_password](size_t max_length, boost::asio::ssl::context_base::password_purpose purpose) -> string
                 {
-                    LOG(DEBUG, LOG_TAG) << "getPassword, purpose: " << purpose << ", max length: " << max_length << "\n";
+                    LOG(DEBUG).tag(LOG_TAG) << "getPassword, purpose: " << purpose << ", max length: " << max_length << "\n";
                     return pw;
                 });
             }
-            LOG(DEBUG, LOG_TAG) << "Loading certificate file: " << settings.server.certificate << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Loading certificate file: " << settings.server.certificate << "\n";
             ssl_context_.use_certificate_chain_file(settings.server.certificate.string(), ec);
             if (ec.failed())
                 throw SnapException("Failed to load certificate: " + settings.server.certificate.string() + ": " + ec.message());
-            LOG(DEBUG, LOG_TAG) << "Loading certificate key file: " << settings.server.certificate_key << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Loading certificate key file: " << settings.server.certificate_key << "\n";
             ssl_context_.use_private_key_file(settings.server.certificate_key.string(), boost::asio::ssl::context::pem, ec);
             if (ec.failed())
                 throw SnapException("Failed to load private key file: " + settings.server.certificate_key.string() + ": " + ec.message());
@@ -187,7 +187,7 @@ void Controller::getNextMessage()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error receiving next message: " << ec << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error receiving next message: " << ec << "\n";
             reconnect();
             return;
         }
@@ -205,10 +205,10 @@ void Controller::getNextMessage()
                 // boost::asio::post(io_context_, [this, response = std::move(response)]() mutable {
                 auto pcmChunk = msg::message_cast<msg::PcmChunk>(std::move(response));
                 pcmChunk->format = sampleFormat_;
-                // LOG(TRACE, LOG_TAG) << "chunk: " << pcmChunk->payloadSize << ", sampleFormat: " << sampleFormat_.toString() << "\n";
+                // LOG(TRACE).tag(LOG_TAG) << "chunk: " << pcmChunk->payloadSize << ", sampleFormat: " << sampleFormat_.toString() << "\n";
                 if (decoder_->decode(pcmChunk.get()))
                 {
-                    // LOG(TRACE, LOG_TAG) << ", decoded: " << pcmChunk->payloadSize << ", Duration: " << pcmChunk->durationMs() << ", sec: " <<
+                    // LOG(TRACE).tag(LOG_TAG) << ", decoded: " << pcmChunk->payloadSize << ", Duration: " << pcmChunk->durationMs() << ", sec: " <<
                     // pcmChunk->timestamp.sec << ", usec: " << pcmChunk->timestamp.usec / 1000 << ", type: " << pcmChunk->type << "\n";
                     stream_->addChunk(std::move(pcmChunk));
                 }
@@ -218,7 +218,7 @@ void Controller::getNextMessage()
         else if (response->type == message_type::kServerSettings)
         {
             serverSettings_ = msg::message_cast<msg::ServerSettings>(std::move(response));
-            LOG(INFO, LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
+            LOG(INFO).tag(LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
                                << ", volume: " << serverSettings_->getVolume() << ", muted: " << serverSettings_->isMuted() << "\n";
             if (stream_ && player_)
             {
@@ -256,7 +256,7 @@ void Controller::getNextMessage()
                 throw SnapException("codec not supported: \"" + headerChunk_->codec + "\"");
 
             sampleFormat_ = decoder_->setHeader(headerChunk_.get());
-            LOG(INFO, LOG_TAG) << "Codec: " << headerChunk_->codec << ", sampleformat: " << sampleFormat_.toString() << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Codec: " << headerChunk_->codec << ", sampleformat: " << sampleFormat_.toString() << "\n";
 
             stream_ = make_shared<Stream>(sampleFormat_, settings_.player.sample_format);
             stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
@@ -338,7 +338,7 @@ void Controller::getNextMessage()
                     {
                         if (ec)
                         {
-                            LOG(ERROR, LOG_TAG) << "Failed to send client info, error: " << ec.message() << "\n";
+                            LOG(ERROR).tag(LOG_TAG) << "Failed to send client info, error: " << ec.message() << "\n";
                             reconnect();
                             return;
                         }
@@ -356,11 +356,11 @@ void Controller::getNextMessage()
         else if (response->type == message_type::kError)
         {
             auto error = msg::message_cast<msg::Error>(std::move(response));
-            LOG(ERROR, LOG_TAG) << "Received error: " << error->error << ", message: " << error->message << ", code: " << error->code << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Received error: " << error->error << ", message: " << error->message << ", code: " << error->code << "\n";
         }
         else
         {
-            LOG(WARNING, LOG_TAG) << "Unexpected message received, type: " << response->type << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Unexpected message received, type: " << response->type << "\n";
         }
         getNextMessage();
     });
@@ -375,7 +375,7 @@ void Controller::sendTimeSyncMessage(int quick_syncs)
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Time sync request failed: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Time sync request failed: " << ec.message() << "\n";
             reconnect();
             return;
         }
@@ -388,7 +388,7 @@ void Controller::sendTimeSyncMessage(int quick_syncs)
         if (quick_syncs > 0)
         {
             if (--quick_syncs == 0)
-                LOG(INFO, LOG_TAG) << "diff to server [ms]: "
+                LOG(INFO).tag(LOG_TAG) << "diff to server [ms]: "
                                    << static_cast<float>(TimeProvider::getInstance().getDiffToServer<chronos::usec>().count()) / 1000.f << "\n";
             next = 100us;
         }
@@ -422,7 +422,7 @@ void Controller::browseMdns(const MdnsHandler& handler)
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Exception: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Exception: " << e.what() << "\n";
     }
 
     timer_.expires_after(500ms);
@@ -464,13 +464,13 @@ void Controller::start()
         {
             if (ec)
             {
-                LOG(ERROR, LOG_TAG) << "Failed to browse MDNS, error: " << ec.message() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Failed to browse MDNS, error: " << ec.message() << "\n";
             }
             else
             {
                 settings_.server.uri.host = host;
                 settings_.server.uri.port = port;
-                LOG(INFO, LOG_TAG) << "Found server " << settings_.server.uri.host << ":" << settings_.server.uri.port.value() << "\n";
+                LOG(INFO).tag(LOG_TAG) << "Found server " << settings_.server.uri.host << ":" << settings_.server.uri.port.value() << "\n";
                 connect();
             }
         });
@@ -484,13 +484,13 @@ void Controller::start()
 
 // void Controller::stop()
 // {
-//     LOG(DEBUG, LOG_TAG) << "Stopping\n";
+//     LOG(DEBUG).tag(LOG_TAG) << "Stopping\n";
 //     timer_.cancel();
 // }
 
 void Controller::reconnect()
 {
-    LOG(INFO, LOG_TAG) << "Reconnecting\n";
+    LOG(INFO).tag(LOG_TAG) << "Reconnecting\n";
     timer_.cancel();
     clientConnection_->disconnect();
     player_.reset();
@@ -512,7 +512,7 @@ void Controller::worker()
     {
         if (!ec)
         {
-            // LOG(INFO, LOG_TAG) << "Connected!\n";
+            // LOG(INFO).tag(LOG_TAG) << "Connected!\n";
             string macAddress = clientConnection_->getMacAddress();
             if (settings_.host_id.empty())
                 settings_.host_id = ::getHostId(macAddress);
@@ -529,7 +529,7 @@ void Controller::worker()
             {
                 if (ec)
                 {
-                    LOG(ERROR, LOG_TAG) << "Failed to send hello request, error: " << ec.message() << "\n";
+                    LOG(ERROR).tag(LOG_TAG) << "Failed to send hello request, error: " << ec.message() << "\n";
                     reconnect();
                     return;
                 }
@@ -538,20 +538,20 @@ void Controller::worker()
                     if (response->type == message_type::kError)
                     {
                         auto error_msg = msg::message_cast<msg::Error>(std::move(response));
-                        LOG(ERROR, LOG_TAG) << "Received error response to hello request: " << error_msg->error << ", code: " << error_msg->code
+                        LOG(ERROR).tag(LOG_TAG) << "Received error response to hello request: " << error_msg->error << ", code: " << error_msg->code
                                             << ", message: " << error_msg->message << "\n";
                         // reconnect();
                         return;
                     }
                     else if (response->type != message_type::kServerSettings)
                     {
-                        LOG(ERROR, LOG_TAG) << "Received unexpected message type as response to hello request: " << response->type << "\n";
+                        LOG(ERROR).tag(LOG_TAG) << "Received unexpected message type as response to hello request: " << response->type << "\n";
                         reconnect();
                         return;
                     }
 
                     serverSettings_ = msg::message_cast<msg::ServerSettings>(std::move(response));
-                    LOG(INFO, LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
+                    LOG(INFO).tag(LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
                                        << ", volume: " << serverSettings_->getVolume() << ", muted: " << serverSettings_->isMuted() << "\n";
 
                     // Do initial time sync with the server
@@ -561,7 +561,7 @@ void Controller::worker()
         }
         else
         {
-            LOG(ERROR, LOG_TAG) << "Error: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error: " << ec.message() << "\n";
             reconnect();
         }
     });

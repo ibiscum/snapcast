@@ -620,7 +620,7 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
     checkParams(request, {"id", "command"});
 
     std::ignore = authinfo;
-    LOG(INFO, LOG_TAG) << "Stream.Control id: " << request->params().get<std::string>("id") << ", command: " << request->params().get("command")
+    LOG(INFO).tag(LOG_TAG) << "Stream.Control id: " << request->params().get<std::string>("id") << ", command: " << request->params().get("command")
                        << ", params: " << (request->params().has("params") ? request->params().get("params") : "") << "\n";
 
     // Find stream
@@ -633,14 +633,14 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
         auto log_level = AixLog::Severity::debug;
         if (ec)
             log_level = AixLog::Severity::error;
-        LOG(log_level, LOG_TAG) << "Response to '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
+        LOG(log_level).tag(LOG_TAG) << "Response to '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
                                 << ", category: " << ec.category().name() << "\n";
         std::shared_ptr<jsonrpcpp::Response> response;
         if (ec)
             response = std::make_shared<jsonrpcpp::Response>(request->id(), jsonrpcpp::Error(ec.detailed_message(), ec.value()));
         else
             response = std::make_shared<jsonrpcpp::Response>(request->id(), "ok");
-        // LOG(DEBUG, LOG_TAG) << response->to_json().dump() << "\n";
+        // LOG(DEBUG).tag(LOG_TAG) << response->to_json().dump() << "\n";
         on_response(std::move(response), nullptr);
     };
 
@@ -702,7 +702,7 @@ void StreamSetPropertyRequest::execute(const jsonrpcpp::request_ptr& request, Au
 {
     checkParams(request, {"property", "value", "id"});
 
-    LOG(INFO, LOG_TAG) << "Stream.SetProperty id: " << request->params().get<std::string>("id") << ", property: " << request->params().get("property")
+    LOG(INFO).tag(LOG_TAG) << "Stream.SetProperty id: " << request->params().get<std::string>("id") << ", property: " << request->params().get("property")
                        << ", value: " << request->params().get("value") << "\n";
 
     std::ignore = authinfo;
@@ -712,11 +712,11 @@ void StreamSetPropertyRequest::execute(const jsonrpcpp::request_ptr& request, Au
 
     auto name = request->params().get<std::string>("property");
     auto value = request->params().get("value");
-    LOG(INFO, LOG_TAG) << "Stream '" << streamId << "' set property: " << name << " = " << value << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Stream '" << streamId << "' set property: " << name << " = " << value << "\n";
 
     auto handle_response = [request, on_response](const std::string& command, const snapcast::ErrorCode& ec)
     {
-        LOG(ERROR, LOG_TAG) << "Result for '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
+        LOG(ERROR).tag(LOG_TAG) << "Result for '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
                             << ", category: " << ec.category().name() << "\n";
         std::shared_ptr<jsonrpcpp::Response> response;
         if (ec)
@@ -794,12 +794,12 @@ void StreamAddRequest::execute(const jsonrpcpp::request_ptr& request, AuthInfo& 
         if (!std::filesystem::exists(abs_script.value()))
             throw jsonrpcpp::InvalidParamsException("controlscript '" + abs_script->native() + "' does not exist");
         parsed_uri.query["controlscript"] = abs_script.value();
-        LOG(DEBUG, LOG_TAG) << "Raw stream uri: " << stream_uri << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Raw stream uri: " << stream_uri << "\n";
         stream_uri = parsed_uri.toString();
     }
 
     std::ignore = authinfo;
-    LOG(INFO, LOG_TAG) << "Stream.AddStream(" << stream_uri << ")\n";
+    LOG(INFO).tag(LOG_TAG) << "Stream.AddStream(" << stream_uri << ")\n";
 
     // Add stream
     PcmStreamPtr stream = getStreamManager().addStream(stream_uri, PcmStream::Source::rpc);
@@ -839,7 +839,7 @@ void StreamRemoveRequest::execute(const jsonrpcpp::request_ptr& request, AuthInf
     checkParams(request, {"id"});
 
     std::ignore = authinfo;
-    LOG(INFO, LOG_TAG) << "Stream.RemoveStream(" << request->params().get("id") << ")\n";
+    LOG(INFO).tag(LOG_TAG) << "Stream.RemoveStream(" << request->params().get("id") << ")\n";
 
     // Find stream
     std::string streamId = getStreamId(request);
@@ -1000,20 +1000,20 @@ void ServerAuthenticateRequest::execute(const jsonrpcpp::request_ptr& request, A
     auto scheme = request->params().get<std::string>("scheme");
     auto param = request->params().get<std::string>("param");
     // TODO: don't log passwords
-    LOG(INFO, LOG_TAG) << "Authorization scheme: " << scheme << ", param: " << param << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization scheme: " << scheme << ", param: " << param << "\n";
     auto ec = authinfo.authenticate(scheme, param);
 
     std::shared_ptr<jsonrpcpp::Response> response;
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "Auth error: " << ec.detailed_message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Auth error: " << ec.detailed_message() << "\n";
         response = std::make_shared<jsonrpcpp::Response>(request->id(), jsonrpcpp::Error(ec.detailed_message(), ec.value()));
     }
     else
     {
         response = std::make_shared<jsonrpcpp::Response>(request->id(), "ok");
     }
-    // LOG(DEBUG, LOG_TAG) << response->to_json().dump() << "\n";
+    // LOG(DEBUG).tag(LOG_TAG) << response->to_json().dump() << "\n";
 
     on_response(std::move(response), nullptr);
 }
@@ -1041,7 +1041,7 @@ void ServerGetTokenRequest::execute(const jsonrpcpp::request_ptr& request, AuthI
 
     auto username = request->params().get<std::string>("username");
     auto password = request->params().get<std::string>("password");
-    LOG(INFO, LOG_TAG) << "GetToken username: " << username << ", password: " << password << "\n";
+    LOG(INFO).tag(LOG_TAG) << "GetToken username: " << username << ", password: " << password << "\n";
     auto token = authinfo.getToken(username, password);
 
     std::shared_ptr<jsonrpcpp::Response> response;
@@ -1055,7 +1055,7 @@ void ServerGetTokenRequest::execute(const jsonrpcpp::request_ptr& request, AuthI
         result["token"] = token.takeValue();
         response = std::make_shared<jsonrpcpp::Response>(*request, result);
     }
-    // LOG(DEBUG, LOG_TAG) << response->to_json().dump() << "\n";
+    // LOG(DEBUG).tag(LOG_TAG) << response->to_json().dump() << "\n";
 
     on_response(std::move(response), nullptr);
 }

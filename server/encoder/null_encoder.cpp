@@ -45,7 +45,7 @@ void NullEncoder::encode(const msg::PcmChunk& chunk)
 
 void NullEncoder::initEncoder()
 {
-    LOG(INFO, LOG_TAG) << "Init\n";
+    LOG(INFO).tag(LOG_TAG) << "Init\n";
 }
 
 

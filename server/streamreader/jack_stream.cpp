@@ -115,7 +115,7 @@ void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Per
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
         }
         else
         {
@@ -154,14 +154,14 @@ JackStream::JackStream(PcmStream::Listener* pcmListener, boost::asio::io_context
             throw SnapException("JackStreams only support 16, 24 and 32 bit sample formats");
     }
 
-    jack_set_error_function([](const char* msg) { LOG(ERROR, LOG_TAG) << "Jack Error: " << msg << "\n"; });
-    jack_set_info_function([](const char* msg) { LOG(DEBUG, LOG_TAG) << msg << "\n"; });
+    jack_set_error_function([](const char* msg) { LOG(ERROR).tag(LOG_TAG) << "Jack Error: " << msg << "\n"; });
+    jack_set_info_function([](const char* msg) { LOG(DEBUG).tag(LOG_TAG) << msg << "\n"; });
 }
 
 
 void JackStream::start()
 {
-    LOG(TRACE, LOG_TAG) << "JackStream::start()\n";
+    LOG(TRACE).tag(LOG_TAG) << "JackStream::start()\n";
 
     // Need to start immediately, otherwise client will fail
     // due to a zero-length pcm header message
@@ -175,7 +175,7 @@ void JackStream::start()
 
 void JackStream::stop()
 {
-    LOG(TRACE, LOG_TAG) << "JackStream::stop()\n";
+    LOG(TRACE).tag(LOG_TAG) << "JackStream::stop()\n";
 
     PcmStream::stop();
     closeJackConnection();
@@ -192,14 +192,14 @@ void JackStream::tryConnect()
     {
         if (!openJackConnection())
         {
-            LOG(WARNING, LOG_TAG) << "Jack connection failed, trying again in 5 seconds\n";
+            LOG(WARNING).tag(LOG_TAG) << "Jack connection failed, trying again in 5 seconds\n";
             wait(read_timer_, 5s, [this] { tryConnect(); });
             return;
         }
 
         if (!createJackPorts())
         {
-            LOG(ERROR, LOG_TAG) << "Failed to create Jack ports, trying again in 5 seconds\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to create Jack ports, trying again in 5 seconds\n";
             closeJackConnection();
             wait(read_timer_, 5s, [this] { tryConnect(); });
             return;
@@ -212,7 +212,7 @@ void JackStream::tryConnect()
     }
     catch (exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Error during Jack connection: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error during Jack connection: " << e.what() << "\n";
         stop();
     }
 }
@@ -229,7 +229,7 @@ bool JackStream::openJackConnection()
         return false;
     }
 
-    LOG(INFO, LOG_TAG) << "Connected Jack client " << jack_get_client_name(client_) << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Connected Jack client " << jack_get_client_name(client_) << "\n";
 
     jack_nframes_t jack_sample_rate = jack_get_sample_rate(client_);
     if (jack_sample_rate != sampleFormat_.rate())
@@ -247,7 +247,7 @@ bool JackStream::openJackConnection()
     int err = jack_activate(client_);
     if (err)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to activate Jack client " << name_ << ": " << err << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to activate Jack client " << name_ << ": " << err << "\n";
         closeJackConnection();
         return false;
     }
@@ -272,7 +272,7 @@ bool JackStream::createJackPorts()
         jack_port_t* port = jack_port_register(client_, portName.c_str(), JACK_DEFAULT_AUDIO_TYPE, JackPortIsInput, 0);
         if (port == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << name_ << ": failed to register port " << portName << "\n";
+            LOG(ERROR).tag(LOG_TAG) << name_ << ": failed to register port " << portName << "\n";
             return false;
         }
         ports_.push_back(port);
@@ -295,7 +295,7 @@ int JackStream::readJackBuffers(jack_nframes_t nframes)
     // resize chunk payload buffer to match the Jack buffer size, if required
     if (chunk_->getFrameCount() != nframes)
     {
-        LOG(TRACE, LOG_TAG) << "Resizing chunk to " << nframes << " frames\n";
+        LOG(TRACE).tag(LOG_TAG) << "Resizing chunk to " << nframes << " frames\n";
         chunk_->setFrameCount(nframes);
         silent_chunk_ = std::vector<char>(chunk_->payloadSize, 0);
     }
@@ -316,7 +316,7 @@ int JackStream::readJackBuffers(jack_nframes_t nframes)
 
         if (buf == nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "Unable to get Jack port buffer!\n";
+            LOG(ERROR).tag(LOG_TAG) << "Unable to get Jack port buffer!\n";
             return -1;
         }
 
@@ -358,7 +358,7 @@ void JackStream::closeJackConnection()
         return;
     }
 
-    LOG(INFO, LOG_TAG) << "Closing Jack connection for " << name_ << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Closing Jack connection for " << name_ << "\n";
 
     ports_.clear();
 
@@ -414,7 +414,7 @@ void JackStream::autoConnectPorts()
             int err = jack_connect(client_, portNames[nameIdx], localPortName);
             if (err != 0)
             {
-                LOG(ERROR, LOG_TAG) << "Unable to autoconnect " << localPortName << " to " << portNames[nameIdx] << "(Error: " << err << ")\n";
+                LOG(ERROR).tag(LOG_TAG) << "Unable to autoconnect " << localPortName << " to " << portNames[nameIdx] << "(Error: " << err << ")\n";
             }
         }
         portIdx++;
@@ -426,7 +426,7 @@ void JackStream::autoConnectPorts()
 
 void JackStream::onJackShutdown()
 {
-    LOG(ERROR, LOG_TAG) << "Jack has shut down, trying to connect again!\n";
+    LOG(ERROR).tag(LOG_TAG) << "Jack has shut down, trying to connect again!\n";
     ports_.clear();
     client_ = nullptr;
     wait(read_timer_, 1000ms, [this] { tryConnect(); });

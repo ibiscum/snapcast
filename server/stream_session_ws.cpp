@@ -36,7 +36,7 @@ static constexpr auto LOG_TAG = "StreamSessionWS";
 StreamSessionWebsocket::StreamSessionWebsocket(StreamMessageReceiver* receiver, const ServerSettings& server_settings, ssl_websocket&& ssl_ws)
     : StreamSession(ssl_ws.get_executor(), server_settings, receiver), ssl_ws_(std::move(ssl_ws)), is_ssl_(true)
 {
-    LOG(DEBUG, LOG_TAG) << "StreamSessionWS, mode: ssl\n";
+    LOG(DEBUG).tag(LOG_TAG) << "StreamSessionWS, mode: ssl\n";
 }
 #endif
 
@@ -46,13 +46,13 @@ StreamSessionWebsocket::StreamSessionWebsocket(StreamMessageReceiver* receiver, 
 #ifndef HAS_OPENSSL
     std::ignore = is_ssl_;
 #endif
-    LOG(DEBUG, LOG_TAG) << "StreamSessionWS, mode: tcp\n";
+    LOG(DEBUG).tag(LOG_TAG) << "StreamSessionWS, mode: tcp\n";
 }
 
 
 StreamSessionWebsocket::~StreamSessionWebsocket()
 {
-    LOG(DEBUG, LOG_TAG) << "~StreamSessionWS\n";
+    LOG(DEBUG).tag(LOG_TAG) << "~StreamSessionWS\n";
     stop(); // NOLINT
 }
 
@@ -60,7 +60,7 @@ StreamSessionWebsocket::~StreamSessionWebsocket()
 void StreamSessionWebsocket::start()
 {
     // Read a message
-    LOG(DEBUG, LOG_TAG) << "start\n";
+    LOG(DEBUG).tag(LOG_TAG) << "start\n";
 #ifdef HAS_OPENSSL
     if (is_ssl_)
     {
@@ -77,7 +77,7 @@ void StreamSessionWebsocket::start()
 
 void StreamSessionWebsocket::stop()
 {
-    LOG(DEBUG, LOG_TAG) << "stop\n";
+    LOG(DEBUG).tag(LOG_TAG) << "stop\n";
     boost::beast::error_code ec;
 #ifdef HAS_OPENSSL
     if (is_ssl_)
@@ -107,8 +107,8 @@ void StreamSessionWebsocket::stop()
         }
     }
     if (ec)
-        LOG(ERROR, LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
-    LOG(DEBUG, LOG_TAG) << "stopped\n";
+        LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "stopped\n";
 }
 
 
@@ -136,7 +136,7 @@ std::string StreamSessionWebsocket::getIP()
 
 void StreamSessionWebsocket::sendAsync(const shared_const_buffer& buffer, WriteHandler&& handler)
 {
-    LOG(TRACE, LOG_TAG) << "sendAsync: " << buffer.message().type << "\n";
+    LOG(TRACE).tag(LOG_TAG) << "sendAsync: " << buffer.message().type << "\n";
 #ifdef HAS_OPENSSL
     if (is_ssl_)
     {
@@ -179,7 +179,7 @@ void StreamSessionWebsocket::do_read_ws()
 void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_transferred)
 {
     tv now;
-    LOG(DEBUG, LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
 
     // This indicates that the session was closed
     if (ec == websocket::error::closed)
@@ -190,14 +190,14 @@ void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_
 
     if (ec)
     {
-        LOG(ERROR, LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
         messageReceiver_->onDisconnect(this);
         return;
     }
 
     auto* data = static_cast<char*>(ws_buffer_.data().data());
     baseMessage_.deserialize(data);
-    LOG(DEBUG, LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
+    LOG(DEBUG).tag(LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
                         << ", refers: " << baseMessage_.refersTo << "\n";
 
     baseMessage_.received = now;

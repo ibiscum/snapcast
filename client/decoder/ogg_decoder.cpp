@@ -88,7 +88,7 @@ bool OggDecoder::decode(msg::PcmChunk* chunk)
         if (result < 0)
         {
             /* missing or corrupt data at this page position */
-            LOG(ERROR, LOG_TAG) << "Corrupt or missing data in bitstream; continuing...\n";
+            LOG(ERROR).tag(LOG_TAG) << "Corrupt or missing data in bitstream; continuing...\n";
             continue;
         }
 
@@ -264,11 +264,11 @@ SampleFormat OggDecoder::setHeader(msg::CodecHeader* chunk)
         std::string comment(*ptr);
         if (comment.find("SAMPLE_FORMAT=") == 0)
             sampleFormat_.setFormat(comment.substr(comment.find('=') + 1));
-        LOG(INFO, LOG_TAG) << "comment: " << comment << "\n";
+        LOG(INFO).tag(LOG_TAG) << "comment: " << comment << "\n";
         ++ptr;
     }
 
-    LOG(INFO, LOG_TAG) << "Encoded by: " << vc.vendor << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Encoded by: " << vc.vendor << "\n";
 
     headerInitialized_ = true;
     return sampleFormat_;

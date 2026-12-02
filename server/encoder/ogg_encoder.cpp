@@ -75,7 +75,7 @@ std::string OggEncoder::name() const
 void OggEncoder::encode(const msg::PcmChunk& chunk)
 {
     double res = 0;
-    // LOG(TRACE, LOG_TAG) << "payload: " << chunk->payloadSize << "\tframes: " << chunk->getFrameCount() << "\tduration: " <<
+    // LOG(TRACE).tag(LOG_TAG) << "payload: " << chunk->payloadSize << "\tframes: " << chunk->getFrameCount() << "\tduration: " <<
     // chunk->duration<chronos::msec>().count()
     // << "\n";
     int frames = chunk.getFrameCount();
@@ -151,7 +151,7 @@ void OggEncoder::encode(const msg::PcmChunk& chunk)
     if (res > 0)
     {
         res /= sampleFormat_.msRate();
-        // LOG(INFO, LOG_TAG) << "res: " << res << "\n";
+        // LOG(INFO).tag(LOG_TAG) << "res: " << res << "\n";
         lastGranulepos_ = os_.granulepos;
         // make oggChunk smaller
         oggChunk->payload = static_cast<char*>(realloc(oggChunk->payload, pos));
@@ -184,7 +184,7 @@ void OggEncoder::initEncoder()
         throw SnapException("compression level has to be between -0.1 and 1.0");
     }
 
-    LOG(INFO, LOG_TAG) << "Init - quality: " << quality << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Init - quality: " << quality << "\n";
 
     /********** Encode setup ************/
     vorbis_info_init(&vi_);
@@ -271,7 +271,7 @@ void OggEncoder::initEncoder()
             break;
         headerChunk_->payloadSize += og_.header_len + og_.body_len;
         headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
-        LOG(DEBUG, LOG_TAG) << "HeadLen: " << og_.header_len << ", bodyLen: " << og_.body_len << ", result: " << result << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "HeadLen: " << og_.header_len << ", bodyLen: " << og_.body_len << ", result: " << result << "\n";
         memcpy(headerChunk_->payload + pos, og_.header, og_.header_len);
         pos += og_.header_len;
         memcpy(headerChunk_->payload + pos, og_.body, og_.body_len);

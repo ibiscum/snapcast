@@ -100,7 +100,7 @@ void AsioStream<ReadStream>::wait(Timer& timer, const std::chrono::duration<Rep,
     {
         if (ec)
         {
-            LOG(ERROR, "AsioStream") << "Error during async wait: " << ec.message() << "\n";
+            LOG(ERROR).tag("AsioStream") << "Error during async wait: " << ec.message() << "\n";
         }
         else
         {
@@ -115,7 +115,7 @@ AsioStream<ReadStream>::AsioStream(PcmStream::Listener* pcmListener, boost::asio
                                    PcmStream::Source source)
     : PcmStream(pcmListener, ioc, server_settings, uri, source), read_timer_(strand_), state_timer_(strand_)
 {
-    LOG(DEBUG, "AsioStream") << "Stream: '" << getName() << "', Chunk duration: " << chunk_->durationMs() << " ms, frames: " << chunk_->getFrameCount()
+    LOG(DEBUG).tag("AsioStream") << "Stream: '" << getName() << "', Chunk duration: " << chunk_->durationMs() << " ms, frames: " << chunk_->getFrameCount()
                              << ", size: " << chunk_->payloadSize << "\n";
 
     idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(uri_.getQuery("idle_threshold", "100")), 10));
@@ -140,7 +140,7 @@ void AsioStream<ReadStream>::check_state(const std::chrono::steady_clock::durati
     {
         if (!ec)
         {
-            LOG(INFO, "AsioStream") << "No data since " << std::chrono::duration_cast<std::chrono::milliseconds>(duration).count() << " ms in stream '"
+            LOG(INFO).tag("AsioStream") << "No data since " << std::chrono::duration_cast<std::chrono::milliseconds>(duration).count() << " ms in stream '"
                                     << getName() << "', switching to idle\n";
             setState(ReaderState::kIdle);
         }
@@ -197,7 +197,7 @@ void AsioStream<ReadStream>::do_read()
         {
             if (lastException_ != ec.message())
             {
-                LOG(ERROR, "AsioStream") << "Error reading message in stream '" << getName() << "': " << ec.message() << ", length: " << length
+                LOG(ERROR).tag("AsioStream") << "Error reading message in stream '" << getName() << "': " << ec.message() << ", length: " << length
                                          << ", ec: " << ec << "\n";
                 lastException_ = ec.message();
             }
@@ -224,7 +224,7 @@ void AsioStream<ReadStream>::do_read()
             setState(ReaderState::kPlaying);
         }
 
-        // LOG(DEBUG, "AsioStream") << "Read: " << length << " bytes\n";
+        // LOG(DEBUG).tag("AsioStream") << "Read: " << length << " bytes\n";
         // First read after connect. Set the initial read timestamp
         // the timestamp will be incremented after encoding,
         // since we do not know how much the encoder actually encoded
@@ -235,7 +235,7 @@ void AsioStream<ReadStream>::do_read()
         //     auto stream2systime_diff = now - tvEncodedChunk_;
         //     if (stream2systime_diff > chronos::sec(5) + chronos::msec(chunk_ms_))
         //     {
-        //         LOG(WARNING, "AsioStream") << "Stream and system time out of sync: "
+        //         LOG(WARNING).tag("AsioStream") << "Stream and system time out of sync: "
         //                                    << std::chrono::duration_cast<std::chrono::microseconds>(stream2systime_diff).count() / 1000.
         //                                    << " ms, resetting stream time.\n";
         //         first_ = true;
@@ -260,7 +260,7 @@ void AsioStream<ReadStream>::do_read()
             {
                 if (ec)
                 {
-                    LOG(ERROR, "AsioStream") << "Error during async wait in stream '" << getName() << "': " << ec.message() << "\n";
+                    LOG(ERROR).tag("AsioStream") << "Error during async wait in stream '" << getName() << "': " << ec.message() << "\n";
                 }
                 else
                 {

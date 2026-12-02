@@ -161,16 +161,16 @@ PulsePlayer::PulsePlayer(boost::asio::io_context& io_context, const ClientSettin
     for (const auto& property : properties_)
     {
         if (!property.second.empty())
-            LOG(INFO, LOG_TAG) << "Setting property \"" << property.first << "\" to \"" << property.second << "\"\n";
+            LOG(INFO).tag(LOG_TAG) << "Setting property \"" << property.first << "\" to \"" << property.second << "\"\n";
     }
 
-    LOG(INFO, LOG_TAG) << "Using buffer_time: " << latency_.count() / 1000 << " ms, server: " << server_.value_or("default") << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Using buffer_time: " << latency_.count() / 1000 << " ms, server: " << server_.value_or("default") << "\n";
 }
 
 
 PulsePlayer::~PulsePlayer()
 {
-    LOG(DEBUG, LOG_TAG) << "Destructor\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Destructor\n";
     stop(); // NOLINT
 }
 
@@ -190,12 +190,12 @@ void PulsePlayer::worker()
         while (active_ && !stream_->waitForChunk(100ms))
         {
             static utils::logging::TimeConditional cond(2s);
-            LOG(DEBUG, LOG_TAG) << cond << "Waiting for a chunk to become available before reconnecting\n";
+            LOG(DEBUG).tag(LOG_TAG) << cond << "Waiting for a chunk to become available before reconnecting\n";
         }
 
         while (active_)
         {
-            LOG(INFO, LOG_TAG) << "Chunk available, reconnecting to pulse\n";
+            LOG(INFO).tag(LOG_TAG) << "Chunk available, reconnecting to pulse\n";
             try
             {
                 connect();
@@ -203,7 +203,7 @@ void PulsePlayer::worker()
             }
             catch (const std::exception& e)
             {
-                LOG(ERROR, LOG_TAG) << "Exception while connecting to pulse: " << e.what() << "\n";
+                LOG(ERROR).tag(LOG_TAG) << "Exception while connecting to pulse: " << e.what() << "\n";
                 disconnect();
                 chronos::sleep(100);
             }
@@ -242,18 +242,18 @@ void PulsePlayer::triggerVolumeUpdate()
     pa_context_get_sink_input_info(pa_ctx_, pa_stream_get_index(playstream_), [](pa_context* ctx, const pa_sink_input_info* info, int eol, void* userdata)
     {
         std::ignore = ctx;
-        LOG(DEBUG, LOG_TAG) << "pa_context_get_sink_info_by_index info: " << (info != nullptr) << ", eol: " << eol << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "pa_context_get_sink_info_by_index info: " << (info != nullptr) << ", eol: " << eol << "\n";
         if (info != nullptr)
         {
             auto* self = static_cast<PulsePlayer*>(userdata);
             self->volume_.volume = static_cast<double>(pa_cvolume_avg(&(info->volume))) / static_cast<double>(PA_VOLUME_NORM);
             self->volume_.mute = (info->mute != 0);
-            LOG(DEBUG, LOG_TAG) << "Volume changed: " << self->volume_.volume << ", muted: " << self->volume_.mute << "\n";
+            LOG(DEBUG).tag(LOG_TAG) << "Volume changed: " << self->volume_.volume << ", muted: " << self->volume_.mute << "\n";
 
             auto now = std::chrono::steady_clock::now();
             if (now - self->last_change_ < 1s)
             {
-                LOG(DEBUG, LOG_TAG) << "Last volume change by server: "
+                LOG(DEBUG).tag(LOG_TAG) << "Last volume change by server: "
                                     << std::chrono::duration_cast<std::chrono::milliseconds>(now - self->last_change_).count()
                                     << " ms => ignoring volume change\n";
                 return;
@@ -267,12 +267,12 @@ void PulsePlayer::triggerVolumeUpdate()
 void PulsePlayer::subscribeCallback(pa_context* ctx, pa_subscription_event_type_t event_type, uint32_t idx)
 {
     std::ignore = ctx;
-    LOG(TRACE, LOG_TAG) << "subscribeCallback, event type: " << event_type << ", idx: " << idx << "\n";
+    LOG(TRACE).tag(LOG_TAG) << "subscribeCallback, event type: " << event_type << ", idx: " << idx << "\n";
     unsigned facility = event_type & PA_SUBSCRIPTION_EVENT_FACILITY_MASK;
     event_type = static_cast<pa_subscription_event_type_t>(static_cast<int>(event_type) & PA_SUBSCRIPTION_EVENT_TYPE_MASK);
     if (facility == PA_SUBSCRIPTION_EVENT_SINK_INPUT)
     {
-        LOG(DEBUG, LOG_TAG) << "event_type: " << event_type << ", facility: " << facility << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "event_type: " << event_type << ", facility: " << facility << "\n";
         if ((playstream_ != nullptr) && (idx == pa_stream_get_index(playstream_)))
             triggerVolumeUpdate();
     }
@@ -284,7 +284,7 @@ void PulsePlayer::underflowCallback(pa_stream* stream)
     // We increase the latency by 50% if we get 6 underflows and latency is under 2s
     // This is very useful for over the network playback that can't handle low latencies
     underflows_++;
-    LOG(INFO, LOG_TAG) << "undeflow #" << underflows_ << ", latency: " << latency_.count() / 1000 << " ms\n";
+    LOG(INFO).tag(LOG_TAG) << "undeflow #" << underflows_ << ", latency: " << latency_.count() / 1000 << " ms\n";
     if (underflows_ >= 6 && latency_ < 500ms)
     {
         latency_ = (latency_ * 3) / 2;
@@ -292,7 +292,7 @@ void PulsePlayer::underflowCallback(pa_stream* stream)
         bufattr_.tlength = pa_usec_to_bytes(latency_.count(), &pa_ss_);
         pa_stream_set_buffer_attr(stream, &bufattr_, nullptr, nullptr);
         underflows_ = 0;
-        LOG(INFO, LOG_TAG) << "latency increased to " << latency_.count() / 1000 << " ms\n";
+        LOG(INFO).tag(LOG_TAG) << "latency increased to " << latency_.count() / 1000 << " ms\n";
     }
 }
 
@@ -333,7 +333,7 @@ void PulsePlayer::stateCallback(pa_context* ctx)
             pa_ready_ = 1;
             break;
     }
-    LOG(DEBUG, LOG_TAG) << "State changed " << state << ": " << str_state << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "State changed " << state << ": " << str_state << "\n";
 }
 
 
@@ -346,18 +346,18 @@ void PulsePlayer::writeCallback(pa_stream* stream, size_t nbytes)
     auto numFrames = nbytes / stream_->getFormat().frameSize();
     if (buffer_.size() < nbytes)
         buffer_.resize(nbytes);
-    // LOG(TRACE, LOG_TAG) << "writeCallback latency " << usec << " us, frames: " << numFrames << "\n";
+    // LOG(TRACE).tag(LOG_TAG) << "writeCallback latency " << usec << " us, frames: " << numFrames << "\n";
     if (!stream_->getPlayerChunkOrSilence(buffer_.data(), std::chrono::microseconds(usec), numFrames))
     {
         // if we haven't got a chunk for a while, it's time to disconnect from pulse so the sound device
         // can become idle/suspended.
         if (chronos::getTickCount() - last_chunk_tick_ > 5000)
         {
-            LOG(INFO, LOG_TAG) << "No chunk received for 5000ms, disconnecting from pulse.\n";
+            LOG(INFO).tag(LOG_TAG) << "No chunk received for 5000ms, disconnecting from pulse.\n";
             this->disconnect();
             return;
         }
-        // LOG(TRACE, LOG_TAG) << "Failed to get chunk. Playing silence.\n";
+        // LOG(TRACE).tag(LOG_TAG) << "Failed to get chunk. Playing silence.\n";
     }
     else
     {
@@ -370,7 +370,7 @@ void PulsePlayer::writeCallback(pa_stream* stream, size_t nbytes)
 
 void PulsePlayer::start()
 {
-    LOG(INFO, LOG_TAG) << "Start\n";
+    LOG(INFO).tag(LOG_TAG) << "Start\n";
 
     this->connect();
     Player::start();
@@ -379,7 +379,7 @@ void PulsePlayer::start()
 void PulsePlayer::connect()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    LOG(INFO, LOG_TAG) << "Connecting to pulse\n";
+    LOG(INFO).tag(LOG_TAG) << "Connecting to pulse\n";
 
     if (settings_.pcm_device.idx == -1)
         throw SnapException("Can't open " + settings_.pcm_device.name + ", error: No such device");
@@ -511,7 +511,7 @@ void PulsePlayer::connect()
 
 void PulsePlayer::stop()
 {
-    LOG(INFO, LOG_TAG) << "Stop\n";
+    LOG(INFO).tag(LOG_TAG) << "Stop\n";
 
     this->disconnect();
     Player::stop();
@@ -520,7 +520,7 @@ void PulsePlayer::stop()
 void PulsePlayer::disconnect()
 {
     std::lock_guard<std::mutex> lock(mutex_);
-    LOG(INFO, LOG_TAG) << "Disconnecting from pulse\n";
+    LOG(INFO).tag(LOG_TAG) << "Disconnecting from pulse\n";
 
     if (pa_ml_ != nullptr)
     {

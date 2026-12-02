@@ -70,10 +70,10 @@ private:
     void processAudio();
 
     // PipeWire structures
-    struct pw_main_loop* pw_main_loop_;
-    struct pw_context* pw_context_;
-    struct pw_core* pw_core_;
-    struct pw_stream* pw_stream_;
+    struct pw_main_loop* pw_main_loop_{nullptr};
+    struct pw_context* pw_context_{nullptr};
+    struct pw_core* pw_core_{nullptr};
+    struct pw_stream* pw_stream_{nullptr};
 
     // PipeWire event handlers
     struct pw_core_events core_events_;
@@ -91,7 +91,7 @@ private:
     std::vector<uint8_t> temp_buffer_;
 
     // Timing and state
-    bool first_;
+    bool first_{true};
     std::chrono::microseconds silence_;
 
     // Configuration
@@ -99,8 +99,8 @@ private:
     std::chrono::milliseconds idle_threshold_;
 
     // Stream state
-    enum pw_stream_state stream_state_;
-    bool running_;
+    enum pw_stream_state stream_state_{PW_STREAM_STATE_UNCONNECTED};
+    bool running_{false};
 
     // PipeWire thread
     std::thread pw_thread_;

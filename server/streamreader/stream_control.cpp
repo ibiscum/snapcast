@@ -81,7 +81,7 @@ void StreamControl::onReceive(const std::string& json)
         entity = jsonrpcpp::Parser::do_parse(json);
         if (!entity)
         {
-            LOG(ERROR, LOG_TAG) << "Failed to parse message\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to parse message\n";
         }
         else if (entity->is_notification())
         {
@@ -96,7 +96,7 @@ void StreamControl::onReceive(const std::string& json)
         else if (entity->is_response())
         {
             jsonrpcpp::response_ptr response = dynamic_pointer_cast<jsonrpcpp::Response>(entity);
-            LOG(INFO, LOG_TAG) << "Response: " << response->to_json() << ", id: " << response->id() << "\n";
+            LOG(INFO).tag(LOG_TAG) << "Response: " << response->to_json() << ", id: " << response->id() << "\n";
             // TODO: call request_callbacks_ on timeout with error
             auto iter = request_callbacks_.find(response->id());
             if (iter != request_callbacks_.end())
@@ -106,21 +106,21 @@ void StreamControl::onReceive(const std::string& json)
             }
             else
             {
-                LOG(WARNING, LOG_TAG) << "No request found for response with id: " << response->id() << "\n";
+                LOG(WARNING).tag(LOG_TAG) << "No request found for response with id: " << response->id() << "\n";
             }
         }
         else
         {
-            LOG(WARNING, LOG_TAG) << "Not handling message: " << json << "\n";
+            LOG(WARNING).tag(LOG_TAG) << "Not handling message: " << json << "\n";
         }
     }
     catch (const jsonrpcpp::ParseErrorException& e)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to parse message: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to parse message: " << e.what() << "\n";
     }
     catch (const std::exception& e)
     {
-        LOG(ERROR, LOG_TAG) << "Failed to parse message: " << e.what() << "\n";
+        LOG(ERROR).tag(LOG_TAG) << "Failed to parse message: " << e.what() << "\n";
     }
 }
 
@@ -168,7 +168,7 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
         args.push_back("--snapcast-port=" + std::to_string(server_setttings.http.port));
         args.push_back("--snapcast-host=" + server_setttings.http.host);
     }
-    LOG(DEBUG, LOG_TAG) << "Starting control script: '" << script_ << "', args count: " << args.size() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Starting control script: '" << script_ << "', args count: " << args.size() << "\n";
     try
     {
         process_ = bp::child(script_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::std_in < in_,
@@ -177,7 +177,7 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
             auto severity = AixLog::Severity::debug;
             if (exit != 0)
                 severity = AixLog::Severity::error;
-            LOG(severity, LOG_TAG) << "Exit code: " << exit << ", message: " << ec_in.message() << "\n";
+            LOG(severity).tag(LOG_TAG) << "Exit code: " << exit << ", message: " << ec_in.message() << "\n";
         });
     }
     catch (const std::exception& e)
@@ -195,7 +195,7 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
 void ScriptStreamControl::doCommand(const jsonrpcpp::Request& request)
 {
     std::string msg = request.to_json().dump() + "\n";
-    LOG(INFO, LOG_TAG) << "Sending request: " << msg;
+    LOG(INFO).tag(LOG_TAG) << "Sending request: " << msg;
     in_.write(msg.data(), msg.size());
     in_.flush();
 }
@@ -208,7 +208,7 @@ void ScriptStreamControl::stderrReadLine()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
             return;
         }
 
@@ -229,7 +229,7 @@ void ScriptStreamControl::stdoutReadLine()
     {
         if (ec)
         {
-            LOG(ERROR, LOG_TAG) << "Error while reading from stdout: " << ec.message() << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error while reading from stdout: " << ec.message() << "\n";
             return;
         }
 

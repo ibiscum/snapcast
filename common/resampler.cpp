@@ -40,7 +40,7 @@ Resampler::Resampler(const SampleFormat& in_format, const SampleFormat& out_form
 #ifdef HAS_SOXR
     if (conversion_needed)
     {
-        LOG(INFO, LOG_TAG) << "Resampling from " << in_format_.toString() << " to " << out_format_.toString() << "\n";
+        LOG(INFO).tag(LOG_TAG) << "Resampling from " << in_format_.toString() << " to " << out_format_.toString() << "\n";
         soxr_error_t error;
 
         soxr_datatype_t in_type = SOXR_INT16_I;
@@ -56,14 +56,14 @@ Resampler::Resampler(const SampleFormat& in_format, const SampleFormat& out_form
                             nullptr);
         if (error != nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "Error soxr_create: " << error << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error soxr_create: " << error << "\n";
             soxr_ = nullptr;
         }
         // initialize the buffer with 20ms (~latency of the reampler)
         resample_buffer_.resize(out_format_.frameSize() * static_cast<uint16_t>(ceil(out_format_.msRate() * 20)));
     }
 #else
-    LOG(WARNING, LOG_TAG) << "Soxr not available, resampling not supported\n";
+    LOG(WARNING).tag(LOG_TAG) << "Soxr not available, resampling not supported\n";
     if (conversion_needed)
     {
         throw SnapException("Resampling requested, but not supported");
@@ -93,10 +93,10 @@ bool Resampler::resamplingNeeded() const
 // std::cerr << "2\n";
 //     while (resampled_chunk_->duration<chronos::usec>() >= duration)
 //     {
-//         LOG(DEBUG, LOG_TAG) << "resampled duration: " << resampled_chunk_->durationMs() << ", consuming: " << out_format_.usRate() * duration.count() <<
+//         LOG(DEBUG).tag(LOG_TAG) << "resampled duration: " << resampled_chunk_->durationMs() << ", consuming: " << out_format_.usRate() * duration.count() <<
 //         "\n";
 //         auto chunk = resampled_chunk_->consume(out_format_.usRate() * duration.count());
-//         LOG(DEBUG, LOG_TAG) << "consumed: " << chunk->durationMs() << ", resampled duration: " << resampled_chunk_->durationMs() << "\n";
+//         LOG(DEBUG).tag(LOG_TAG) << "consumed: " << chunk->durationMs() << ", resampled duration: " << resampled_chunk_->durationMs() << "\n";
 //         return chunk;
 //     }
 //     // resampled_chunks_.push_back(resampled_chunk);
@@ -137,11 +137,11 @@ std::shared_ptr<msg::PcmChunk> Resampler::resample(const msg::PcmChunk& chunk)
         const auto* error = soxr_process(soxr_, chunk.payload, chunk.getFrameCount(), &idone, resample_buffer_.data(), resample_buffer_framesize, &odone);
         if (error != nullptr)
         {
-            LOG(ERROR, LOG_TAG) << "Error soxr_process: " << error << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Error soxr_process: " << error << "\n";
         }
         else
         {
-            LOG(TRACE, LOG_TAG) << "Resample idone: " << idone << "/" << chunk.getFrameCount() << ", odone: " << odone << "/"
+            LOG(TRACE).tag(LOG_TAG) << "Resample idone: " << idone << "/" << chunk.getFrameCount() << ", odone: " << odone << "/"
                                 << resample_buffer_.size() / out_format_.frameSize() << ", delay: " << soxr_delay(soxr_) << "\n";
 
             // some data has been resampled (odone frames) and some is still in the pipe (soxr_delay frames)
@@ -180,14 +180,14 @@ std::shared_ptr<msg::PcmChunk> Resampler::resample(const msg::PcmChunk& chunk)
                 {
                     // buffer for resampled data too small, add space for 5ms
                     resample_buffer_.resize(resample_buffer_.size() + out_format_.frameSize() * static_cast<uint16_t>(ceil(out_format_.msRate() * 5)));
-                    LOG(DEBUG, LOG_TAG) << "Resample buffer completely filled, adding space for 5ms; new buffer size: " << resample_buffer_.size()
+                    LOG(DEBUG).tag(LOG_TAG) << "Resample buffer completely filled, adding space for 5ms; new buffer size: " << resample_buffer_.size()
                                         << " bytes\n";
                 }
 
-                // //LOG(TRACE, LOG_TAG) << "ts: " << out->timestamp.sec << "s, " << out->timestamp.usec/1000.f << " ms, duration: " << odone / format_.msRate()
+                // //LOG(TRACE).tag(LOG_TAG) << "ts: " << out->timestamp.sec << "s, " << out->timestamp.usec/1000.f << " ms, duration: " << odone / format_.msRate()
                 // << "\n";
                 // int64_t next_us = us + static_cast<int64_t>(odone / format_.msRate() * 1000);
-                // LOG(TRACE, LOG_TAG) << "ts: " << us << ", next: " << next_us << ", diff: " << next_us_ - us << "\n";
+                // LOG(TRACE).tag(LOG_TAG) << "ts: " << us << ", next: " << next_us << ", diff: " << next_us_ - us << "\n";
                 // next_us_ = next_us;
 
                 return resampled_chunk;
