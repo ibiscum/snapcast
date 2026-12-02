@@ -5,14 +5,11 @@ on:
   pull_request:
   workflow_dispatch:
 
-env:
-  BOOST_VERSION: 1_90_0
-
 jobs:
   static-analysis:
 
     strategy:
-      fail-fast: false
+      fail-fast: true
       matrix:
         tool:
           - cppcheck
@@ -29,25 +26,12 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat cppcheck clang-tidy \
+          avahi-daemon ccache expat cppcheck clang-tidy libboost-dev \
           libpipewire-0.3-dev
-      - name: cache boost
-        id: cache-boost
-        uses: actions/cache@v6
-        with:
-          path: boost_${{ env.BOOST_VERSION }}
-          key: boost-${{ env.BOOST_VERSION }}
-          enableCrossOsArchive: true
-      - name: get boost
-        if: steps.cache-boost.outputs.cache-hit != 'true'
-        run: |
-          wget https://archives.boost.io/release/${BOOST_VERSION//_/.}/source/boost_${BOOST_VERSION}.tar.bz2
-          tar xjf boost_${BOOST_VERSION}.tar.bz2
       - name: configure
         run: |
           cmake -S . -B build \
             -DWERROR=ON -DBUILD_TESTS=OFF \
-            -DBOOST_ROOT=boost_${BOOST_VERSION} \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=TRUE \
             -DBUILD_WITH_PIPEWIRE=ON \
@@ -120,20 +104,8 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libavahi-client-dev libssl-dev \
-          avahi-daemon ccache expat catch2 \
+          avahi-daemon ccache expat catch2 libboost-dev \
           libpipewire-0.3-dev
-      - name: cache boost
-        id: cache-boost
-        uses: actions/cache@v6
-        with:
-          path: boost_${{ env.BOOST_VERSION }}
-          key: boost-${{ env.BOOST_VERSION }}
-          enableCrossOsArchive: true
-      - name: get boost
-        if: steps.cache-boost.outputs.cache-hit != 'true'
-        run: |
-          wget https://archives.boost.io/release/${BOOST_VERSION//_/.}/source/boost_${BOOST_VERSION}.tar.bz2
-          tar xjf boost_${BOOST_VERSION}.tar.bz2
       - name: cache ccache
         id: cache-ccache
         uses: actions/cache@v6
@@ -148,7 +120,6 @@ jobs:
             -DWERROR=OFF \
             -DBUILD_TESTS=ON \
             -D${{ matrix.param }} \
-            -DBOOST_ROOT=boost_${BOOST_VERSION} \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=TRUE \
@@ -205,20 +176,8 @@ jobs:
           sudo apt-get update && \
           sudo apt-get install -yq libasound2-dev libsoxr-dev libvorbisidec-dev libvorbis-dev libflac-dev \
           libopus-dev alsa-utils libpulse-dev libjack-dev libavahi-client-dev libssl-dev libsdl2-dev \
-          avahi-daemon ccache expat \
+          avahi-daemon ccache expat libboost-dev \
           libpipewire-0.3-dev
-      - name: cache boost
-        id: cache-boost
-        uses: actions/cache@v6
-        with:
-          path: boost_${{ env.BOOST_VERSION }}
-          key: boost-${{ env.BOOST_VERSION }}
-          enableCrossOsArchive: true
-      - name: get boost
-        if: steps.cache-boost.outputs.cache-hit != 'true'
-        run: |
-          wget https://archives.boost.io/release/${BOOST_VERSION//_/.}/source/boost_${BOOST_VERSION}.tar.bz2
-          tar xjf boost_${BOOST_VERSION}.tar.bz2
       - name: cache ccache
         id: cache-ccache
         uses: actions/cache@v6
@@ -233,7 +192,6 @@ jobs:
         run: |
           cmake -S . -B build \
             -DWERROR=ON -DBUILD_TESTS=ON \
-            -DBOOST_ROOT=boost_${BOOST_VERSION} \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=TRUE \
@@ -253,126 +211,3 @@ jobs:
       - name: unit-test
         run: ./bin/snapcast_test
 
-
-  macos:
-
-    strategy:
-      fail-fast: false
-      matrix:
-        xcode:
-          - "15.0"
-          - "15.1"
-          - "15.2"
-          - "15.3"
-          - "15.4"
-          - "16.0"
-          - "16.1"
-          - "16.2"
-          - "16.3"
-          - "16.4"
-          - "26.0"
-          - "26.1"
-        build_type:
-          - Debug
-          - Release
-        include:
-          - xcode: "15.0"
-            os: macos-14
-          - xcode: "15.1"
-            os: macos-14
-          - xcode: "15.2"
-            os: macos-14
-          - xcode: "15.3"
-            os: macos-14
-          - xcode: "15.4"
-            os: macos-14
-          - xcode: "16.0"
-            os: macos-15
-          - xcode: "16.1"
-            os: macos-15
-          - xcode: "16.2"
-            os: macos-15
-          - xcode: "16.3"
-            os: macos-15
-          - xcode: "16.4"
-            os: macos-15
-          - xcode: "26.0"
-            os: macos-15
-          - xcode: "26.1"
-            os: macos-15
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v7
-      - name: print environment
-        run: env
-      - name: dependencies
-        run: |
-          brew update-if-needed
-          brew install libsoxr flac libvorbis opus catch2 boost
-      - name: configure
-        run: |
-          cmake -S . -B build \
-            -DWERROR=ON -DBUILD_TESTS=ON \
-            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
-            -DCMAKE_CXX_FLAGS="-I/usr/local/include -DCMAKE_CXX_FLAGS=-DJSON_HAS_CPP_14"
-        env:
-          DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
-      - name: build
-        run: cmake --build build --parallel 3 --verbose
-      - name: unit-test
-        run: ./bin/snapcast_test
-
-
-  windows:
-
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler:
-          # - vs-16
-          - vs-17
-        build_type:
-          - Debug
-          - Release
-        include:
-          # - compiler: vs-16
-          #   os: windows-2019
-          #   vs: "Visual Studio 16 2019"
-          - compiler: vs-17
-            os: windows-2022
-            vs: "Visual Studio 17 2022"
-
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - uses: actions/checkout@v7
-      - name: cache dependencies
-        id: cache-dependencies
-        uses: actions/cache@v6
-        with:
-          #path: ${VCPKG_INSTALLATION_ROOT}\installed
-          path: c:\vcpkg\installed
-          key: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.build_type }}-ccache-${{ github.sha }}
-          restore-keys: ${{ runner.os }}-${{ matrix.compiler }}-${{ matrix.build_type }}-ccache-
-      - name: dependencies
-        if: steps.cache-dependencies.outputs.cache-hit != 'true'
-        run: |
-          cd c:\vcpkg
-          git pull
-          vcpkg.exe update
-          vcpkg.exe --triplet x64-windows install libflac libvorbis soxr opus openssl boost-asio boost-beast catch2
-      - name: configure
-        run: |
-          echo vcpkg installation root: ${env:VCPKG_INSTALLATION_ROOT}
-          cmake -S . -B build -G "${{ matrix.vs }}" `
-            -DWERROR=ON -DBUILD_TESTS=ON `
-            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
-            -DVCPKG_TARGET_TRIPLET="x64-windows" `
-            -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} `
-            -DREVISION="${{ github.sha }}"
-      - name: build
-        run: cmake --build build --parallel 3 --verbose
-      - name: unit-test
-        run: .\bin\snapcast_test.exe

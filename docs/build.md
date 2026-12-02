@@ -31,6 +31,8 @@ git clone https://github.com/snapcast/snapcast.git
 
 Snapcast depends on boost 1.74 or higher. Since it depends on header only boost libs, boost does not need to be installed, but the boost include path must be set properly: download and extract the latest boost version and tell `cmake` the path using the `-DBOOST_ROOT` flag: `cmake -DBOOST_ROOT=/path/to/boost_1_8x_0`.
 
+Note for CI: the GitHub Actions workflow uses CMake CONFIG mode (`find_package(Boost ... CONFIG)`), so CI expects system Boost development packages (e.g. `libboost-dev` on Debian/Ubuntu).
+
 ### For Debian derivatives (e.g. Raspberry Pi OS, Debian, Ubuntu, Mint)
 
 ```sh
