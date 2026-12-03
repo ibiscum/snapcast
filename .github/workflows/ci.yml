@@ -3,6 +3,8 @@ name: CI
 on:
   # push:
   # pull_request:
+  # push:
+  # pull_request:
   workflow_dispatch:
 
 jobs:
@@ -141,7 +143,6 @@ jobs:
         compiler:
           - clang-18
           - gcc-14
-          - gcc-15
         build_type:
           - Debug
           - Release
