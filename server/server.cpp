@@ -20,7 +20,7 @@
 #include "server.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/message/client_info.hpp"
 #include "common/message/error.hpp"
 #include "common/message/hello.hpp"

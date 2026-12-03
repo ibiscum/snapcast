@@ -39,7 +39,7 @@
 #include "common/daemon.hpp"
 #endif
 #include "client_settings.hpp"
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/str_compat.hpp"
 #include "common/stream_uri.hpp"
@@ -335,7 +335,7 @@ int main(int argc, char** argv)
                 settings.logging.sink = "system";
 #endif
         }
-        AixLog::Filter logfilter;
+        snapcast::logging::Filter logfilter;
         auto filters = utils::string::split(settings.logging.filter, ',');
         for (const auto& filter : filters)
             logfilter.add_filter(filter);
@@ -344,16 +344,16 @@ int main(int argc, char** argv)
         if (settings.logging.sink.find("file:") != string::npos)
         {
             string logfile = settings.logging.sink.substr(settings.logging.sink.find(':') + 1);
-            AixLog::Log::init_file(logfilter, logfile, logformat);
+            snapcast::logging::Log::init_file(logfilter, logfile, logformat);
         }
         else if (settings.logging.sink == "stdout")
-            AixLog::Log::init_stdout(logfilter, logformat);
+            snapcast::logging::Log::init_stdout(logfilter, logformat);
         else if (settings.logging.sink == "stderr")
-            AixLog::Log::init_stderr(logfilter, logformat);
+            snapcast::logging::Log::init_stderr(logfilter, logformat);
         else if (settings.logging.sink == "system")
-            AixLog::Log::init_native("snapclient", logfilter);
+            snapcast::logging::Log::init_native("snapclient", logfilter);
         else if (settings.logging.sink == "null")
-            AixLog::Log::init_null();
+            snapcast::logging::Log::init_null();
         else
             throw SnapException("Invalid log sink: " + settings.logging.sink);
 

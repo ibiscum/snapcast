@@ -20,7 +20,7 @@
 #include "jwt.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/base64.h"
 #include "common/utils/string_utils.hpp"
 

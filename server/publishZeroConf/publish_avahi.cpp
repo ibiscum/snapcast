@@ -20,7 +20,7 @@
 #include "publish_avahi.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 
 // 3rd party headers
 

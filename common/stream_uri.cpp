@@ -24,7 +24,7 @@
 #include "stream_uri.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/utils/string_utils.hpp"
 
 // standard headers

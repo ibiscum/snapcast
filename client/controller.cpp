@@ -64,7 +64,7 @@
 #include "player/file_player.hpp"
 
 #include "browseZeroConf/browse_zeroconf.hpp"
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/message/client_info.hpp"
 #include "common/message/error.hpp"
 #include "common/message/factory.hpp"

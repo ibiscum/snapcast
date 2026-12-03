@@ -174,7 +174,7 @@ TEST_CASE("JWT")
 
     /// RSA keys
     {
-        AixLog::Log::init_stdout(AixLog::Severity::debug);
+        snapcast::logging::Log::init_stdout(snapcast::logging::Severity::debug);
         const auto* key = "-----BEGIN PRIVATE KEY-----\n"
                           "MIIEvgIBADANBgkqhkiG9w0BAQEFAASCBKgwggSkAgEAAoIBAQCwFxHHKvV6THj1\n"
                           "VjvZQJIW+OjIKF9MPfIN8wJTXn+4EkBJCoBy0NfKHG+FCb90YCPzvLrjL8jKcfhT\n"
@@ -620,17 +620,17 @@ TEST_CASE("Librespot2")
 //             const std::string& level = m[3];
 //             const std::string& source = m[5];
 //             const std::string& message = m[6];
-//             AixLog::Severity severity = AixLog::Severity::info;
+//             snapcast::logging::Severity severity = snapcast::logging::Severity::info;
 //             if (level == "TRACE")
-//                 severity = AixLog::Severity::trace;
+//                 severity = snapcast::logging::Severity::trace;
 //             else if (level == "DEBUG")
-//                 severity = AixLog::Severity::debug;
+//                 severity = snapcast::logging::Severity::debug;
 //             else if (level == "INFO")
-//                 severity = AixLog::Severity::info;
+//                 severity = snapcast::logging::Severity::info;
 //             else if (level == "WARN")
-//                 severity = AixLog::Severity::warning;
+//                 severity = snapcast::logging::Severity::warning;
 //             else if (level == "ERROR")
-//                 severity = AixLog::Severity::error;
+//                 severity = snapcast::logging::Severity::error;
 
 //             LOG(severity).tag(source) << message << "\n";
 //         }

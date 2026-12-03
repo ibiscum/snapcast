@@ -20,7 +20,7 @@
 #include "control_server.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include <nlohmann/json.hpp>
 #include "control_session_http.hpp"
 #include "control_session_tcp.hpp"

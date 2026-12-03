@@ -17,7 +17,7 @@
 ***/
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
@@ -27,26 +27,26 @@
 #include <string>
 
 
-TEST_CASE("aixlog severity conversion is case-insensitive and honors default")
+TEST_CASE("logging severity conversion is case-insensitive and honors default")
 {
-    CHECK(AixLog::to_severity("TRACE") == AixLog::Severity::trace);
-    CHECK(AixLog::to_severity("WaRnInG") == AixLog::Severity::warning);
-    CHECK(AixLog::to_severity("unknown", AixLog::Severity::error) == AixLog::Severity::error);
+    CHECK(snapcast::logging::to_severity("TRACE") == snapcast::logging::Severity::trace);
+    CHECK(snapcast::logging::to_severity("WaRnInG") == snapcast::logging::Severity::warning);
+    CHECK(snapcast::logging::to_severity("unknown", snapcast::logging::Severity::error) == snapcast::logging::Severity::error);
 }
 
 
-TEST_CASE("aixlog severity to_string returns expected labels")
+TEST_CASE("logging severity to_string returns expected labels")
 {
-    CHECK(AixLog::to_string(AixLog::Severity::trace) == "Trace");
-    CHECK(AixLog::to_string(AixLog::Severity::warning) == "Warn");
-    CHECK(AixLog::to_string(AixLog::Severity::fatal) == "Fatal");
+    CHECK(snapcast::logging::to_string(snapcast::logging::Severity::trace) == "Trace");
+    CHECK(snapcast::logging::to_string(snapcast::logging::Severity::warning) == "Warn");
+    CHECK(snapcast::logging::to_string(snapcast::logging::Severity::fatal) == "Fatal");
 }
 
 
-TEST_CASE("aixlog timestamp replaces #ms placeholder with three digits")
+TEST_CASE("logging timestamp replaces #ms placeholder with three digits")
 {
     using clock = std::chrono::system_clock;
-    AixLog::Timestamp timestamp(clock::time_point(std::chrono::milliseconds(1700000000123)));
+    snapcast::logging::Timestamp timestamp(clock::time_point(std::chrono::milliseconds(1700000000123)));
     const std::string rendered = timestamp.to_string("%Y-%m-%d %H-%M-%S.#ms");
 
     REQUIRE(rendered.size() >= 3);

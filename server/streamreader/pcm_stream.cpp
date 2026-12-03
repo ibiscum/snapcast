@@ -20,7 +20,7 @@
 #include "pcm_stream.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/base64.h"
 #include "common/error_code.hpp"
 #include "common/snap_exception.hpp"
@@ -211,19 +211,19 @@ void PcmStream::onControlLog(std::string line)
     if (line.empty())
         return;
     auto tmp = utils::string::tolower_copy(line);
-    AixLog::Severity severity = AixLog::Severity::info;
+    snapcast::logging::Severity severity = snapcast::logging::Severity::info;
     if (tmp.find(" trace") != string::npos)
-        severity = AixLog::Severity::trace;
+        severity = snapcast::logging::Severity::trace;
     else if (tmp.find(" debug") != string::npos)
-        severity = AixLog::Severity::debug;
+        severity = snapcast::logging::Severity::debug;
     else if (tmp.find(" info") != string::npos)
-        severity = AixLog::Severity::info;
+        severity = snapcast::logging::Severity::info;
     else if (tmp.find(" warning") != string::npos)
-        severity = AixLog::Severity::warning;
+        severity = snapcast::logging::Severity::warning;
     else if (tmp.find(" error") != string::npos)
-        severity = AixLog::Severity::error;
+        severity = snapcast::logging::Severity::error;
     else if ((tmp.find(" fatal") != string::npos) || (tmp.find(" critical") != string::npos))
-        severity = AixLog::Severity::fatal;
+        severity = snapcast::logging::Severity::fatal;
     LOG(severity).tag(LOG_TAG) << "Stream: " << getId() << ", message: " << line << "\n";
 }
 

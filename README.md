@@ -1,5 +1,8 @@
 # Snapcast
 
+> Please note: this is a personal, opinionated fork tailored to my own setup.  
+> The upstream project is located at: https://github.com/snapcast/snapcast
+
 <picture>
  <source media="(prefers-color-scheme: dark)" srcset="docs/Snapcast_800_dark.png">
  <source media="(prefers-color-scheme: light)" srcset="docs/Snapcast_800.png">

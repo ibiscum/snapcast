@@ -20,7 +20,7 @@
 #include "file_utils.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 
 // local headers
 #include "string_utils.hpp"

@@ -100,7 +100,7 @@ private:
 #endif
 
 private:
-    AixLog::Severity read_logseverity_{AixLog::Severity::info};
+    snapcast::logging::Severity read_logseverity_{snapcast::logging::Severity::info};
 };
 
 } // namespace streamreader

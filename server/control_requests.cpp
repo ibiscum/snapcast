@@ -20,7 +20,7 @@
 #include "control_requests.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/message/server_settings.hpp"
 #include "common/utils/file_utils.hpp"
 #include "jsonrpcpp.hpp"
@@ -630,9 +630,9 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
 
     auto handle_response = [request, on_response, command](const snapcast::ErrorCode& ec)
     {
-        auto log_level = AixLog::Severity::debug;
+        auto log_level = snapcast::logging::Severity::debug;
         if (ec)
-            log_level = AixLog::Severity::error;
+            log_level = snapcast::logging::Severity::error;
         LOG(log_level).tag(LOG_TAG) << "Response to '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
                                 << ", category: " << ec.category().name() << "\n";
         std::shared_ptr<jsonrpcpp::Response> response;

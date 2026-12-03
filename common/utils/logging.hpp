@@ -19,7 +19,7 @@
 #ifndef LOGGING_UTILS_HPP
 #define LOGGING_UTILS_HPP
 
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include <chrono>
 
 
@@ -29,7 +29,7 @@ namespace logging
 {
 
 /// Log Conditional to limit log frequency
-struct TimeConditional : public AixLog::Conditional
+struct TimeConditional : public snapcast::logging::Conditional
 {
     /// c'tor
     /// @param interval duration that must be passed since the last log line

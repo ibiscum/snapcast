@@ -20,7 +20,7 @@
 #include "stream_server.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "config.hpp"
 #include "stream_session_tcp.hpp"
 

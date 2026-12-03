@@ -21,7 +21,7 @@
 #include "opus_decoder.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 
 

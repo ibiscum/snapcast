@@ -1,8 +1,8 @@
 name: CI
 
 on:
-  push:
-  pull_request:
+  # push:
+  # pull_request:
   workflow_dispatch:
 
 jobs:
@@ -140,9 +140,7 @@ jobs:
       matrix:
         compiler:
           - clang-18
-          - clang-17
           - gcc-14
-          - gcc-13
         build_type:
           - Debug
           - Release
@@ -150,14 +148,6 @@ jobs:
           - compiler: clang-18
             cc: clang-18
             cxx: clang++-18
-            os: ubuntu-24.04
-          - compiler: clang-17
-            cc: clang-17
-            cxx: clang++-17
-            os: ubuntu-24.04
-          - compiler: gcc-13
-            cc: gcc-13
-            cxx: g++-13
             os: ubuntu-24.04
           - compiler: gcc-14
             cc: gcc-14

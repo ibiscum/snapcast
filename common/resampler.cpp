@@ -20,7 +20,7 @@
 #include "resampler.hpp"
 
 // local headers
-#include "common/aixlog.hpp"
+#include "common/logging.hpp"
 #ifndef HAS_SOXR
 #include "common/snap_exception.hpp"
 #endif
