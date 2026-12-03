@@ -29,8 +29,10 @@
 #include "FLAC/metadata.h"
 
 // standard headers
+#include <limits>
 #include <iostream>
 #include <memory>
+#include <stdexcept>
 
 
 using namespace std;
@@ -45,6 +47,8 @@ FlacEncoder::FlacEncoder(std::string codecOptions)
 {
     headerChunk_ = std::make_shared<msg::CodecHeader>("flac");
     pcmBuffer_ = static_cast<FLAC__int32*>(malloc(pcmBufferSize_ * sizeof(FLAC__int32)));
+    if ((pcmBufferSize_ > 0) && (pcmBuffer_ == nullptr))
+        throw SnapException("failed to allocate FLAC PCM buffer");
     metadata_[0] = nullptr;
     metadata_[1] = nullptr;
 }
@@ -95,7 +99,10 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
     if (samples > 0 && pcmBufferSize_ < samples)
     {
         pcmBufferSize_ = samples;
-        pcmBuffer_ = static_cast<FLAC__int32*>(realloc(pcmBuffer_, pcmBufferSize_ * sizeof(FLAC__int32)));
+        auto* resized = static_cast<FLAC__int32*>(realloc(pcmBuffer_, pcmBufferSize_ * sizeof(FLAC__int32)));
+        if (resized == nullptr)
+            throw SnapException("failed to resize FLAC PCM buffer");
+        pcmBuffer_ = resized;
     }
 
     auto clip = [](int32_t min, int32_t max, int32_t value) -> int32_t
@@ -135,7 +142,8 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
     }
 
 
-    FLAC__stream_encoder_process_interleaved(encoder_, pcmBuffer_, frames);
+    if (FLAC__stream_encoder_process_interleaved(encoder_, pcmBuffer_, frames) == 0)
+        throw SnapException("FLAC encoder failed to process interleaved PCM");
 
     if (encodedSamples_ > 0)
     {
@@ -155,13 +163,25 @@ FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEnc
     //	LOG(INFO).tag(LOG_TAG) << "write_callback: " << bytes << ", " << samples << ", " << current_frame << "\n";
     if ((current_frame == 0) && (bytes > 0) && (samples == 0))
     {
-        headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize + bytes));
+        if (bytes > (std::numeric_limits<size_t>::max() - headerChunk_->payloadSize))
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        const auto newSize = headerChunk_->payloadSize + bytes;
+        auto* resized = static_cast<char*>(realloc(headerChunk_->payload, newSize));
+        if (resized == nullptr)
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        headerChunk_->payload = resized;
         memcpy(headerChunk_->payload + headerChunk_->payloadSize, buffer, bytes);
         headerChunk_->payloadSize += bytes;
     }
     else
     {
-        flacChunk_->payload = static_cast<char*>(realloc(flacChunk_->payload, flacChunk_->payloadSize + bytes));
+        if (bytes > (std::numeric_limits<size_t>::max() - flacChunk_->payloadSize))
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        const auto newSize = flacChunk_->payloadSize + bytes;
+        auto* resized = static_cast<char*>(realloc(flacChunk_->payload, newSize));
+        if (resized == nullptr)
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        flacChunk_->payload = resized;
         memcpy(flacChunk_->payload + flacChunk_->payloadSize, buffer, bytes);
         flacChunk_->payloadSize += bytes;
         encodedSamples_ += samples;
@@ -187,7 +207,11 @@ void FlacEncoder::initEncoder()
     {
         compression_level = cpt::stoi(codecOptions_);
     }
-    catch (...)
+    catch (const std::invalid_argument&)
+    {
+        throw SnapException("Invalid codec option: \"" + codecOptions_ + "\"");
+    }
+    catch (const std::out_of_range&)
     {
         throw SnapException("Invalid codec option: \"" + codecOptions_ + "\"");
     }

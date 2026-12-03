@@ -18,10 +18,14 @@
 
 #pragma once
 
+#if defined(HAS_MDNS)
 #if defined(HAS_AVAHI)
 #include "publish_avahi.hpp"
 using PublishZeroConf = PublishAvahi;
 #elif defined(HAS_BONJOUR)
 #include "publish_bonjour.hpp"
 using PublishZeroConf = PublishBonjour;
+#else
+#error "HAS_MDNS is set, but no ZeroConf backend (HAS_AVAHI or HAS_BONJOUR) is enabled"
+#endif
 #endif

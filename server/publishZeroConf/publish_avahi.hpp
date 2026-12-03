@@ -52,6 +52,9 @@ private:
     void create_services(AvahiClient* c);
     void poll();
     AvahiClient* client_{nullptr};
+    AvahiEntryGroup* group_{nullptr};
+    AvahiSimplePoll* simple_poll_{nullptr};
+    std::string name_;
     std::vector<mDNSService> services_;
     boost::asio::steady_timer timer_;
 };

@@ -98,7 +98,7 @@ protected:
     /// The configured codec options
     std::string codecOptions_;
     /// Callback to return encoded chunks
-    OnEncodedCallback encoded_callback_;
+    OnEncodedCallback encoded_callback_ = [](const Encoder&, std::shared_ptr<msg::PcmChunk>, double) {};
 };
 
 } // namespace encoder

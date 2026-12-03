@@ -37,6 +37,10 @@ public:
     explicit OggEncoder(std::string codecOptions);
     /// d'tor
     ~OggEncoder() override;
+    OggEncoder(const OggEncoder&) = delete;
+    OggEncoder& operator=(const OggEncoder&) = delete;
+    OggEncoder(OggEncoder&&) = delete;
+    OggEncoder& operator=(OggEncoder&&) = delete;
 
     void encode(const msg::PcmChunk& chunk) override;
     std::string getAvailableOptions() const override;
@@ -46,17 +50,22 @@ public:
 private:
     void initEncoder() override;
 
-    ogg_stream_state os_; ///< take physical pages, weld into a logical stream of packets
-    ogg_page og_;         ///< one Ogg bitstream page.  Vorbis packets are inside
-    ogg_packet op_;       ///< one raw packet of data for decode
+    ogg_stream_state os_{}; ///< take physical pages, weld into a logical stream of packets
+    ogg_page og_{};         ///< one Ogg bitstream page.  Vorbis packets are inside
+    ogg_packet op_{};       ///< one raw packet of data for decode
 
-    vorbis_info vi_;    ///< struct that stores all the static vorbis bitstream settings
-    vorbis_comment vc_; ///< struct that stores all the user comments
+    vorbis_info vi_{};    ///< struct that stores all the static vorbis bitstream settings
+    vorbis_comment vc_{}; ///< struct that stores all the user comments
 
-    vorbis_dsp_state vd_; ///< central working state for the packet->PCM decoder
-    vorbis_block vb_;     ///< local working space for packet->PCM decode
+    vorbis_dsp_state vd_{}; ///< central working state for the packet->PCM decoder
+    vorbis_block vb_{};     ///< local working space for packet->PCM decode
 
     ogg_int64_t lastGranulepos_{0};
+    bool streamInitialized_{false};
+    bool blockInitialized_{false};
+    bool dspInitialized_{false};
+    bool commentInitialized_{false};
+    bool infoInitialized_{false};
 };
 
 } // namespace encoder

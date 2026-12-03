@@ -29,15 +29,9 @@
 
 static constexpr auto LOG_TAG = "Avahi";
 
-static AvahiEntryGroup* group;
-static AvahiSimplePoll* simple_poll;
-static char* name;
-
 PublishAvahi::PublishAvahi(std::string serviceName, boost::asio::io_context& ioc) : PublishmDNS(std::move(serviceName), ioc), timer_(ioc)
 {
-    group = nullptr;
-    simple_poll = nullptr;
-    name = avahi_strdup(serviceName_.c_str());
+    name_ = serviceName_;
 }
 
 
@@ -46,20 +40,23 @@ void PublishAvahi::publish(const std::vector<mDNSService>& services)
     services_ = services;
 
     // Allocate main loop object
-    if ((simple_poll = avahi_simple_poll_new()) == nullptr)
+    if ((simple_poll_ = avahi_simple_poll_new()) == nullptr)
     {
-        // TODO: error handling
         LOG(ERROR).tag(LOG_TAG) << "Failed to create simple poll object.\n";
+        return;
     }
 
     // Allocate a new client
     int error;
-    client_ = avahi_client_new(avahi_simple_poll_get(simple_poll), AVAHI_CLIENT_IGNORE_USER_CONFIG, client_callback, this, &error);
+    client_ = avahi_client_new(avahi_simple_poll_get(simple_poll_), AVAHI_CLIENT_IGNORE_USER_CONFIG, client_callback, this, &error);
 
     // Check wether creating the client object succeeded
     if (client_ == nullptr)
     {
         LOG(ERROR).tag(LOG_TAG) << "Failed to create client: " << avahi_strerror(error) << "\n";
+        avahi_simple_poll_free(simple_poll_);
+        simple_poll_ = nullptr;
+        return;
     }
 
     poll();
@@ -68,10 +65,13 @@ void PublishAvahi::publish(const std::vector<mDNSService>& services)
 
 void PublishAvahi::poll()
 {
+    if (simple_poll_ == nullptr)
+        return;
+
     timer_.expires_after(std::chrono::milliseconds(50));
     timer_.async_wait([this](const boost::system::error_code& ec)
     {
-        if (!ec && (avahi_simple_poll_iterate(simple_poll, 0) == 0))
+        if (!ec && (simple_poll_ != nullptr) && (avahi_simple_poll_iterate(simple_poll_, 0) == 0))
             poll();
     });
 }
@@ -84,39 +84,45 @@ PublishAvahi::~PublishAvahi()
     if (client_ != nullptr)
         avahi_client_free(client_);
 
-    if (simple_poll != nullptr)
-        avahi_simple_poll_free(simple_poll);
-
-    avahi_free(name);
+    if (simple_poll_ != nullptr)
+        avahi_simple_poll_free(simple_poll_);
 }
 
 
 void PublishAvahi::entry_group_callback(AvahiEntryGroup* g, AvahiEntryGroupState state, AVAHI_GCC_UNUSED void* userdata)
 {
-    assert(g == group || group == nullptr);
-    group = g;
+    auto* self = static_cast<PublishAvahi*>(userdata);
+    if (self == nullptr)
+        return;
+    self->group_ = g;
 
     // Called whenever the entry group state changes
     switch (state)
     {
         case AVAHI_ENTRY_GROUP_ESTABLISHED:
             // The entry group has been established successfully
-            LOG(INFO).tag(LOG_TAG) << "Service '" << name << "' successfully established.\n";
+            LOG(INFO).tag(LOG_TAG) << "Service '" << self->name_ << "' successfully established.\n";
             break;
 
         case AVAHI_ENTRY_GROUP_COLLISION:
         {
-            char* n;
+            char* n = avahi_alternative_service_name(self->name_.c_str());
+            if (n == nullptr)
+            {
+                LOG(ERROR).tag(LOG_TAG) << "Failed to generate alternative service name\n";
+                if (self->simple_poll_ != nullptr)
+                    avahi_simple_poll_quit(self->simple_poll_);
+                break;
+            }
 
             // A service name collision with a remote service happened. Let's pick a new name
-            n = avahi_alternative_service_name(name);
-            avahi_free(name);
-            name = n;
+            self->name_ = n;
+            avahi_free(n);
 
-            LOG(NOTICE).tag(LOG_TAG) << "Service name collision, renaming service to '" << name << "'\n";
+            LOG(NOTICE).tag(LOG_TAG) << "Service name collision, renaming service to '" << self->name_ << "'\n";
 
             // And recreate the services
-            static_cast<PublishAvahi*>(userdata)->create_services(avahi_entry_group_get_client(g));
+            self->create_services(avahi_entry_group_get_client(g));
             break;
         }
 
@@ -125,7 +131,8 @@ void PublishAvahi::entry_group_callback(AvahiEntryGroup* g, AvahiEntryGroupState
             LOG(ERROR).tag(LOG_TAG) << "Entry group failure: " << avahi_strerror(avahi_client_errno(avahi_entry_group_get_client(g))) << "\n";
 
             // Some kind of failure happened while we were registering our services
-            avahi_simple_poll_quit(simple_poll);
+            if (self->simple_poll_ != nullptr)
+                avahi_simple_poll_quit(self->simple_poll_);
             break;
 
         case AVAHI_ENTRY_GROUP_UNCOMMITED:
@@ -139,9 +146,9 @@ void PublishAvahi::create_services(AvahiClient* c)
     char* n;
 
     // If this is the first time we're called, let's create a new entry group if necessary
-    if (group == nullptr)
+    if (group_ == nullptr)
     {
-        if ((group = avahi_entry_group_new(c, entry_group_callback, this)) == nullptr)
+        if ((group_ = avahi_entry_group_new(c, entry_group_callback, this)) == nullptr)
         {
             LOG(ERROR).tag(LOG_TAG) << "avahi_entry_group_new() failed: " << avahi_strerror(avahi_client_errno(c)) << "\n";
             goto fail;
@@ -150,15 +157,15 @@ void PublishAvahi::create_services(AvahiClient* c)
 
     // If the group is empty (either because it was just created, or because it was reset previously, add our entries.
     int ret;
-    if (avahi_entry_group_is_empty(group) != 0)
+    if (avahi_entry_group_is_empty(group_) != 0)
     {
-        LOG(INFO).tag(LOG_TAG) << "Adding service '" << name << "'\n";
+        LOG(INFO).tag(LOG_TAG) << "Adding service '" << name_ << "'\n";
 
         // We will now add two services and one subtype to the entry group
         for (const auto& service : services_)
         {
             // NOLINTNEXTLINE
-            if ((ret = avahi_entry_group_add_service(group, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, AvahiPublishFlags(0), name, service.name_.c_str(), nullptr,
+            if ((ret = avahi_entry_group_add_service(group_, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, AvahiPublishFlags(0), name_.c_str(), service.name_.c_str(), nullptr,
                                                      nullptr, service.port_, static_cast<char*>(nullptr))) < 0)
             {
                 if (ret == AVAHI_ERR_COLLISION)
@@ -179,7 +186,7 @@ void PublishAvahi::create_services(AvahiClient* c)
                         }
         */
         // Tell the server to register the service
-        if ((ret = avahi_entry_group_commit(group)) < 0)
+        if ((ret = avahi_entry_group_commit(group_)) < 0)
         {
             LOG(ERROR).tag(LOG_TAG) << "Failed to commit entry group: " << avahi_strerror(ret) << "\n";
             goto fail;
@@ -191,25 +198,31 @@ void PublishAvahi::create_services(AvahiClient* c)
 collision:
 
     // A service name collision with a local service happened. Let's pick a new name
-    n = avahi_alternative_service_name(name);
-    avahi_free(name);
-    name = n;
+    n = avahi_alternative_service_name(name_.c_str());
+    if (n == nullptr)
+        goto fail;
+    name_ = n;
+    avahi_free(n);
 
-    LOG(INFO).tag(LOG_TAG) << "Service name collision, renaming service to '" << name << "'\n";
+    LOG(INFO).tag(LOG_TAG) << "Service name collision, renaming service to '" << name_ << "'\n";
 
-    avahi_entry_group_reset(group);
+    avahi_entry_group_reset(group_);
 
     create_services(c);
     return;
 
 fail:
-    avahi_simple_poll_quit(simple_poll);
+    if (simple_poll_ != nullptr)
+        avahi_simple_poll_quit(simple_poll_);
 }
 
 
 void PublishAvahi::client_callback(AvahiClient* c, AvahiClientState state, AVAHI_GCC_UNUSED void* userdata)
 {
     assert(c);
+    auto* self = static_cast<PublishAvahi*>(userdata);
+    if (self == nullptr)
+        return;
 
     // Called whenever the client or server state changes
     switch (state)
@@ -223,7 +236,8 @@ void PublishAvahi::client_callback(AvahiClient* c, AvahiClientState state, AVAHI
         case AVAHI_CLIENT_FAILURE:
 
             LOG(ERROR).tag(LOG_TAG) << "Client failure: " << avahi_strerror(avahi_client_errno(c)) << "\n";
-            avahi_simple_poll_quit(simple_poll);
+            if (self->simple_poll_ != nullptr)
+                avahi_simple_poll_quit(self->simple_poll_);
             break;
 
         case AVAHI_CLIENT_S_COLLISION:
@@ -236,8 +250,8 @@ void PublishAvahi::client_callback(AvahiClient* c, AvahiClientState state, AVAHI
             // The server records are now being established. This might be caused by a host name change. We need to wait
             // for our own records to register until the host name is properly esatblished.
 
-            if (group != nullptr)
-                avahi_entry_group_reset(group);
+            if (self->group_ != nullptr)
+                avahi_entry_group_reset(self->group_);
             break;
 
         case AVAHI_CLIENT_CONNECTING:;

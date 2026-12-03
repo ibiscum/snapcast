@@ -34,7 +34,7 @@
 namespace encoder
 {
 
-/// Opuse encoder
+/// Opus encoder
 class OpusEncoder : public Encoder
 {
 public:
@@ -42,6 +42,10 @@ public:
     explicit OpusEncoder(std::string codecOptions);
     /// d'tor
     ~OpusEncoder() override;
+    OpusEncoder(const OpusEncoder&) = delete;
+    OpusEncoder& operator=(const OpusEncoder&) = delete;
+    OpusEncoder(OpusEncoder&&) = delete;
+    OpusEncoder& operator=(OpusEncoder&&) = delete;
 
     void encode(const msg::PcmChunk& chunk) override;
     std::string getAvailableOptions() const override;

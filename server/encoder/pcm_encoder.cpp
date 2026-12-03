@@ -22,6 +22,7 @@
 // local headers
 #include "common/logging.hpp"
 #include "common/endian.hpp"
+#include "common/snap_exception.hpp"
 
 // standard headers
 #include <memory>
@@ -66,7 +67,10 @@ void PcmEncoder::initEncoder()
 {
     LOG(INFO).tag(LOG_TAG) << "Init\n";
     headerChunk_->payloadSize = 44;
-    headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
+    auto* payloadBuffer = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
+    if (payloadBuffer == nullptr)
+        throw SnapException("Failed to allocate PCM header payload");
+    headerChunk_->payload = payloadBuffer;
     char* payload = headerChunk_->payload;
     assign(payload, SWAP_32(ID_RIFF));
     assign(payload + 4, SWAP_32(36));

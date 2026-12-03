@@ -41,6 +41,10 @@ public:
     explicit FlacEncoder(std::string codecOptions);
     /// d'tor
     ~FlacEncoder() override;
+    FlacEncoder(const FlacEncoder&) = delete;
+    FlacEncoder& operator=(const FlacEncoder&) = delete;
+    FlacEncoder(FlacEncoder&&) = delete;
+    FlacEncoder& operator=(FlacEncoder&&) = delete;
 
     void encode(const msg::PcmChunk& chunk) override;
     std::string getAvailableOptions() const override;

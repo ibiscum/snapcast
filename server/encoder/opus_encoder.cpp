@@ -26,6 +26,8 @@
 #include "common/str_compat.hpp"
 #include "common/utils/string_utils.hpp"
 
+#include <stdexcept>
+
 
 using namespace std;
 
@@ -126,6 +128,11 @@ void OpusEncoder::initEncoder()
                         throw SnapException("Opus error parsing bitrate (must be between " + cpt::to_string(const_min_bitrate) + " and " +
                                             cpt::to_string(const_max_bitrate) + "): " + kv.back());
                     }
+                    catch (const std::out_of_range&)
+                    {
+                        throw SnapException("Opus error parsing bitrate (must be between " + cpt::to_string(const_min_bitrate) + " and " +
+                                            cpt::to_string(const_max_bitrate) + "): " + kv.back());
+                    }
                 }
             }
             else if (kv.front() == "COMPLEXITY")
@@ -137,6 +144,10 @@ void OpusEncoder::initEncoder()
                         throw SnapException("Opus complexity must be between 1 and 10");
                 }
                 catch (const std::invalid_argument&)
+                {
+                    throw SnapException("Opus error parsing complexity (must be between 1 and 10): " + kv.back());
+                }
+                catch (const std::out_of_range&)
                 {
                     throw SnapException("Opus error parsing complexity (must be between 1 and 10): " + kv.back());
                 }
@@ -157,12 +168,17 @@ void OpusEncoder::initEncoder()
         throw SnapException("Failed to initialize Opus encoder: " + std::string(opus_strerror(error)));
     }
 
-    opus_encoder_ctl(enc_, OPUS_SET_BITRATE(bitrate));
-    opus_encoder_ctl(enc_, OPUS_SET_COMPLEXITY(complexity));
+    if (opus_encoder_ctl(enc_, OPUS_SET_BITRATE(bitrate)) != OPUS_OK)
+        throw SnapException("Failed to set Opus bitrate");
+    if (opus_encoder_ctl(enc_, OPUS_SET_COMPLEXITY(complexity)) != OPUS_OK)
+        throw SnapException("Failed to set Opus complexity");
 
     // create some opus pseudo header to let the decoder know about the sample format
     headerChunk_->payloadSize = 12;
-    headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
+    auto* headerPayload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
+    if (headerPayload == nullptr)
+        throw SnapException("Failed to allocate Opus header payload");
+    headerChunk_->payload = headerPayload;
     char* payload = headerChunk_->payload;
     assign(payload, SWAP_32(ID_OPUS));
     assign(payload + 4, SWAP_32(sampleFormat_.rate()));
@@ -252,8 +268,11 @@ void OpusEncoder::encode(const SampleFormat& format, const char* data, size_t si
     {
         // copy encoded data to chunk
         auto opusChunk = make_shared<msg::PcmChunk>(format, 0);
-        opusChunk->payloadSize = len;
-        opusChunk->payload = static_cast<char*>(realloc(opusChunk->payload, opusChunk->payloadSize));
+        opusChunk->payloadSize = static_cast<size_t>(len);
+        auto* resized = static_cast<char*>(realloc(opusChunk->payload, opusChunk->payloadSize));
+        if (resized == nullptr)
+            throw SnapException("Failed to allocate Opus chunk payload");
+        opusChunk->payload = resized;
         memcpy(opusChunk->payload, encoded_.data(), len);
         encoded_callback_(*this, opusChunk, static_cast<double>(samples_per_channel) / sampleFormat_.msRate());
     }

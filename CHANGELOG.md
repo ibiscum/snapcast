@@ -1,5 +1,23 @@
 # Snapcast changelog
 
+## Version 0.36.0
+
+### Features
+
+- Logging: Replace vendored `aixlog` with a native `spdlog`-backed logging module (`common/logging.hpp`) across client, server, common and tests
+
+### Bugfixes
+
+- Encoder: Harden FLAC and Ogg encoder memory/error handling (checked realloc/overflow paths, explicit setup/process failure handling, narrower exception handling)
+- Encoder: Make FLAC/Ogg encoder ownership explicit by disabling copy/move for resource-owning encoder types
+
+### General
+
+- CI: Remove `cppcheck` from matrix and keep `run-clang-tidy`-based static analysis
+- Analysis: Include test sources in static-analysis compilation database and fix remaining warnings instead of adding suppressions
+- Tests: Extend encoder coverage for base encoder, null encoder, FLAC option validation and Ogg option validation
+- Docs: Add fork notice and explicit upstream repository location in README
+
 ## Version 0.35.0
 
 ### Features

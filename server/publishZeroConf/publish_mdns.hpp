@@ -23,6 +23,9 @@
 #include <boost/asio/io_context.hpp>
 
 // standard headers
+#include <cstdint>
+#include <limits>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -31,12 +34,15 @@
 struct mDNSService
 {
     /// c'tor
-    mDNSService(std::string name, size_t port) : name_(std::move(name)), port_(port)
+    mDNSService(std::string name, size_t port) : name_(std::move(name))
     {
+        if (port > std::numeric_limits<uint16_t>::max())
+            throw std::out_of_range("mDNS service port out of range");
+        port_ = static_cast<uint16_t>(port);
     }
 
     std::string name_; ///< service name
-    size_t port_;      ///< service port
+    uint16_t port_;    ///< service port
 };
 
 

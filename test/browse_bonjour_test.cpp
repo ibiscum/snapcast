@@ -21,6 +21,7 @@
 // local headers
 #include "client/browseZeroConf/browse_bonjour.hpp"
 #include "common/snap_exception.hpp"
+#include "server/publishZeroConf/publish_bonjour.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
@@ -28,9 +29,12 @@
 
 // standard headers
 #include <arpa/inet.h>
+#include <chrono>
 #include <cstring>
 #include <map>
 #include <string>
+#include <thread>
+#include <type_traits>
 
 
 using namespace std;
@@ -52,7 +56,8 @@ enum class ServiceKind
 {
     browse,
     resolve,
-    query
+    query,
+    publish_register
 };
 
 struct MockService
@@ -73,6 +78,10 @@ struct State
     void* resolve_context{nullptr};
     DNSServiceQueryRecordReply query_callback{nullptr};
     void* query_context{nullptr};
+    DNSServiceRegisterReply register_callback{nullptr};
+    void* register_context{nullptr};
+    int register_calls{0};
+    int register_error{static_cast<int>(kDNSServiceErr_NoError)};
     string query_name{};
     int process_calls{0};
     int deallocate_calls{0};
@@ -141,6 +150,19 @@ DNSServiceErrorType DNSServiceQueryRecord(DNSServiceRef* sdRef, DNSServiceFlags,
     return kDNSServiceErr_NoError;
 }
 
+DNSServiceErrorType DNSServiceRegister(DNSServiceRef* sdRef, DNSServiceFlags, uint32_t, const char*, const char*, const char*, const char*, uint16_t, uint16_t,
+                                       const void*, DNSServiceRegisterReply callBack, void* context)
+{
+    ++bonjour_mock::state().register_calls;
+    bonjour_mock::state().register_callback = callBack;
+    bonjour_mock::state().register_context = context;
+    if (bonjour_mock::state().register_error != static_cast<int>(kDNSServiceErr_NoError))
+        return static_cast<DNSServiceErrorType>(bonjour_mock::state().register_error);
+    auto* service = bonjour_mock::createService(bonjour_mock::ServiceKind::publish_register);
+    *sdRef = reinterpret_cast<DNSServiceRef>(service);
+    return kDNSServiceErr_NoError;
+}
+
 int DNSServiceRefSockFD(DNSServiceRef sdRef)
 {
     auto* service = reinterpret_cast<bonjour_mock::MockService*>(sdRef);
@@ -197,6 +219,11 @@ DNSServiceErrorType DNSServiceProcessResult(DNSServiceRef sdRef)
                                         sizeof(address6), &address6, 60, mock.query_context);
                 }
             }
+            break;
+        case bonjour_mock::ServiceKind::publish_register:
+            if (mock.register_callback != nullptr)
+                mock.register_callback(sdRef, kDNSServiceFlagsAdd, kDNSServiceErr_NoError, "snapcast", "_snapcast._tcp", "local.",
+                                       mock.register_context);
             break;
     }
 
@@ -333,6 +360,49 @@ TEST_CASE("BrowseBonjour filters invalid address records")
     CHECK(result.valid);
     CHECK(result.ip == "fe80::1");
     CHECK(result.ip_version == IPVersion::IPv6);
+}
+
+
+TEST_CASE("PublishBonjour is not copyable or movable")
+{
+    CHECK_FALSE(std::is_copy_constructible_v<PublishBonjour>);
+    CHECK_FALSE(std::is_copy_assignable_v<PublishBonjour>);
+    CHECK_FALSE(std::is_move_constructible_v<PublishBonjour>);
+    CHECK_FALSE(std::is_move_assignable_v<PublishBonjour>);
+}
+
+
+TEST_CASE("PublishBonjour handles register failure without starting worker")
+{
+    bonjour_mock::reset();
+    bonjour_mock::state().register_error = static_cast<int>(kDNSServiceErr_BadParam);
+
+    boost::asio::io_context ioc;
+    {
+        PublishBonjour publisher("snapcast", ioc);
+        publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+    }
+
+    CHECK(bonjour_mock::state().register_calls == 1);
+    CHECK(bonjour_mock::state().process_calls == 0);
+    CHECK(bonjour_mock::state().deallocate_calls == 0);
+}
+
+
+TEST_CASE("PublishBonjour registers and processes service")
+{
+    bonjour_mock::reset();
+
+    boost::asio::io_context ioc;
+    {
+        PublishBonjour publisher("snapcast", ioc);
+        publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+        std::this_thread::sleep_for(std::chrono::milliseconds(30));
+    }
+
+    CHECK(bonjour_mock::state().register_calls == 1);
+    CHECK(bonjour_mock::state().process_calls >= 1);
+    CHECK(bonjour_mock::state().deallocate_calls == 1);
 }
 
 #endif

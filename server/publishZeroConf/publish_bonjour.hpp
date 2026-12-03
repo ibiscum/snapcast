@@ -26,8 +26,10 @@
 #include <dns_sd.h>
 
 // standard headers
+#include <atomic>
 #include <string>
 #include <thread>
+#include <vector>
 
 
 /// Bonjour based mDNS publisher
@@ -37,6 +39,10 @@ public:
     /// c'tor
     PublishBonjour(std::string serviceName, boost::asio::io_context& ioc);
     ~PublishBonjour() override;
+    PublishBonjour(const PublishBonjour&) = delete;
+    PublishBonjour& operator=(const PublishBonjour&) = delete;
+    PublishBonjour(PublishBonjour&&) = delete;
+    PublishBonjour& operator=(PublishBonjour&&) = delete;
     void publish(const std::vector<mDNSService>& services) override;
 
 private:

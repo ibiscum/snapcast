@@ -60,6 +60,8 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/player_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_chunk_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_device_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/publish_mdns_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/publish_zeroconf_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/popl_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/queue_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/resampler_test.cpp
@@ -82,6 +84,7 @@ if(AVAHI_FOUND)
     APPEND
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/browseZeroConf/browse_avahi.cpp
+    ${CMAKE_SOURCE_DIR}/server/publishZeroConf/publish_avahi.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/browse_avahi_test.cpp)
   include_directories(${AVAHI_INCLUDE_DIRS})
 endif()
@@ -91,6 +94,7 @@ if(BONJOUR_FOUND)
     APPEND
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/browseZeroConf/browse_bonjour.cpp
+    ${CMAKE_SOURCE_DIR}/server/publishZeroConf/publish_bonjour.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/browse_bonjour_test.cpp)
 endif()
 

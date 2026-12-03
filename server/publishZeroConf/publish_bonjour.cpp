@@ -25,6 +25,8 @@
 // 3rd party headers
 
 // standard headers
+#include <cerrno>
+#include <cstring>
 #include <cstdlib>
 
 
@@ -48,7 +50,8 @@ PublishBonjour::PublishBonjour(std::string serviceName, boost::asio::io_context&
 PublishBonjour::~PublishBonjour()
 {
     active_ = false;
-    pollThread_.join();
+    if (pollThread_.joinable())
+        pollThread_.join();
     for (auto client : clients)
     {
         if (client)
@@ -72,6 +75,8 @@ void PublishBonjour::worker()
     for (size_t n = 0; n < clients.size(); ++n)
     {
         int dns_sd_fd = DNSServiceRefSockFD(clients[n]);
+        if (dns_sd_fd < 0)
+            continue;
         dns_sd_fds.push_back(dns_sd_fd);
         if (nfds < dns_sd_fd)
             nfds = dns_sd_fd;
@@ -80,14 +85,13 @@ void PublishBonjour::worker()
     }
     ++nfds;
 
-    // 3. Set up the timeout.
-    struct timeval tv;
-    tv.tv_sec = 0;
-    tv.tv_usec = 100 * 1000;
-
     active_ = true;
     while (active_)
     {
+        struct timeval tv;
+        tv.tv_sec = 0;
+        tv.tv_usec = 100 * 1000;
+
         FD_ZERO(&readfds);
         for (size_t n = 0; n < dns_sd_fds.size(); ++n)
             FD_SET(dns_sd_fds[n], &readfds);
@@ -141,9 +145,7 @@ static void DNSSD_API reg_reply(DNSServiceRef sdref, const DNSServiceFlags flags
     }
     else if (errorCode == kDNSServiceErr_NameConflict)
     {
-        /// TODO: Error handling
-        LOG(INFO).tag(LOG_TAG) << "Name in use, please choose another\n";
-        exit(-1);
+        LOG(ERROR).tag(LOG_TAG) << "Name in use, please choose another\n";
     }
     else
         LOG(INFO).tag(LOG_TAG) << "Error " << errorCode << "\n";
@@ -155,17 +157,38 @@ static void DNSSD_API reg_reply(DNSServiceRef sdref, const DNSServiceFlags flags
 
 void PublishBonjour::publish(const std::vector<mDNSService>& services)
 {
+    if (pollThread_.joinable())
+    {
+        active_ = false;
+        pollThread_.join();
+    }
+
+    for (auto client : clients)
+    {
+        if (client)
+            DNSServiceRefDeallocate(client);
+    }
+    clients.clear();
+
     for (auto service : services)
     {
         DNSServiceFlags flags = 0;
         Opaque16 registerPort = {{static_cast<unsigned char>(service.port_ >> 8), static_cast<unsigned char>(service.port_ & 0xFF)}};
-        DNSServiceRef client = NULL;
+        DNSServiceRef client = nullptr;
         // DNSServiceRegister(&client, flags, kDNSServiceInterfaceIndexAny, serviceName_.c_str(), service.name_.c_str(), NULL, NULL, registerPort.NotAnInteger,
         // service.txt_.size(), service.txt_.empty()?NULL:service.txt_.c_str(), reg_reply, this);
-        DNSServiceRegister(&client, flags, kDNSServiceInterfaceIndexAny, serviceName_.c_str(), service.name_.c_str(), NULL, NULL, registerPort.NotAnInteger, 0,
-                           NULL, reg_reply, this);
+        const auto err = DNSServiceRegister(&client, flags, kDNSServiceInterfaceIndexAny, serviceName_.c_str(), service.name_.c_str(), nullptr, nullptr,
+                                            registerPort.NotAnInteger, 0, nullptr, reg_reply, this);
+        if (err != kDNSServiceErr_NoError)
+        {
+            LOG(ERROR).tag(LOG_TAG) << "DNSServiceRegister failed for service " << service.name_ << ": " << err << "\n";
+            if (client != nullptr)
+                DNSServiceRefDeallocate(client);
+            continue;
+        }
         clients.push_back(client);
     }
 
-    pollThread_ = std::thread(&PublishBonjour::worker, this);
+    if (!clients.empty())
+        pollThread_ = std::thread(&PublishBonjour::worker, this);
 }

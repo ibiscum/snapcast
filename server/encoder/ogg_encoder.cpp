@@ -28,7 +28,10 @@
 // standard headers
 #include <cstring>
 #include <iostream>
+#include <limits>
 #include <memory>
+#include <random>
+#include <stdexcept>
 
 
 using namespace std;
@@ -46,11 +49,16 @@ OggEncoder::OggEncoder(std::string codecOptions) : Encoder(std::move(codecOption
 
 OggEncoder::~OggEncoder()
 {
-    ogg_stream_clear(&os_);
-    vorbis_block_clear(&vb_);
-    vorbis_dsp_clear(&vd_);
-    vorbis_comment_clear(&vc_);
-    vorbis_info_clear(&vi_);
+    if (streamInitialized_)
+        ogg_stream_clear(&os_);
+    if (blockInitialized_)
+        vorbis_block_clear(&vb_);
+    if (dspInitialized_)
+        vorbis_dsp_clear(&vd_);
+    if (commentInitialized_)
+        vorbis_comment_clear(&vc_);
+    if (infoInitialized_)
+        vorbis_info_clear(&vi_);
 }
 
 
@@ -132,15 +140,26 @@ void OggEncoder::encode(const msg::PcmChunk& chunk)
                     break;
                 res = os_.granulepos - lastGranulepos_;
 
-                size_t nextLen = pos + og_.header_len + og_.body_len;
+                if (og_.header_len < 0 || og_.body_len < 0)
+                    throw SnapException("Ogg page contains negative length");
+                const auto headerLen = static_cast<size_t>(og_.header_len);
+                const auto bodyLen = static_cast<size_t>(og_.body_len);
+                size_t nextLen = pos + headerLen + bodyLen;
                 // make chunk larger
                 if (oggChunk->payloadSize < nextLen)
-                    oggChunk->payload = static_cast<char*>(realloc(oggChunk->payload, nextLen));
+                {
+                    if (nextLen < pos)
+                        throw SnapException("Ogg payload size overflow");
+                    auto* resized = static_cast<char*>(realloc(oggChunk->payload, nextLen));
+                    if (resized == nullptr)
+                        throw SnapException("failed to grow Ogg payload buffer");
+                    oggChunk->payload = resized;
+                }
 
-                memcpy(oggChunk->payload + pos, og_.header, og_.header_len);
-                pos += og_.header_len;
-                memcpy(oggChunk->payload + pos, og_.body, og_.body_len);
-                pos += og_.body_len;
+                memcpy(oggChunk->payload + pos, og_.header, headerLen);
+                pos += headerLen;
+                memcpy(oggChunk->payload + pos, og_.body, bodyLen);
+                pos += bodyLen;
 
                 if (ogg_page_eos(&og_) != 0)
                     break;
@@ -154,7 +173,13 @@ void OggEncoder::encode(const msg::PcmChunk& chunk)
         // LOG(INFO).tag(LOG_TAG) << "res: " << res << "\n";
         lastGranulepos_ = os_.granulepos;
         // make oggChunk smaller
-        oggChunk->payload = static_cast<char*>(realloc(oggChunk->payload, pos));
+        if (pos > 0)
+        {
+            auto* resized = static_cast<char*>(realloc(oggChunk->payload, pos));
+            if (resized == nullptr)
+                throw SnapException("failed to shrink Ogg payload buffer");
+            oggChunk->payload = resized;
+        }
         oggChunk->payloadSize = pos;
         encoded_callback_(*this, oggChunk, res);
     }
@@ -175,7 +200,11 @@ void OggEncoder::initEncoder()
     {
         quality = cpt::stod(qual);
     }
-    catch (...)
+    catch (const std::invalid_argument&)
+    {
+        throw SnapException("Invalid codec option: \"" + codecOptions_ + "\"");
+    }
+    catch (const std::out_of_range&)
     {
         throw SnapException("Invalid codec option: \"" + codecOptions_ + "\"");
     }
@@ -188,6 +217,7 @@ void OggEncoder::initEncoder()
 
     /********** Encode setup ************/
     vorbis_info_init(&vi_);
+    infoInitialized_ = true;
 
     /* choose an encoding mode.  A few possibilities commented out, one
      actually used: */
@@ -229,19 +259,28 @@ void OggEncoder::initEncoder()
 
     /* add a comment */
     vorbis_comment_init(&vc_);
+    commentInitialized_ = true;
     vorbis_comment_add_tag(&vc_, "TITLE", "SnapStream");
     vorbis_comment_add_tag(&vc_, "VERSION", VERSION);
     vorbis_comment_add_tag(&vc_, "SAMPLE_FORMAT", sampleFormat_.toString().c_str());
 
     /* set up the analysis state and auxiliary encoding storage */
-    vorbis_analysis_init(&vd_, &vi_);
-    vorbis_block_init(&vd_, &vb_);
+    if (vorbis_analysis_init(&vd_, &vi_) != 0)
+        throw SnapException("failed to initialize Vorbis analysis state");
+    dspInitialized_ = true;
+    if (vorbis_block_init(&vd_, &vb_) != 0)
+        throw SnapException("failed to initialize Vorbis block state");
+    blockInitialized_ = true;
 
     /* set up our packet->stream encoder */
     /* pick a random serial number; that way we can more likely build
      chained streams just by concatenation */
-    srand(time(nullptr));          // NOLINT
-    ogg_stream_init(&os_, rand()); // NOLINT
+    std::random_device randomDevice;
+    std::mt19937 generator(randomDevice());
+    std::uniform_int_distribution<int> distribution(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+    if (ogg_stream_init(&os_, distribution(generator)) != 0)
+        throw SnapException("failed to initialize Ogg stream");
+    streamInitialized_ = true;
 
     /* Vorbis streams begin with three headers; the initial header (with
      most of the codec setup parameters) which is mandated by the Ogg
@@ -254,10 +293,10 @@ void OggEncoder::initEncoder()
     ogg_packet header_comm;
     ogg_packet header_code;
 
-    vorbis_analysis_headerout(&vd_, &vc_, &header, &header_comm, &header_code);
-    ogg_stream_packetin(&os_, &header);
-    ogg_stream_packetin(&os_, &header_comm);
-    ogg_stream_packetin(&os_, &header_code);
+    if (vorbis_analysis_headerout(&vd_, &vc_, &header, &header_comm, &header_code) != 0)
+        throw SnapException("failed to create Vorbis headers");
+    if (ogg_stream_packetin(&os_, &header) != 0 || ogg_stream_packetin(&os_, &header_comm) != 0 || ogg_stream_packetin(&os_, &header_code) != 0)
+        throw SnapException("failed to queue Ogg header packets");
 
     /* This ensures the actual
      * audio data will start on a new page, as per spec
@@ -269,13 +308,23 @@ void OggEncoder::initEncoder()
         int result = ogg_stream_flush(&os_, &og_);
         if (result == 0)
             break;
-        headerChunk_->payloadSize += og_.header_len + og_.body_len;
-        headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize));
+        if (og_.header_len < 0 || og_.body_len < 0)
+            throw SnapException("Ogg header contains negative length");
+        const auto headerLen = static_cast<size_t>(og_.header_len);
+        const auto bodyLen = static_cast<size_t>(og_.body_len);
+        if (headerLen > (std::numeric_limits<size_t>::max() - pos) || bodyLen > (std::numeric_limits<size_t>::max() - pos - headerLen))
+            throw SnapException("Ogg header size overflow");
+        const auto nextLen = pos + headerLen + bodyLen;
+        auto* resized = static_cast<char*>(realloc(headerChunk_->payload, nextLen));
+        if (resized == nullptr)
+            throw SnapException("failed to allocate Ogg header buffer");
+        headerChunk_->payload = resized;
+        headerChunk_->payloadSize = nextLen;
         LOG(DEBUG).tag(LOG_TAG) << "HeadLen: " << og_.header_len << ", bodyLen: " << og_.body_len << ", result: " << result << "\n";
-        memcpy(headerChunk_->payload + pos, og_.header, og_.header_len);
-        pos += og_.header_len;
-        memcpy(headerChunk_->payload + pos, og_.body, og_.body_len);
-        pos += og_.body_len;
+        memcpy(headerChunk_->payload + pos, og_.header, headerLen);
+        pos += headerLen;
+        memcpy(headerChunk_->payload + pos, og_.body, bodyLen);
+        pos += bodyLen;
     }
 }
 
