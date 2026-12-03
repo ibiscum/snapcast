@@ -1,5 +1,24 @@
 # Snapcast changelog
 
+## Version 0.37.0
+
+### Features
+
+- Server: Strengthen ZeroConf publishing infrastructure across Avahi and Bonjour backends with safer lifecycle handling and backend-selection hardening
+
+### Bugfixes
+
+- Encoder: Harden PCM, FLAC, Ogg and Opus encoder error handling (checked allocation paths, explicit setup/process failure handling, and stricter option parsing failures)
+- Encoder: Prevent unsafe ownership transfer by disabling copy/move for resource-owning encoder and publisher classes
+- ZeroConf: Fix Avahi publish error paths and remove shared global publisher state in favor of instance-local state
+- ZeroConf: Prevent Bonjour publisher crashes on non-started worker threads and avoid process termination on name conflicts
+- ZeroConf: Validate mDNS service port range to prevent silent truncation
+
+### General
+
+- Tests: Expand coverage for encoder behavior, codec option validation, ZeroConf publish flows, and PublishZeroConf backend alias resolution
+- Docs: Improve API/header documentation and consistency in encoder and publishing components
+
 ## Version 0.36.0
 
 ### Features

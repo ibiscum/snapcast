@@ -13,7 +13,7 @@ endif()
 project(
   snapcast
   LANGUAGES CXX
-  VERSION 0.36.0)
+  VERSION 0.37.0)
 
 set(PROJECT_DESCRIPTION "Multiroom client-server audio player")
 set(PROJECT_URL "https://github.com/snapcast/snapcast")
