@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -59,12 +59,16 @@ void Watchdog::start(const std::chrono::milliseconds& timeout, TimeoutHandler&& 
 void Watchdog::stop()
 {
     timer_.cancel();
+    handler_ = nullptr;
+    timeout_ms_ = std::chrono::milliseconds{0};
 }
 
 
 void Watchdog::trigger()
 {
     timer_.cancel();
+    if (!handler_ || (timeout_ms_ <= std::chrono::milliseconds{0}))
+        return;
     timer_.expires_after(timeout_ms_);
     timer_.async_wait([this](const boost::system::error_code& ec)
     {

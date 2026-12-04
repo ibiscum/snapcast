@@ -24,7 +24,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 // standard headers
+#include <array>
 #include <string>
+#include <type_traits>
 
 
 TEST_CASE("ErrorCode detailed message appends detail")
@@ -52,4 +54,50 @@ TEST_CASE("ErrorOr constructed from const ErrorCode preserves detail")
 
     REQUIRE(wrapped.hasError());
     CHECK(wrapped.getError().detailed_message() == error.detailed_message());
+}
+
+
+TEST_CASE("ControlErrc maps to stable category and messages")
+{
+    const auto& control_category = snapcast::error::control::category();
+    CHECK(std::string(control_category.name()) == "control");
+
+    const std::array<std::pair<ControlErrc, const char*>, 13> cases{{
+        {ControlErrc::success, "Success"},
+        {ControlErrc::can_not_control, "Stream can not be controlled"},
+        {ControlErrc::can_go_next_is_false, "Stream property canGoNext is false"},
+        {ControlErrc::can_go_previous_is_false, "Stream property canGoPrevious is false"},
+        {ControlErrc::can_play_is_false, "Stream property canPlay is false"},
+        {ControlErrc::can_pause_is_false, "Stream property canPause is false"},
+        {ControlErrc::can_seek_is_false, "Stream property canSeek is false"},
+        {ControlErrc::can_control_is_false, "Stream property canControl is false"},
+        {ControlErrc::parse_error, "Parse error"},
+        {ControlErrc::invalid_request, "Invalid request"},
+        {ControlErrc::method_not_found, "Method not found"},
+        {ControlErrc::invalid_params, "Invalid params"},
+        {ControlErrc::internal_error, "Internal error"},
+    }};
+
+    for (const auto& [errc, expected_message] : cases)
+    {
+        const auto ec = make_error_code(errc);
+        CHECK(ec.category() == control_category);
+        CHECK(ec.message() == expected_message);
+    }
+}
+
+
+TEST_CASE("ControlErrc unknown value maps to Unknown message")
+{
+    const auto ec = std::error_code{-99999, snapcast::error::control::category()};
+    CHECK(ec.message() == "Unknown");
+}
+
+
+TEST_CASE("ControlErrc supports implicit std::error_code conversion")
+{
+    static_assert(std::is_error_code_enum_v<ControlErrc>);
+
+    const std::error_code ec = ControlErrc::can_not_control;
+    CHECK(ec == make_error_code(ControlErrc::can_not_control));
 }

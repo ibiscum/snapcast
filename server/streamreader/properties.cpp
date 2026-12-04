@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -43,6 +43,7 @@ void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
     catch (const std::exception& e)
     {
         LOG(ERROR).tag(LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
+        dest = std::nullopt;
     }
 }
 

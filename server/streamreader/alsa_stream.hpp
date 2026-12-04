@@ -49,6 +49,10 @@ public:
     void stop() override;
 
 private:
+#ifdef SNAPCAST_TEST_HOOKS
+    friend class AlsaStreamTestHarness;
+#endif
+
     void do_read();
     void initAlsa();
     void uninitAlsa();

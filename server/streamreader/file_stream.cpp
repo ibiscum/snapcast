@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,10 +22,12 @@
 // local headers
 #include "common/logging.hpp"
 #include "common/snap_exception.hpp"
+#include "common/str_compat.hpp"
 
 // 3rd party headers
 
 // standard headers
+#include <cerrno>
 #include <filesystem>
 #include <memory>
 
@@ -64,6 +66,8 @@ void FileStream::connect()
 {
     LOG(DEBUG).tag(LOG_TAG) << "connect\n";
     int fd = open(uri_.path.c_str(), O_RDONLY | O_NONBLOCK);
+    if (fd < 0)
+        throw SnapException("failed to open PCM file \"" + uri_.path + "\": " + cpt::to_string(errno));
     stream_ = std::make_unique<boost::asio::posix::stream_descriptor>(strand_, fd);
     on_connect();
 }

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -40,6 +40,10 @@ public:
     /// ctor. Encoded PCM data is passed to the PipeListener
     LibrespotStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                     PcmStream::Source source);
+
+#ifdef SNAPCAST_TEST_HOOKS
+    friend class LibrespotStreamTestHarness;
+#endif
 
 private:
     bool killall_;

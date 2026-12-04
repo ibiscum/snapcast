@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -24,15 +24,21 @@
 
 // 3rd party headers
 #include <boost/asio/ip/tcp.hpp>
+#include <boost/asio/steady_timer.hpp>
+
+// standard headers
+#include <cstddef>
+#include <memory>
+#include <string>
 
 using boost::asio::ip::tcp;
 
 namespace streamreader
 {
 
-/// Reads and decodes PCM data from a named pipe
+/// Reads and decodes PCM data from TCP
 /**
- * Reads PCM from a named pipe and passes the data to an encoder.
+ * Reads PCM from a TCP socket and passes the data to an encoder.
  * Implements EncoderListener to get the encoded data.
  * Data is passed to the PcmStream::Listener
  */
@@ -47,9 +53,10 @@ private:
     void connect() override;
     void disconnect() override;
     std::unique_ptr<tcp::acceptor> acceptor_;
+    tcp::endpoint endpoint_;
     std::string host_;
-    size_t port_;
-    bool is_server_;
+    size_t port_{0};
+    bool is_server_{false};
     boost::asio::steady_timer reconnect_timer_;
 };
 

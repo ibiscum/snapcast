@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
     Copyright (C) 2025  aanno <aannoaanno@gmail.com>
 
     This program is free software: you can redistribute it and/or modify
@@ -149,7 +149,7 @@ void PipeWireStream::on_param_changed(void* userdata, uint32_t id, const struct 
 
 void PipeWireStream::processAudio()
 {
-    if (!running_)
+    if (!running_.load())
         return;
 
     struct pw_buffer* b = pw_stream_dequeue_buffer(pw_stream_);
@@ -219,7 +219,12 @@ void PipeWireStream::processAudio()
                 }
 
                 // Post to the strand to ensure thread safety
-                boost::asio::post(strand_, [this, chunk = *chunk_]() mutable { chunkRead(chunk); });
+                auto me = weak_from_this();
+                boost::asio::post(strand_, [me, chunk = *chunk_]() mutable
+                {
+                    if (auto self = me.lock())
+                        static_cast<PipeWireStream&>(*self).chunkRead(chunk);
+                });
             }
         }
     }
@@ -241,7 +246,7 @@ void PipeWireStream::on_core_error(void* userdata, uint32_t id, int seq, int res
 
     if (id == PW_ID_CORE && res == -EPIPE)
     {
-        stream->running_ = false;
+        stream->running_.store(false);
         if (stream->pw_main_loop_)
             pw_main_loop_quit(stream->pw_main_loop_);
     }
@@ -254,7 +259,7 @@ void PipeWireStream::start()
     initPipeWire();
     first_ = true;
     tvEncodedChunk_ = std::chrono::steady_clock::now();
-    running_ = true;
+    running_.store(true);
     PcmStream::start();
 
     // Run PipeWire main loop in a separate thread
@@ -263,7 +268,7 @@ void PipeWireStream::start()
 
 void PipeWireStream::cleanup()
 {
-    running_ = false;
+    running_.store(false);
 
     if (pw_main_loop_)
     {

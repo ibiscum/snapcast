@@ -206,6 +206,8 @@ void PcmStream::onControlNotification(const jsonrpcpp::Notification& notificatio
 
 void PcmStream::onControlLog(std::string line)
 {
+    if (line.empty())
+        return;
     if (line.back() == '\r')
         line.resize(line.size() - 1);
     if (line.empty())

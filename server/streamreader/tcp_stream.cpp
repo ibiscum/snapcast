@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -40,7 +40,7 @@ static constexpr auto LOG_TAG = "TcpStream";
 
 TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                      PcmStream::Source source)
-    : AsioStream<tcp::socket>(pcmListener, ioc, server_settings, uri, source), reconnect_timer_(ioc)
+    : AsioStream<tcp::socket>(pcmListener, ioc, server_settings, uri, source), reconnect_timer_(strand_)
 {
     static constexpr uint16_t DEFAULT_PORT = 4953;
     host_ = uri_.host;
@@ -56,9 +56,15 @@ TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
 
     port_ = cpt::stoi(uri_.getQuery("port", cpt::to_string(port_)), port_);
 
+    boost::system::error_code ec;
+    auto address = boost::asio::ip::make_address(host_, ec);
+    if (ec)
+        throw SnapException("Invalid host address '" + host_ + "': " + ec.message());
+    endpoint_ = tcp::endpoint(address, static_cast<unsigned short>(port_));
+
     LOG(INFO).tag(LOG_TAG) << "TcpStream host: " << host_ << ", port: " << port_ << ", is server: " << is_server_ << "\n";
     if (is_server_)
-        acceptor_ = make_unique<tcp::acceptor>(strand_, tcp::endpoint(boost::asio::ip::make_address(host_), port_));
+        acceptor_ = make_unique<tcp::acceptor>(strand_, endpoint_);
 }
 
 
@@ -71,6 +77,9 @@ void TcpStream::connect()
     {
         acceptor_->async_accept([this, self = shared_from_this()](boost::system::error_code ec, tcp::socket socket)
         {
+            if (!active_)
+                return;
+
             if (!ec)
             {
                 LOG(DEBUG).tag(LOG_TAG) << "New client connection\n";
@@ -79,6 +88,8 @@ void TcpStream::connect()
             }
             else
             {
+                if (ec == boost::asio::error::operation_aborted)
+                    return;
                 LOG(ERROR).tag(LOG_TAG) << "Accept failed: " << ec.message() << "\n";
             }
         });
@@ -86,9 +97,11 @@ void TcpStream::connect()
     else
     {
         stream_ = make_unique<tcp::socket>(strand_);
-        boost::asio::ip::tcp::endpoint endpoint(boost::asio::ip::make_address(host_), port_);
-        stream_->async_connect(endpoint, [this, self = shared_from_this()](const boost::system::error_code& ec)
+        stream_->async_connect(endpoint_, [this, self = shared_from_this()](const boost::system::error_code& ec)
         {
+            if (!active_)
+                return;
+
             if (!ec)
             {
                 LOG(DEBUG).tag(LOG_TAG) << "Connected\n";
@@ -96,6 +109,8 @@ void TcpStream::connect()
             }
             else
             {
+                if (ec == boost::asio::error::operation_aborted)
+                    return;
                 LOG(DEBUG).tag(LOG_TAG) << "Connect failed: " << ec.message() << "\n";
                 wait(reconnect_timer_, 1s, [this, self = shared_from_this()] { connect(); });
             }

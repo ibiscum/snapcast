@@ -147,6 +147,32 @@ ScriptStreamControl::ScriptStreamControl(const boost::asio::any_io_executor& exe
 }
 
 
+ScriptStreamControl::~ScriptStreamControl()
+{
+    lifetime_.reset();
+
+    boost::system::error_code ec;
+    if (stream_stdout_)
+    {
+        stream_stdout_->cancel(ec);
+        ec.clear();
+        stream_stdout_->close(ec);
+        stream_stdout_.reset();
+    }
+
+    if (stream_stderr_)
+    {
+        stream_stderr_->cancel(ec);
+        ec.clear();
+        stream_stderr_->close(ec);
+        stream_stderr_.reset();
+    }
+
+    if (process_.running())
+        process_.terminate();
+}
+
+
 
 void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSettings& server_setttings)
 {
@@ -196,18 +222,32 @@ void ScriptStreamControl::doCommand(const jsonrpcpp::Request& request)
 {
     std::string msg = request.to_json().dump() + "\n";
     LOG(INFO).tag(LOG_TAG) << "Sending request: " << msg;
-    in_.write(msg.data(), msg.size());
-    in_.flush();
+    try
+    {
+        in_.write(msg.data(), msg.size());
+        in_.flush();
+    }
+    catch (const std::exception& e)
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Failed to write request to script stdin: " << e.what() << "\n";
+    }
 }
 
 
 void ScriptStreamControl::stderrReadLine()
 {
     const std::string delimiter = "\n";
-    boost::asio::async_read_until(*stream_stderr_, streambuf_stderr_, delimiter, [this, delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+    auto lifetime = std::weak_ptr<void>(lifetime_);
+    boost::asio::async_read_until(*stream_stderr_, streambuf_stderr_, delimiter,
+                                  [this, lifetime, delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
+        if (lifetime.expired())
+            return;
+
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
             return;
         }
@@ -225,10 +265,17 @@ void ScriptStreamControl::stderrReadLine()
 void ScriptStreamControl::stdoutReadLine()
 {
     const std::string delimiter = "\n";
-    boost::asio::async_read_until(*stream_stdout_, streambuf_stdout_, delimiter, [this, delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+    auto lifetime = std::weak_ptr<void>(lifetime_);
+    boost::asio::async_read_until(*stream_stdout_, streambuf_stdout_, delimiter,
+                                  [this, lifetime, delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
+        if (lifetime.expired())
+            return;
+
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error while reading from stdout: " << ec.message() << "\n";
             return;
         }

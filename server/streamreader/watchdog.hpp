@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -24,6 +24,8 @@
 #include <boost/asio/steady_timer.hpp>
 
 // standard headers
+#include <chrono>
+#include <functional>
 
 
 namespace streamreader
@@ -54,7 +56,7 @@ public:
 private:
     boost::asio::steady_timer timer_;
     TimeoutHandler handler_;
-    std::chrono::milliseconds timeout_ms_;
+    std::chrono::milliseconds timeout_ms_{0};
 };
 
 } // namespace streamreader

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -43,6 +43,7 @@ void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
     }
     catch (const std::exception& e)
     {
+        dest = std::nullopt;
         LOG(ERROR).tag(LOG_TAG) << "failed to read tag: '" << tag << "': " << e.what() << '\n';
     }
 }
@@ -214,9 +215,17 @@ void Metadata::fromJson(const json& j)
     readTag(j, "url", url);
     readTag(j, "artUrl", art_url);
     art_data = std::nullopt;
-    if (j.contains("artData") && j["artData"].contains("data") && j["artData"].contains("extension"))
+    try
     {
-        art_data = ArtData{j["artData"]["data"].get<std::string>(), j["artData"]["extension"].get<std::string>()};
+        if (j.contains("artData") && j["artData"].contains("data") && j["artData"].contains("extension"))
+        {
+            art_data = ArtData{j["artData"]["data"].get<std::string>(), j["artData"]["extension"].get<std::string>()};
+        }
+    }
+    catch (const std::exception& e)
+    {
+        art_data = std::nullopt;
+        LOG(ERROR).tag(LOG_TAG) << "failed to read tag: 'artData': " << e.what() << '\n';
     }
     readTag(j, "useCount", use_count);
     readTag(j, "userRating", user_rating);

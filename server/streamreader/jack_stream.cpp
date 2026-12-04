@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
     Copyright (C) 2024  Marcus Weseloh <marcus@weseloh.cc>
 
     This program is free software: you can redistribute it and/or modify
@@ -115,6 +115,8 @@ void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Per
     {
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
         }
         else
@@ -127,7 +129,7 @@ void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Per
 
 JackStream::JackStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                        PcmStream::Source source)
-    : PcmStream(pcmListener, ioc, server_settings, uri, source), read_timer_(strand_), silence_(0ms), first_(true)
+    : PcmStream(pcmListener, ioc, server_settings, uri, source), client_(nullptr), read_timer_(strand_), silence_(0ms), first_(true)
 {
 
     serverName_ = uri_.getQuery("server_name", "default");
@@ -178,6 +180,7 @@ void JackStream::stop()
     LOG(TRACE).tag(LOG_TAG) << "JackStream::stop()\n";
 
     PcmStream::stop();
+    read_timer_.cancel();
     closeJackConnection();
 }
 
@@ -188,6 +191,11 @@ void JackStream::stop()
  */
 void JackStream::tryConnect()
 {
+    if (!active_)
+    {
+        return;
+    }
+
     try
     {
         if (!openJackConnection())
@@ -426,6 +434,11 @@ void JackStream::autoConnectPorts()
 
 void JackStream::onJackShutdown()
 {
+    if (!active_)
+    {
+        return;
+    }
+
     LOG(ERROR).tag(LOG_TAG) << "Jack has shut down, trying to connect again!\n";
     ports_.clear();
     client_ = nullptr;

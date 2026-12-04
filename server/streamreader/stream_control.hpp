@@ -24,6 +24,8 @@
 
 // 3rd party headers
 #include <boost/asio/any_io_executor.hpp>
+#include <boost/asio/posix/stream_descriptor.hpp>
+#include <boost/asio/streambuf.hpp>
 #if BOOST_VERSION >= 108800
 #include <boost/process/v1/child.hpp>
 #include <boost/process/v1/io.hpp>
@@ -35,7 +37,9 @@
 
 // standard headers
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 
 
@@ -106,7 +110,7 @@ public:
     /// c'tor
     ScriptStreamControl(const boost::asio::any_io_executor& executor, const std::filesystem::path& plugin_dir, std::string script, std::string params);
     /// d'tor
-    ~ScriptStreamControl() override = default;
+    ~ScriptStreamControl() override;
 
 private:
     /// Send a message to stdin of the process
@@ -127,6 +131,7 @@ private:
     std::string script_;
     std::string params_;
     bp::opstream in_;
+    std::shared_ptr<void> lifetime_{std::make_shared<int>(0)};
 };
 
 } // namespace streamreader

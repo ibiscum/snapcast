@@ -171,9 +171,10 @@ bool StreamManager::removeStream(const std::string& name)
     auto iter = std::find_if(streams_.begin(), streams_.end(), [&name](const PcmStreamPtr& stream) { return stream->getName() == name; });
     if (iter != streams_.end())
     {
+        const auto removed_name = (*iter)->getName();
         (*iter)->stop();
         streams_.erase(iter);
-        LOG(DEBUG).tag(LOG_TAG) << "Found and removed stream '" << (*iter)->getName() << "'\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Found and removed stream '" << removed_name << "'\n";
         return true;
     }
     else

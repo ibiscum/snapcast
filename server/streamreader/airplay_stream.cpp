@@ -26,6 +26,7 @@
 #include "common/utils/file_utils.hpp"
 
 // standard headers
+#include <cerrno>
 #include <memory>
 
 
@@ -221,6 +222,16 @@ void AirplayStream::connect()
 
 void AirplayStream::disconnect()
 {
+    pipe_open_timer_.cancel();
+    if (pipe_fd_ && pipe_fd_->is_open())
+    {
+        boost::system::error_code ec;
+        pipe_fd_->close(ec);
+        if (ec)
+            LOG(DEBUG).tag(LOG_TAG) << "Failed to close metadata pipe descriptor: " << ec.message() << "\n";
+    }
+    pipe_fd_ = nullptr;
+
     ProcessStream::disconnect();
     // Shairpot-sync created but does not remove the pipe
     if (utils::file::exists(pipePath_) && (remove(pipePath_.c_str()) != 0))
@@ -232,23 +243,32 @@ void AirplayStream::pipeReadLine()
 {
     if (!pipe_fd_ || !pipe_fd_->is_open())
     {
+        int fd = open(pipePath_.c_str(), O_RDONLY | O_NONBLOCK);
+        if (fd < 0)
+        {
+            LOG(ERROR).tag(LOG_TAG) << "Error opening metadata pipe, retrying in 500ms. Error: " << errno << "\n";
+            pipe_fd_ = nullptr;
+            wait(pipe_open_timer_, 500ms, [this, self = shared_from_this()] { pipeReadLine(); });
+            return;
+        }
+
         try
         {
-            int fd = open(pipePath_.c_str(), O_RDONLY | O_NONBLOCK);
             pipe_fd_ = std::make_unique<boost::asio::posix::stream_descriptor>(strand_, fd);
             LOG(INFO).tag(LOG_TAG) << "Metadata pipe opened: " << pipePath_ << "\n";
         }
         catch (const std::exception& e)
         {
+            close(fd);
             LOG(ERROR).tag(LOG_TAG) << "Error opening metadata pipe, retrying in 500ms. Error: " << e.what() << "\n";
             pipe_fd_ = nullptr;
-            wait(pipe_open_timer_, 500ms, [this] { pipeReadLine(); });
+            wait(pipe_open_timer_, 500ms, [this, self = shared_from_this()] { pipeReadLine(); });
             return;
         }
     }
 
     const std::string delimiter = "\n";
-    boost::asio::async_read_until(*pipe_fd_, streambuf_pipe_, delimiter, [this, delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+    boost::asio::async_read_until(*pipe_fd_, streambuf_pipe_, delimiter, [this, self = shared_from_this(), delimiter](const std::error_code& ec, std::size_t bytes_transferred)
     {
         if (ec)
         {
@@ -259,7 +279,7 @@ void AirplayStream::pipeReadLine()
                 static constexpr auto retry_ms = 2500ms;
                 LOG(read_logseverity_).tag(LOG_TAG) << "Waiting for metadata, retrying in " << retry_ms.count() << "ms\n";
                 read_logseverity_ = snapcast::logging::Severity::debug;
-                wait(pipe_open_timer_, retry_ms, [this] { pipeReadLine(); });
+                wait(pipe_open_timer_, retry_ms, [this, self = shared_from_this()] { pipeReadLine(); });
             }
             else
             {
@@ -329,7 +349,7 @@ void XMLCALL AirplayStream::element_start(void* userdata, const char* element_na
 
     self->buf_.assign("");
     if (name == "item")
-        self->entry_ = std::make_unique<TageEntry>();
+        self->entry_ = std::make_unique<TagEntry>();
 
     for (int i = 0; attr[i] != nullptr; i += 2)
     {
