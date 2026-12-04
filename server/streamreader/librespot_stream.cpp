@@ -219,7 +219,7 @@ void LibrespotStream::onStderrMsg(const std::string& line)
             if ((artist_pos != std::string::npos) && ((artist_end = line.rfind('>', ms_pos)) != std::string::npos) && (artist_end > artist_pos + 7))
             {
                 std::string artist = line.substr(artist_pos + 7, artist_end - artist_pos - 7);
-                LOG(INFO, LOG_TAG) << "artist: <" << artist << ">\n";
+                LOG(INFO).tag(LOG_TAG) << "artist: <" << artist << ">\n";
                 meta.artist = std::vector<std::string>{artist};
             }
             meta.duration = cpt::stod(ms) / 1000.;
