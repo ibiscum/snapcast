@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -106,7 +106,7 @@ void StreamSessionWebsocket::stop()
             tcp_ws_->next_layer().close(ec);
         }
     }
-    if (ec)
+    if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
         LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
     LOG(DEBUG).tag(LOG_TAG) << "stopped\n";
 }
@@ -178,20 +178,38 @@ void StreamSessionWebsocket::do_read_ws()
 
 void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_transferred)
 {
+    auto notify_disconnect = [this]()
+    {
+        if (messageReceiver_ != nullptr)
+            messageReceiver_->onDisconnect(this);
+        else
+            stop();
+    };
+
     tv now;
     LOG(DEBUG).tag(LOG_TAG) << "on_read_ws, ec: " << ec << ", bytes_transferred: " << bytes_transferred << "\n";
 
     // This indicates that the session was closed
     if (ec == websocket::error::closed)
     {
-        messageReceiver_->onDisconnect(this);
+        notify_disconnect();
         return;
     }
 
     if (ec)
     {
-        LOG(ERROR).tag(LOG_TAG) << "ControlSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
-        messageReceiver_->onDisconnect(this);
+        if (ec == boost::asio::error::operation_aborted)
+            return;
+
+        LOG(ERROR).tag(LOG_TAG) << "StreamSessionWebsocket::on_read_ws error: " << ec.message() << "\n";
+        notify_disconnect();
+        return;
+    }
+
+    if (bytes_transferred < base_msg_size_)
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Invalid message header size: " << bytes_transferred << ", expected at least " << base_msg_size_ << "\n";
+        notify_disconnect();
         return;
     }
 
@@ -199,6 +217,26 @@ void StreamSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes_
     baseMessage_.deserialize(data);
     LOG(DEBUG).tag(LOG_TAG) << "getNextMessage: " << baseMessage_.type << ", size: " << baseMessage_.size << ", id: " << baseMessage_.id
                         << ", refers: " << baseMessage_.refersTo << "\n";
+
+    if (baseMessage_.type > message_type::kLast)
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Unknown message type received: " << baseMessage_.type << ", size: " << baseMessage_.size << "\n";
+        notify_disconnect();
+        return;
+    }
+    if (baseMessage_.size > msg::max_size)
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Received message of type " << baseMessage_.type << " too large: " << baseMessage_.size << "\n";
+        notify_disconnect();
+        return;
+    }
+    const auto body_size = bytes_transferred - base_msg_size_;
+    if (baseMessage_.size > body_size)
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Message body shorter than declared size: " << body_size << " < " << baseMessage_.size << "\n";
+        notify_disconnect();
+        return;
+    }
 
     baseMessage_.received = now;
     if (messageReceiver_ != nullptr)

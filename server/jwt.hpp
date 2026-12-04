@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -84,12 +84,12 @@ public:
     /// c'tor
     Jwt();
 
-    /// Parse an base64 url encoded token of the form "<header>.<payload>.<signature>"
+    /// Parse a base64url-encoded token of the form "<header>.<payload>.<signature>"
     /// @param token The token
     /// @param pem_cert Certificate in PEM format to verify the signature
     /// @return true on success, else false
     bool parse(const std::string& token, const std::string& pem_cert);
-    /// Create an base64 url encoded token of the form "<header>.<payload>.<signature>"
+    /// Create a base64url-encoded token of the form "<header>.<payload>.<signature>"
     /// @param pem_key Private key in PEM format to sign the token
     /// @return the token or nullopt if failed
     std::optional<std::string> getToken(const std::string& pem_key) const;

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -62,21 +62,29 @@ void StreamSession::sendNext()
     buffer.on_air = true;
     boost::asio::post(strand_, [this, self = shared_from_this(), buffer]()
     {
-        sendAsync(buffer, [this, buffer](boost::system::error_code ec, std::size_t length)
+        sendAsync(buffer, [this, self, buffer](boost::system::error_code ec, std::size_t length)
         {
-            auto write_handler = buffer.getWriteHandler();
-            if (write_handler)
-                write_handler(ec, length);
-
-            messages_.pop_front();
-            if (ec)
+            boost::asio::post(strand_, [this, self, buffer, ec, length]()
             {
-                LOG(ERROR).tag(LOG_TAG) << "StreamSession write error (msg length: " << length << "): " << ec.message() << "\n";
-                messageReceiver_->onDisconnect(this);
-                return;
-            }
-            if (!messages_.empty())
-                sendNext();
+                auto write_handler = buffer.getWriteHandler();
+                if (write_handler)
+                    write_handler(ec, length);
+
+                if (!messages_.empty())
+                    messages_.pop_front();
+
+                if (ec)
+                {
+                    LOG(ERROR).tag(LOG_TAG) << "StreamSession write error (msg length: " << length << "): " << ec.message() << "\n";
+                    if (messageReceiver_ != nullptr)
+                        messageReceiver_->onDisconnect(this);
+                    else
+                        stop();
+                    return;
+                }
+                if (!messages_.empty())
+                    sendNext();
+            });
         });
     });
 }

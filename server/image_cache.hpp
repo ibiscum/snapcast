@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -65,6 +65,9 @@ public:
             ext = ext.substr(1);
         filename += "." + ext;
         std::lock_guard<std::mutex> lock(mutex_);
+        auto current = key_to_url_.find(key);
+        if (current != key_to_url_.end() && current->second != filename)
+            url_to_data_.erase(current->second);
         key_to_url_[key] = filename;
         url_to_data_[filename] = std::move(image);
         return filename;

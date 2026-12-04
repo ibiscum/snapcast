@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -122,8 +122,10 @@ void StreamServer::onMessageReceived(const std::shared_ptr<StreamSession>& strea
     catch (const std::exception& e)
     {
         LOG(ERROR).tag(LOG_TAG) << "Server::onMessageReceived exception: " << e.what() << ", message type: " << baseMessage.type << "\n";
-        auto session = getStreamSession(streamSession.get());
-        session->stop();
+        if (auto session = getStreamSession(streamSession.get()))
+            session->stop();
+        else
+            streamSession->stop();
     }
 }
 
@@ -180,18 +182,21 @@ session_ptr StreamServer::getStreamSession(const std::string& clientId) const
 }
 
 
-void StreamServer::startAccept()
+void StreamServer::startAccept(tcp::acceptor& acceptor)
 {
-    auto accept_handler = [this](error_code ec, tcp::socket socket)
+    acceptor.async_accept([this, &acceptor](const boost::system::error_code& ec, tcp::socket socket)
     {
         if (!ec)
+        {
             handleAccept(std::move(socket));
-        else
+            startAccept(acceptor);
+        }
+        else if (ec != boost::asio::error::operation_aborted)
+        {
             LOG(ERROR).tag(LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
-    };
-
-    for (auto& acceptor : acceptor_)
-        acceptor->async_accept(accept_handler);
+            startAccept(acceptor);
+        }
+    });
 }
 
 
@@ -216,7 +221,6 @@ void StreamServer::handleAccept(tcp::socket socket)
     {
         LOG(ERROR).tag(LOG_TAG) << "Exception in StreamServer::handleAccept: " << e.what() << "\n";
     }
-    startAccept();
 }
 
 
@@ -239,7 +243,8 @@ void StreamServer::start()
         }
     }
 
-    startAccept();
+    for (auto& acceptor : acceptor_)
+        startAccept(*acceptor);
 }
 
 

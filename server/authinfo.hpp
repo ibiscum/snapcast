@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <type_traits>
 
 /// Authentication error codes
 enum class AuthErrc
@@ -83,9 +84,9 @@ public:
     ErrorCode authenticatePlain(const std::string& user_password);
     /// Authenticate with bearer scheme
     // ErrorCode authenticateBearer(const std::string& token);
-    /// Authenticate with basic or bearer scheme with an auth header
+    /// Authenticate with basic or plain scheme with an auth header
     ErrorCode authenticate(const std::string& auth);
-    /// Authenticate with scheme ("basic" or "bearer") and auth param
+    /// Authenticate with scheme ("basic" or "plain") and auth param
     ErrorCode authenticate(const std::string& scheme, const std::string& param);
 
     // @return JWS token for @p username and @p password

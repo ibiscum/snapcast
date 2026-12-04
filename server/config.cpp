@@ -55,6 +55,8 @@ Config::~Config()
 
 void Config::init(const std::string& root_directory, const std::string& user, const std::string& group)
 {
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+
     string dir;
     auto home = getenv("HOME");
     if (!root_directory.empty())
@@ -109,6 +111,7 @@ void Config::init(const std::string& root_directory, const std::string& user, co
             ifs >> j;
             if (j.count("ConfigVersion") != 0u)
             {
+                groups.clear();
                 json jGroups = j["Groups"];
                 for (const auto& jGroup : jGroups)
                 {

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -53,8 +53,10 @@ void ControlSessionTcp::do_read()
 {
     const std::string delimiter = "\n";
     boost::asio::async_read_until(socket_, streambuf_, delimiter,
-                                  [this, self = shared_from_this(), delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+                                  [this, self = shared_from_this(), delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
+        if (ec == boost::asio::error::operation_aborted)
+            return;
         if (ec)
         {
             LOG(ERROR).tag(LOG_TAG) << "Error while reading from control socket: " << ec.message() << "\n";
@@ -70,10 +72,14 @@ void ControlSessionTcp::do_read()
             // LOG(DEBUG).tag(LOG_TAG) << "received: " << line << "\n";
             if ((message_receiver_ != nullptr) && !line.empty())
             {
-                message_receiver_->onMessageReceived(shared_from_this(), line, [this](const std::string& response)
+                std::weak_ptr<ControlSession> weak_self{self};
+                message_receiver_->onMessageReceived(self, line, [weak_self](const std::string& response)
                 {
                     if (!response.empty())
-                        sendAsync(response);
+                    {
+                        if (auto session = weak_self.lock())
+                            session->sendAsync(response);
+                    }
                 });
             }
         }
@@ -94,10 +100,10 @@ void ControlSessionTcp::stop()
     LOG(DEBUG).tag(LOG_TAG) << "ControlSession::stop\n";
     boost::system::error_code ec;
     socket_.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
-    if (ec)
+    if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
         LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
     socket_.close(ec);
-    if (ec)
+    if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
         LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
     LOG(DEBUG).tag(LOG_TAG) << "ControlSession ControlSession stopped\n";
 }
@@ -119,9 +125,11 @@ void ControlSessionTcp::sendAsync(const std::string& message)
 
 void ControlSessionTcp::send_next()
 {
-    boost::asio::async_write(socket_, boost::asio::buffer(messages_.front()), [this, self = shared_from_this()](std::error_code ec, std::size_t length)
+    boost::asio::async_write(socket_, boost::asio::buffer(messages_.front()), [this, self = shared_from_this()](boost::system::error_code ec, std::size_t length)
     {
         messages_.pop_front();
+        if (ec == boost::asio::error::operation_aborted)
+            return;
         if (ec)
         {
             LOG(ERROR).tag(LOG_TAG) << "Error while writing to control socket: " << ec.message() << "\n";

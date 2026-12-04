@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -66,13 +66,30 @@ void ControlSessionWebsocket::start()
 
 void ControlSessionWebsocket::stop()
 {
-    // if (ws_.is_open())
-    // {
-    //     boost::beast::error_code ec;
-    //     ws_.close(beast::websocket::close_code::normal, ec);
-    //     if (ec)
-    //         LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
-    // }
+    boost::system::error_code ec;
+#ifdef HAS_OPENSSL
+    if (is_ssl_ && ssl_ws_.has_value())
+    {
+        auto& socket = beast::get_lowest_layer(*ssl_ws_);
+        socket.shutdown(tcp_socket::shutdown_both, ec);
+        if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
+        socket.close(ec);
+        if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+        return;
+    }
+#endif
+    if (tcp_ws_.has_value())
+    {
+        auto& socket = beast::get_lowest_layer(*tcp_ws_);
+        socket.shutdown(tcp_socket::shutdown_both, ec);
+        if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
+        socket.close(ec);
+        if (ec && ec != boost::asio::error::not_connected && ec != boost::asio::error::bad_descriptor)
+            LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
+    }
 }
 
 
@@ -95,9 +112,11 @@ void ControlSessionWebsocket::send_next()
 {
     const std::string& message = messages_.front();
 
-    auto write_handler = [this, self = shared_from_this()](std::error_code ec, std::size_t length)
+    auto write_handler = [this, self = shared_from_this()](boost::system::error_code ec, std::size_t length)
     {
         messages_.pop_front();
+        if (ec == boost::asio::error::operation_aborted)
+            return;
         if (ec)
         {
             LOG(ERROR).tag(LOG_TAG) << "Error while writing to web socket: " << ec.message() << "\n";
@@ -113,12 +132,14 @@ void ControlSessionWebsocket::send_next()
 #ifdef HAS_OPENSSL
     if (is_ssl_)
     {
-        ssl_ws_->async_write(boost::asio::buffer(message), [write_handler](std::error_code ec, std::size_t length) { write_handler(ec, length); });
+        ssl_ws_->async_write(boost::asio::buffer(message),
+                             [write_handler](boost::system::error_code ec, std::size_t length) { write_handler(ec, length); });
     }
     else
 #endif
     {
-        tcp_ws_->async_write(boost::asio::buffer(message), [write_handler](std::error_code ec, std::size_t length) { write_handler(ec, length); });
+        tcp_ws_->async_write(boost::asio::buffer(message),
+                             [write_handler](boost::system::error_code ec, std::size_t length) { write_handler(ec, length); });
     }
 }
 
@@ -146,6 +167,8 @@ void ControlSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes
     // This indicates that the session was closed
     if (ec == websocket::error::closed)
         return;
+    if (ec == boost::asio::error::operation_aborted)
+        return;
 
     if (ec)
     {
@@ -159,11 +182,13 @@ void ControlSessionWebsocket::on_read_ws(beast::error_code ec, std::size_t bytes
         // LOG(DEBUG).tag(LOG_TAG) << "received: " << line << "\n";
         if (message_receiver_ != nullptr)
         {
-            message_receiver_->onMessageReceived(shared_from_this(), line, [this](const std::string& response)
+            std::weak_ptr<ControlSession> weak_self{shared_from_this()};
+            message_receiver_->onMessageReceived(shared_from_this(), line, [weak_self](const std::string& response)
             {
                 if (!response.empty())
                 {
-                    sendAsync(response);
+                    if (auto session = weak_self.lock())
+                        session->sendAsync(response);
                 }
             });
         }

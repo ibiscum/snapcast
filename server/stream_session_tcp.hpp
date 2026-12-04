@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -26,6 +26,7 @@
 #include <boost/asio/ip/tcp.hpp>
 
 // standard headers
+#include <string>
 
 using boost::asio::ip::tcp;
 
@@ -39,7 +40,7 @@ using boost::asio::ip::tcp;
 class StreamSessionTcp : public StreamSession
 {
 public:
-    /// ctor. Received message from the client are passed to StreamMessageReceiver
+    /// ctor. Received messages from the client are passed to StreamMessageReceiver
     StreamSessionTcp(StreamMessageReceiver* receiver, const ServerSettings& server_settings, tcp::socket&& socket);
     ~StreamSessionTcp() override;
     void start() override;

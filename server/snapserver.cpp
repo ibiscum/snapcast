@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -399,8 +399,10 @@ int main(int argc, char* argv[])
             settings.stream.sources.push_back(sourceValue->value(n));
         }
 
-        // TODO: auth
-        settings.auth.enabled = (roles_value->count() > 0) || (users_value->count() > 0);
+        const bool has_auth_config = (roles_value->count() > 0) || (users_value->count() > 0);
+        if (has_auth_config && !settings.auth.enabled)
+            LOG(WARNING).tag(LOG_TAG) << "Authorization roles/users configured, but authorization is disabled\n";
+
         if (settings.auth.enabled)
         {
             std::vector<std::string> roles;
@@ -417,7 +419,7 @@ int main(int argc, char* argv[])
             for (const auto& role : settings.auth.roles)
                 LOG(DEBUG).tag(LOG_TAG) << "Role: " << role->role << ", permissions: " << utils::string::container_to_string(role->permissions) << "\n";
             for (const auto& user : settings.auth.users)
-                LOG(DEBUG).tag(LOG_TAG) << "User: " << user.name << ", pw: " << user.password << ", role: " << user.role_name << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "User: " << user.name << ", role: " << user.role_name << "\n";
         }
 
 #ifdef HAS_DAEMON

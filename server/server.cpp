@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -310,11 +310,10 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
         helloMsg.deserialize(baseMessage, buffer);
         streamSession->clientId = helloMsg.getUniqueId();
         auto auth = helloMsg.getAuth();
-        // TODO: don't log passwords
+        const auto auth_scheme = auth.has_value() ? auth->scheme : std::string("<none>");
         LOG(INFO).tag(LOG_TAG) << "Hello from " << streamSession->clientId << ", host: " << helloMsg.getHostName() << ", v" << helloMsg.getVersion()
                            << ", ClientName: " << helloMsg.getClientName() << ", OS: " << helloMsg.getOS() << ", Arch: " << helloMsg.getArch()
-                           << ", Protocol version: " << helloMsg.getProtocolVersion() << ", Auth: " << auth.value_or(msg::Hello::Auth{}).toJson().dump()
-                           << "\n";
+                           << ", Protocol version: " << helloMsg.getProtocolVersion() << ", Auth scheme: " << auth_scheme << "\n";
 
         if (settings_.auth.enabled)
         {

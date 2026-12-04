@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -30,7 +30,9 @@
 #include <boost/asio/strand.hpp>
 
 // standard headers
+#include <cstddef>
 #include <deque>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -50,7 +52,7 @@ class StreamMessageReceiver
 public:
     /// message received callback
     virtual void onMessageReceived(const std::shared_ptr<StreamSession>& connection, const msg::BaseMessage& baseMessage, char* buffer) = 0;
-    /// disonnect callback
+    /// disconnect callback
     virtual void onDisconnect(StreamSession* connection) = 0;
 };
 

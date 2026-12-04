@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -108,12 +108,23 @@ EVP_PKEY* readCert(const std::string& key)
     {
         // Copies the data pointer. D2I functions update it
         const auto* data_pkey = reinterpret_cast<const uint8_t*>(data);
-        // Detects type and decodes the private key
+        // Decodes the certificate and extracts public key
         std::shared_ptr<X509> x509(d2i_X509(nullptr, &data_pkey, datalen), [](auto* p) { X509_free(p); });
+        if (x509 == nullptr)
+        {
+            LOG(ERROR).tag(LOG_TAG) << "d2i_X509 failed\n";
+            if (name != nullptr)
+                OPENSSL_free(name);
+            if (header != nullptr)
+                OPENSSL_free(header);
+            if (data != nullptr)
+                OPENSSL_free(data);
+            return nullptr;
+        }
         EVP_PKEY* pkey = X509_get_pubkey(x509.get());
         if (pkey == nullptr)
         {
-            LOG(ERROR).tag(LOG_TAG) << "d2i_AutoPrivateKey failed\n";
+            LOG(ERROR).tag(LOG_TAG) << "X509_get_pubkey failed\n";
         }
 
         // Free is only required after a PEM_bio_read successful return
@@ -258,11 +269,13 @@ bool Jwt::parse(const std::string& token, const std::string& pem_cert)
     try
     {
         json jheader = json::parse(header);
-        claims = json::parse(payload);
+        json parsed_claims = json::parse(payload);
+        if (!jheader.contains("alg") || !jheader["alg"].is_string() || jheader["alg"].get<std::string>() != "RS256")
+        {
+            LOG(ERROR).tag(LOG_TAG) << "Unsupported JWT algorithm\n";
+            return false;
+        }
         std::string signature = parts[2];
-        LOG(INFO).tag(LOG_TAG) << "Header: " << jheader << "\n";
-        LOG(INFO).tag(LOG_TAG) << "Payload: " << claims << "\n";
-        LOG(INFO).tag(LOG_TAG) << "Signature: " << signature << "\n";
         auto binary = base64url_decode(signature);
         std::string msg = parts[0] + "." + parts[1];
         bool auth;
@@ -276,6 +289,7 @@ bool Jwt::parse(const std::string& token, const std::string& pem_cert)
             LOG(ERROR).tag(LOG_TAG) << "Wrong signature\n";
             return false;
         }
+        claims = std::move(parsed_claims);
         return true;
     }
     catch (std::exception& e)
