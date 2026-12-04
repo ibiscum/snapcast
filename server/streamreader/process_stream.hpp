@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -26,6 +26,7 @@
 // 3rd party headers
 
 // standard headers
+#include <cstddef>
 #include <memory>
 #include <string>
 
@@ -58,13 +59,13 @@ protected:
     void disconnect() override;
 
     std::string exe_;      ///< filename of the process
-    std::string path_;     ///< base path of the provess
+    std::string path_;     ///< base path of the process
     std::string params_;   ///< parameters for the process
     bp::pipe pipe_stdout_; ///< stdout of the process
     bp::pipe pipe_stderr_; ///< stderr of the process
     bp::child process_;    ///< the process
 
-    bool logStderr_;                                   ///< log stderr to log?
+    bool logStderr_{false};                            ///< log stderr to log?
     boost::asio::streambuf streambuf_stderr_;          ///< stderr read buffer
     std::unique_ptr<stream_descriptor> stream_stderr_; ///< stderr stream
 
@@ -78,7 +79,7 @@ protected:
     /// @return the executables complete path to @p filename
     std::string findExe(const std::string& filename) const;
 
-    size_t wd_timeout_sec_;              ///< Watchdog timeout for arrival of new log lines
+    size_t wd_timeout_sec_{0};           ///< Watchdog timeout for arrival of new log lines
     std::unique_ptr<Watchdog> watchdog_; ///< the watchdog
     /// called on wd timeout, kills the process
     void onTimeout(std::chrono::milliseconds ms);

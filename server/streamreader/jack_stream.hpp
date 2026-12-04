@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
     Copyright (C) 2024  Marcus Weseloh <marcus@weseloh.cc>
 
     This program is free software: you can redistribute it and/or modify
@@ -50,6 +50,10 @@ public:
     void start() override;
     void stop() override;
 
+#ifdef SNAPCAST_TEST_HOOKS
+    friend class JackStreamTestHarness;
+#endif
+
 private:
     bool openJackConnection();
     void closeJackConnection();
@@ -70,7 +74,7 @@ private:
 
     std::string autoConnectRegex_;
     bool doAutoConnect_ = false;
-    int autoConnectSkip_;
+    int autoConnectSkip_{0};
 
     std::function<void(char*, jack_default_audio_sample_t*, unsigned long, unsigned long)> interleave_func_;
 

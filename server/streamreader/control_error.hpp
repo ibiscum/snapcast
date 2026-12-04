@@ -22,6 +22,7 @@
 // standard headers
 #include <cstdint>
 #include <system_error>
+#include <type_traits>
 
 
 // https://www.boost.org/doc/libs/develop/libs/outcome/doc/html/motivation/plug_error_code.html

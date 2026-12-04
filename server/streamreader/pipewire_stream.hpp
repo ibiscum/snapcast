@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
     Copyright (C) 2025  aanno <aannoaanno@gmail.com>
 
     This program is free software: you can redistribute it and/or modify
@@ -29,6 +29,7 @@
 #include <spa/param/audio/raw.h>
 
 // standard headers
+#include <atomic>
 #include <mutex>
 #include <thread>
 #include <vector>
@@ -52,6 +53,10 @@ public:
 
     void start() override;
     void stop() override;
+
+#ifdef SNAPCAST_TEST_HOOKS
+    friend class PipeWireStreamTestHarness;
+#endif
 
 protected:
     /// non-virtual version of stop(), for destructor
@@ -100,7 +105,7 @@ private:
 
     // Stream state
     pw_stream_state stream_state_{PW_STREAM_STATE_UNCONNECTED};
-    bool running_{false};
+    std::atomic<bool> running_{false};
 
     // PipeWire thread
     std::thread pw_thread_;

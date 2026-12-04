@@ -33,8 +33,8 @@
 namespace streamreader
 {
 
-/// Tage entry??
-struct TageEntry
+/// Tag entry
+struct TagEntry
 {
     std::string code;     ///< code
     std::string type;     ///< type
@@ -60,9 +60,13 @@ public:
     ~AirplayStream() override;
 
 private:
+#ifdef SNAPCAST_TEST_HOOKS
+    friend class AirplayStreamTestHarness;
+#endif
+
 #ifdef HAS_EXPAT
     XML_Parser parser_;
-    std::unique_ptr<TageEntry> entry_;
+    std::unique_ptr<TagEntry> entry_;
     std::string buf_;
     /// set whenever metadata_ has changed
     Metadata meta_;

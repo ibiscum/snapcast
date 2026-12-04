@@ -29,6 +29,17 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/server/streamreader/control_error.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/properties.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/metadata.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/pcm_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/process_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/pipe_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/stream_control.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/stream_manager.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/watchdog.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/tcp_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/airplay_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/file_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/librespot_stream.cpp
+    ${CMAKE_SOURCE_DIR}/server/streamreader/meta_stream.cpp
     ${CMAKE_SOURCE_DIR}/server/encoder/encoder_factory.cpp
     ${CMAKE_SOURCE_DIR}/server/encoder/null_encoder.cpp
     ${CMAKE_SOURCE_DIR}/server/encoder/pcm_encoder.cpp
@@ -40,6 +51,8 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/common/resampler.cpp
     ${CMAKE_SOURCE_DIR}/client/time_provider.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/decoder_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/airplay_stream_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/asio_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_connection_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/codec_header_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_info_test.cpp
@@ -52,14 +65,21 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/error_code_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/error_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/file_utils_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/file_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hello_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/json_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/logging_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/message_factory_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/message_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/metadata_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/meta_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/player_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_chunk_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pcm_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/pcm_device_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pipe_stream_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/properties_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/process_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/popl_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/queue_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/resampler_test.cpp
@@ -70,11 +90,16 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/string_utils_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_uri_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_control_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_manager_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/tcp_stream_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/librespot_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_defs_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_provider_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/utils_exec_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/version_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/watchdog_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/wire_chunk_test.cpp)
 
 if(AVAHI_FOUND)
@@ -84,6 +109,40 @@ if(AVAHI_FOUND)
     ${CMAKE_SOURCE_DIR}/client/browseZeroConf/browse_avahi.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/browse_avahi_test.cpp)
   include_directories(${AVAHI_INCLUDE_DIRS})
+endif()
+
+if(ALSA_FOUND)
+  list(
+    APPEND
+    TEST_SOURCES
+    ${CMAKE_SOURCE_DIR}/server/streamreader/alsa_stream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/alsa_stream_test.cpp)
+  list(APPEND TEST_LIBRARIES ${ALSA_LIBRARIES})
+  include_directories(${ALSA_INCLUDE_DIRS})
+endif()
+
+if(JACK_FOUND)
+  list(
+    APPEND
+    TEST_SOURCES
+    ${CMAKE_SOURCE_DIR}/server/streamreader/jack_stream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/jack_stream_test.cpp)
+  list(APPEND TEST_LIBRARIES ${JACK_LINK_LIBRARIES})
+  include_directories(${JACK_INCLUDE_DIRS})
+endif()
+
+if(PIPEWIRE_FOUND)
+  list(
+    APPEND
+    TEST_SOURCES
+    ${CMAKE_SOURCE_DIR}/server/streamreader/pipewire_stream.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/pipewire_stream_test.cpp)
+  list(APPEND TEST_LIBRARIES ${PIPEWIRE_LIBRARIES})
+  include_directories(SYSTEM ${PIPEWIRE_INCLUDE_DIRS})
+  if(EXISTS "${PIPEWIRE_INCLUDE_DIRS}/../spa-0.2")
+    include_directories(SYSTEM ${PIPEWIRE_INCLUDE_DIRS}/../spa-0.2)
+  endif()
+  link_directories(${PIPEWIRE_LIBRARY_DIRS})
 endif()
 
 if(BONJOUR_FOUND)
@@ -126,6 +185,12 @@ if(SOXR_FOUND)
   link_directories(${SOXR_LIBRARY_DIRS})
 endif()
 
+if(EXPAT_FOUND)
+  list(APPEND TEST_LIBRARIES ${EXPAT_LIBRARIES})
+  include_directories(${EXPAT_INCLUDE_DIRS})
+  link_directories(${EXPAT_LIBRARY_DIRS})
+endif()
+
 if(OPUS_FOUND)
   list(
     APPEND
@@ -162,8 +227,10 @@ find_package(OpenSSL REQUIRED)
 
 include_directories(SYSTEM ${Boost_INCLUDE_DIR})
 include_directories(${CMAKE_SOURCE_DIR}/client)
+include_directories(${CMAKE_SOURCE_DIR}/server)
 
 add_executable(snapcast_test ${TEST_SOURCES})
+target_compile_definitions(snapcast_test PRIVATE SNAPCAST_TEST_HOOKS)
 
 if(ANDROID)
   target_link_libraries(snapcast_test log)

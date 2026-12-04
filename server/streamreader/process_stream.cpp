@@ -28,6 +28,7 @@
 
 // standard headers
 #include <cstdio>
+#include <filesystem>
 #include <stdexcept>
 #include <vector>
 
@@ -83,7 +84,8 @@ std::string ProcessStream::findExe(const std::string& filename) const
     if (len != -1)
     {
         buff[len] = '\0';
-        return string(buff.data()) + "/" + exe;
+        auto executable_path = std::filesystem::path(buff.data());
+        return (executable_path.parent_path() / exe).string();
     }
 
     return "";
@@ -149,8 +151,20 @@ void ProcessStream::connect()
 
 void ProcessStream::disconnect()
 {
+    if (watchdog_)
+    {
+        watchdog_->stop();
+        watchdog_.reset();
+    }
+
+    if (stream_stderr_ && stream_stderr_->is_open())
+    {
+        boost::system::error_code ec;
+        stream_stderr_->close(ec);
+    }
+
     if (process_.running())
-        ::kill(-process_.native_handle(), SIGINT);
+        ::kill(process_.native_handle(), SIGINT);
     AsioStream<stream_descriptor>::disconnect();
 }
 
@@ -168,13 +182,18 @@ void ProcessStream::stderrReadLine()
 {
     const std::string delimiter = "\n";
     boost::asio::async_read_until(*stream_stderr_, streambuf_stderr_, delimiter,
-                                  [this, self = shared_from_this(), delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+                                  [this, self = shared_from_this(), delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted || !active_)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error while reading from stderr: " << ec.message() << "\n";
             return;
         }
+
+        if (!active_)
+            return;
 
         if (watchdog_)
             watchdog_->trigger();
@@ -196,8 +215,8 @@ void ProcessStream::stderrReadLine()
 void ProcessStream::onTimeout(std::chrono::milliseconds ms)
 {
     LOG(ERROR).tag(LOG_TAG) << "Watchdog timeout: " << ms.count() / 1000 << "s\n";
-    if (process_)
-        ::kill(-process_.native_handle(), SIGINT);
+    if (process_.running())
+        ::kill(process_.native_handle(), SIGINT);
 }
 
 } // namespace streamreader

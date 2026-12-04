@@ -100,6 +100,8 @@ void AsioStream<ReadStream>::wait(Timer& timer, const std::chrono::duration<Rep,
     {
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag("AsioStream") << "Error during async wait: " << ec.message() << "\n";
         }
         else
@@ -160,6 +162,7 @@ template <typename ReadStream>
 void AsioStream<ReadStream>::stop()
 {
     read_timer_.cancel();
+    state_timer_.cancel();
     disconnect();
     PcmStream::stop();
 }
@@ -177,6 +180,8 @@ void AsioStream<ReadStream>::disconnect()
 template <typename ReadStream>
 void AsioStream<ReadStream>::on_connect()
 {
+    if (!active_)
+        return;
     first_ = true;
     tvEncodedChunk_ = std::chrono::steady_clock::now();
     do_read();
@@ -186,12 +191,18 @@ void AsioStream<ReadStream>::on_connect()
 template <typename ReadStream>
 void AsioStream<ReadStream>::do_read()
 {
+    if (!active_)
+        return;
+
     // Reset the silence timer
     check_state(idle_threshold_ + std::chrono::milliseconds(chunk_ms_));
     boost::asio::async_read(*stream_, boost::asio::buffer(chunk_->payload, chunk_->payloadSize),
                             [this, self = shared_from_this()](boost::system::error_code ec, std::size_t length) mutable
     {
         state_timer_.cancel();
+
+        if (!active_)
+            return;
 
         if (ec)
         {
@@ -260,6 +271,8 @@ void AsioStream<ReadStream>::do_read()
             {
                 if (ec)
                 {
+                    if (ec == boost::asio::error::operation_aborted)
+                        return;
                     LOG(ERROR).tag("AsioStream") << "Error during async wait in stream '" << getName() << "': " << ec.message() << "\n";
                 }
                 else

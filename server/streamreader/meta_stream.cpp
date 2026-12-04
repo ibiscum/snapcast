@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -82,12 +82,14 @@ void MetaStream::start()
 
 void MetaStream::stop()
 {
-    active_ = false;
+    PcmStream::stop();
 }
 
 
 void MetaStream::onPropertiesChanged(const PcmStream* pcmStream, const Properties& properties)
 {
+    if (!active_)
+        return;
     LOG(DEBUG).tag(LOG_TAG) << "onPropertiesChanged: " << pcmStream->getName() << "\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())
@@ -98,6 +100,8 @@ void MetaStream::onPropertiesChanged(const PcmStream* pcmStream, const Propertie
 
 void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
 {
+    if (!active_)
+        return;
     LOG(DEBUG).tag(LOG_TAG) << "onStateChanged: " << pcmStream->getName() << ", state: " << state << "\n";
     std::lock_guard<std::recursive_mutex> lock(active_mutex_);
 
@@ -140,6 +144,8 @@ void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
 
 void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& chunk)
 {
+    if (!active_)
+        return;
     // LOG(TRACE).tag(LOG_TAG) << "onChunkRead: " << pcmStream->getName() << ", duration: " << chunk.durationMs() << "\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     std::lock_guard<std::recursive_mutex> lock(active_mutex_);
@@ -199,6 +205,8 @@ void MetaStream::onChunkEncoded(const PcmStream* pcmStream, std::shared_ptr<msg:
 
 void MetaStream::onResync(const PcmStream* pcmStream, double ms)
 {
+    if (!active_)
+        return;
     LOG(DEBUG).tag(LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
     // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())

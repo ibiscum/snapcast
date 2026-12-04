@@ -58,6 +58,8 @@ void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Per
     {
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error during async wait: " << ec.message() << "\n";
         }
         else
@@ -88,13 +90,14 @@ void AlsaStream::start()
     tvEncodedChunk_ = std::chrono::steady_clock::now();
     PcmStream::start();
     // wait(read_timer_, std::chrono::milliseconds(chunk_ms_), [this] { do_read(); });
-    boost::asio::post(strand_, [this] { do_read(); });
+    boost::asio::post(strand_, [this, self = shared_from_this()] { do_read(); });
 }
 
 
 void AlsaStream::stop()
 {
     PcmStream::stop();
+    read_timer_.cancel();
     uninitAlsa();
 }
 
@@ -188,6 +191,9 @@ void AlsaStream::uninitAlsa()
 
 void AlsaStream::do_read()
 {
+    if (!active_)
+        return;
+
     try
     {
         if (first_)
@@ -221,7 +227,7 @@ void AlsaStream::do_read()
                 missing += chunk_->duration<std::chrono::milliseconds>() / 2;
                 resync(missing);
                 first_ = true;
-                wait(read_timer_, missing, [this] { do_read(); });
+                wait(read_timer_, missing, [this, self = shared_from_this()] { do_read(); });
                 return;
             }
             // check if there is too much data available, i.e. if we are far behind
@@ -322,21 +328,21 @@ void AlsaStream::do_read()
         {
             // LOG(DEBUG).tag(LOG_TAG) << "Next read: " << std::chrono::duration_cast<std::chrono::milliseconds>(next_read).count() << "\n";
             // synchronize reads to an interval of chunk_ms_
-            wait(read_timer_, next_read, [this] { do_read(); });
+            wait(read_timer_, next_read, [this, self = shared_from_this()] { do_read(); });
             return;
         }
         else if (next_read >= -kResyncTolerance)
         {
             LOG(INFO).tag(LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
                                << " ms\n ";
-            boost::asio::post(strand_, [this] { do_read(); });
+            boost::asio::post(strand_, [this, self = shared_from_this()] { do_read(); });
         }
         else
         {
             // reading chunk_ms_ took longer than chunk_ms_
             resync(-next_read);
             first_ = true;
-            boost::asio::post(strand_, [this] { do_read(); });
+            boost::asio::post(strand_, [this, self = shared_from_this()] { do_read(); });
         }
 
         lastException_ = "";
@@ -350,8 +356,25 @@ void AlsaStream::do_read()
         }
         first_ = true;
         uninitAlsa();
-        initAlsa();
-        wait(read_timer_, 100ms, [this] { do_read(); });
+        if (!active_)
+            return;
+
+        try
+        {
+            initAlsa();
+        }
+        catch (const std::exception& init_exception)
+        {
+            if (lastException_ != init_exception.what())
+            {
+                LOG(ERROR).tag(LOG_TAG) << "Failed to reinitialize ALSA: " << init_exception.what() << "\n";
+                lastException_ = init_exception.what();
+            }
+            wait(read_timer_, 500ms, [this, self = shared_from_this()] { do_read(); });
+            return;
+        }
+
+        wait(read_timer_, 100ms, [this, self = shared_from_this()] { do_read(); });
     }
 }
 
