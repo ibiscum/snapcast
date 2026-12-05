@@ -34,6 +34,17 @@ TEST_CASE("SampleFormat parses wildcard fields")
     CHECK(!format.isInitialized());
 }
 
+TEST_CASE("SampleFormat supports partial wildcards")
+{
+    const SampleFormat format("48000:*:2");
+    CHECK(format.rate() == 48000);
+    CHECK(format.bits() == 0);
+    CHECK(format.channels() == 2);
+    CHECK(format.sampleSize() == 0);
+    CHECK(format.frameSize() == 0);
+    CHECK(format.isInitialized());
+}
+
 TEST_CASE("SampleFormat default constructor initializes zero format")
 {
     const SampleFormat format;
@@ -74,4 +85,6 @@ TEST_CASE("SampleFormat rejects malformed and out-of-range values")
     SNAPCAST_CHECK_THROWS_AS(SampleFormat("48000:16"), SnapException);
     SNAPCAST_CHECK_THROWS_AS(SampleFormat("48000:70000:2"), SnapException);
     SNAPCAST_CHECK_THROWS_AS(SampleFormat("4294967296:16:2"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(SampleFormat("48000:16:70000"), SnapException);
+    CHECK_THROWS(SampleFormat("48000:not-a-number:2"));
 }

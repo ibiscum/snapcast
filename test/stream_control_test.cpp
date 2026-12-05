@@ -30,6 +30,7 @@ class TestStreamControl : public streamreader::StreamControl
 public:
     using streamreader::StreamControl::StreamControl;
     using streamreader::StreamControl::onReceive;
+    using streamreader::StreamControl::onLog;
 
     int start_calls{0};
     int command_calls{0};
@@ -89,4 +90,39 @@ TEST_CASE("StreamControl ignores malformed incoming JSON without throwing")
     control.start("stream-id", settings, [](const jsonrpcpp::Notification&) {}, [](const jsonrpcpp::Request&) {}, [](std::string) {});
 
     CHECK_NOTHROW(control.onReceive("{invalid-json"));
+}
+
+TEST_CASE("StreamControl routes notifications and requests to their handlers")
+{
+    boost::asio::io_context ioc;
+    TestStreamControl control(ioc.get_executor());
+    ServerSettings settings;
+
+    int notifications = 0;
+    int requests = 0;
+    control.start("stream-id", settings,
+                  [&](const jsonrpcpp::Notification&) { ++notifications; },
+                  [&](const jsonrpcpp::Request&) { ++requests; },
+                  [&](std::string) {});
+
+    control.onReceive(R"({"jsonrpc":"2.0","method":"player.notify","params":{"state":"playing"}})");
+    control.onReceive(R"({"jsonrpc":"2.0","id":42,"method":"player.request","params":{"op":"next"}})");
+
+    CHECK(notifications == 1);
+    CHECK(requests == 1);
+}
+
+TEST_CASE("StreamControl forwards log messages to configured log handler")
+{
+    boost::asio::io_context ioc;
+    TestStreamControl control(ioc.get_executor());
+    ServerSettings settings;
+
+    std::string received_log;
+    control.start("stream-id", settings, [](const jsonrpcpp::Notification&) {}, [](const jsonrpcpp::Request&) {},
+                  [&](std::string message) { received_log = std::move(message); });
+
+    control.onLog("log-line");
+
+    CHECK(received_log == "log-line");
 }

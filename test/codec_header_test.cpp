@@ -25,6 +25,7 @@
 // standard headers
 #include <cstdint>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 
@@ -103,4 +104,69 @@ TEST_CASE("CodecHeader roundtrip preserves codec and payload")
     CHECK(static_cast<uint8_t>(decoded.payload[1]) == 0x20);
     CHECK(static_cast<uint8_t>(decoded.payload[2]) == 0x30);
     CHECK(static_cast<uint8_t>(decoded.payload[3]) == 0x40);
+}
+
+
+TEST_CASE("CodecHeader move constructor transfers payload ownership")
+{
+    msg::CodecHeader source("opus", 2);
+    REQUIRE(source.payload != nullptr);
+    source.payload[0] = 0xAB;
+    source.payload[1] = 0xCD;
+    auto* original_payload = source.payload;
+
+    msg::CodecHeader moved(std::move(source));
+
+    CHECK(moved.payload == original_payload);
+    CHECK(moved.codec == "opus");
+    CHECK(moved.payloadSize == 2);
+    CHECK(static_cast<uint8_t>(moved.payload[0]) == 0xAB);
+    CHECK(static_cast<uint8_t>(moved.payload[1]) == 0xCD);
+    CHECK(source.payload == nullptr);
+    CHECK(source.payloadSize == 0);
+}
+
+
+TEST_CASE("CodecHeader move assignment releases old payload and takes ownership")
+{
+    msg::CodecHeader source("flac", 3);
+    REQUIRE(source.payload != nullptr);
+    source.payload[0] = 0x01;
+    source.payload[1] = 0x02;
+    source.payload[2] = 0x03;
+    auto* source_payload = source.payload;
+
+    msg::CodecHeader destination("pcm", 1);
+    REQUIRE(destination.payload != nullptr);
+
+    destination = std::move(source);
+
+    CHECK(destination.payload == source_payload);
+    CHECK(destination.codec == "flac");
+    CHECK(destination.payloadSize == 3);
+    CHECK(static_cast<uint8_t>(destination.payload[0]) == 0x01);
+    CHECK(static_cast<uint8_t>(destination.payload[1]) == 0x02);
+    CHECK(static_cast<uint8_t>(destination.payload[2]) == 0x03);
+    CHECK(source.payload == nullptr);
+    CHECK(source.payloadSize == 0);
+}
+
+
+TEST_CASE("CodecHeader with empty payload serializes and deserializes safely")
+{
+    msg::CodecHeader header("pcm", 0);
+    CHECK(header.payload == nullptr);
+
+    std::ostringstream stream(std::ios::binary);
+    header.serialize(stream);
+
+    const auto serialized = stream.str();
+    std::vector<char> data(serialized.begin(), serialized.end());
+    msg::BaseMessage base;
+    base.deserialize(data.data());
+
+    msg::CodecHeader decoded;
+    decoded.deserialize(base, data.data() + base.getSize());
+    CHECK(decoded.codec == "pcm");
+    CHECK(decoded.payloadSize == 0);
 }

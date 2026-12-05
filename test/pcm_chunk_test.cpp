@@ -85,3 +85,24 @@ TEST_CASE("PcmChunk negative frame count is clamped to zero")
     CHECK(chunk.getFrameCount() == 0);
     CHECK(chunk.payloadSize == 0);
 }
+
+
+TEST_CASE("PcmChunk clamps read index after shrinking frame count")
+{
+    const SampleFormat format(48000, 16, 2);
+    msg::PcmChunk chunk(format, 1);
+    chunk.setFrameCount(4);
+    REQUIRE(chunk.getFrameCount() == 4);
+
+    CHECK(chunk.readFrames(nullptr, 3) == 3);
+    CHECK_FALSE(chunk.isEndOfChunk());
+
+    chunk.setFrameCount(1);
+    CHECK(chunk.getFrameCount() == 1);
+    CHECK(chunk.isEndOfChunk());
+
+    std::array<char, 4> out{{0x5A, 0x5A, 0x5A, 0x5A}};
+    CHECK(chunk.readFrames(out.data(), 1) == 0);
+    CHECK(out[0] == 0x5A);
+    CHECK(chunk.durationLeft<chronos::usec>().count() == 0);
+}

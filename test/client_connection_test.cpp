@@ -54,6 +54,21 @@ public:
     {
     }
 
+    std::size_t pendingRequestCount() const
+    {
+        return pending_requests_.size();
+    }
+
+    void setRequestIdForTest(uint16_t req_id)
+    {
+        reqId_ = req_id;
+    }
+
+    uint16_t lastSentMessageId() const
+    {
+        return last_sent_message_id_;
+    }
+
 private:
     boost::system::error_code doConnect(boost::asio::ip::basic_endpoint<boost::asio::ip::tcp>) override
     {
@@ -62,6 +77,14 @@ private:
 
     void write(boost::asio::streambuf& buffer, WriteHandler&& write_handler) override
     {
+        auto raw = buffer.data();
+        const auto* begin = boost::asio::buffer_cast<const char*>(raw);
+        std::vector<char> header(base_message_.getSize());
+        std::memcpy(header.data(), begin, header.size());
+        msg::BaseMessage sent_message;
+        sent_message.deserialize(header.data());
+        last_sent_message_id_ = sent_message.id;
+
         const auto length = buffer.size();
         boost::asio::post(strand_, [handler = std::move(write_handler), length, fail_write = fail_write_]() mutable
         {
@@ -73,6 +96,7 @@ private:
     }
 
     bool fail_write_;
+    uint16_t last_sent_message_id_{0};
 };
 
 void runFor(boost::asio::io_context& io_context, std::chrono::milliseconds duration)
@@ -105,6 +129,7 @@ TEST_CASE("ClientConnection sendRequest emits write error only once")
     runFor(io_context, 50ms);
     CHECK(callback_count == 1);
     CHECK(callback_ec == boost::asio::error::connection_reset);
+    CHECK(connection.pendingRequestCount() == 0);
 }
 
 
@@ -127,4 +152,34 @@ TEST_CASE("ClientConnection sendRequest times out once when write succeeds witho
     runFor(io_context, 50ms);
     CHECK(callback_count == 1);
     CHECK(callback_ec == boost::asio::error::timed_out);
+
+    io_context.restart();
+    connection.sendRequest(std::make_shared<msg::Time>(), 5ms,
+                           [&](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response)
+    {
+        ++callback_count;
+        callback_ec = ec;
+        CHECK(response == nullptr);
+    });
+
+    runFor(io_context, 50ms);
+    CHECK(callback_count == 2);
+    CHECK(callback_ec == boost::asio::error::timed_out);
+    CHECK(connection.pendingRequestCount() == 1);
+}
+
+
+TEST_CASE("ClientConnection sendRequest wraps request id at max boundary")
+{
+    boost::asio::io_context io_context;
+    TestClientConnection connection(io_context, false);
+    connection.setRequestIdForTest(9999);
+
+    connection.sendRequest(std::make_shared<msg::Time>(), 5ms,
+                           [](const boost::system::error_code&, std::unique_ptr<msg::BaseMessage>)
+    {
+    });
+
+    runFor(io_context, 50ms);
+    CHECK(connection.lastSentMessageId() == 1);
 }

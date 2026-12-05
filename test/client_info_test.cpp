@@ -69,3 +69,25 @@ TEST_CASE("ClientInfo roundtrip preserves fields")
     CHECK(decoded.getVolume() == 77);
     CHECK(decoded.isMuted());
 }
+
+
+TEST_CASE("ClientInfo accepts zero volume and unmuted state")
+{
+    msg::ClientInfo info;
+    info.setVolume(0);
+    info.setMuted(false);
+
+    CHECK(info.getVolume() == 0);
+    CHECK_FALSE(info.isMuted());
+}
+
+
+TEST_CASE("ClientInfo falls back to defaults for invalid JSON field types")
+{
+    msg::ClientInfo info;
+    info.msg["volume"] = "loud";
+    info.msg["muted"] = 1;
+
+    CHECK(info.getVolume() == 100);
+    CHECK_FALSE(info.isMuted());
+}

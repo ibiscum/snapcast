@@ -32,6 +32,8 @@ TEST_CASE("Time message defaults to kTime type and tv payload size")
     const msg::Time time;
     CHECK(time.type == message_type::kTime);
     CHECK(time.getSize() == sizeof(tv));
+    CHECK(time.latency.sec == 0);
+    CHECK(time.latency.usec == 0);
 }
 
 
@@ -53,4 +55,24 @@ TEST_CASE("Time message roundtrip preserves latency")
     decoded.deserialize(base, data.data() + base.getSize());
     CHECK(decoded.latency.sec == 2);
     CHECK(decoded.latency.usec == 345678);
+}
+
+
+TEST_CASE("Time message default roundtrip keeps zero latency")
+{
+    msg::Time time;
+
+    std::ostringstream stream(std::ios::binary);
+    time.serialize(stream);
+    const std::string serialized = stream.str();
+    REQUIRE(!serialized.empty());
+
+    std::vector<char> data(serialized.begin(), serialized.end());
+    msg::BaseMessage base;
+    base.deserialize(data.data());
+
+    msg::Time decoded;
+    decoded.deserialize(base, data.data() + base.getSize());
+    CHECK(decoded.latency.sec == 0);
+    CHECK(decoded.latency.usec == 0);
 }

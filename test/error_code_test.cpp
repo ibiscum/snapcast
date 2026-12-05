@@ -47,6 +47,13 @@ TEST_CASE("ErrorCode copy preserves detail")
 }
 
 
+TEST_CASE("ErrorCode without detail returns base message")
+{
+    const snapcast::ErrorCode error(make_error_code(ControlErrc::invalid_request));
+    CHECK(error.detailed_message() == error.message());
+}
+
+
 TEST_CASE("ErrorOr constructed from const ErrorCode preserves detail")
 {
     const snapcast::ErrorCode error(make_error_code(ControlErrc::can_not_control), "authorization failed");
@@ -54,6 +61,17 @@ TEST_CASE("ErrorOr constructed from const ErrorCode preserves detail")
 
     REQUIRE(wrapped.hasError());
     CHECK(wrapped.getError().detailed_message() == error.detailed_message());
+}
+
+
+TEST_CASE("ErrorOr value path and move extraction")
+{
+    snapcast::ErrorOr<std::string> wrapped(std::string("ok"));
+
+    REQUIRE(wrapped.hasValue());
+    CHECK_FALSE(wrapped.hasError());
+    CHECK(wrapped.getValue() == "ok");
+    CHECK(wrapped.takeValue() == "ok");
 }
 
 

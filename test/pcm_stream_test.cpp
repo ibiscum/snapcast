@@ -18,6 +18,7 @@
 
 // local headers
 #include "server/streamreader/pcm_stream.hpp"
+#include "common/snap_exception.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
@@ -58,4 +59,40 @@ TEST_CASE("PcmStream onControlLog handles empty lines")
 
     REQUIRE_NOTHROW(stream.onControlLog(""));
     REQUIRE_NOTHROW(stream.onControlLog("\r"));
+}
+
+
+TEST_CASE("PcmStream constructor validates mandatory URI query parameters")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    CHECK_THROWS_AS(
+        TestablePcmStream(&listener, ioc, settings, StreamUri("pipe:///tmp/test?name=test&sampleformat=48000:16:2"), streamreader::PcmStream::Source::config),
+        SnapException);
+    CHECK_THROWS_AS(
+        TestablePcmStream(&listener, ioc, settings, StreamUri("pipe:///tmp/test?codec=pcm&sampleformat=48000:16:2"), streamreader::PcmStream::Source::config),
+        SnapException);
+    CHECK_THROWS_AS(
+        TestablePcmStream(&listener, ioc, settings, StreamUri("pipe:///tmp/test?name=test&codec=pcm"), streamreader::PcmStream::Source::config),
+        SnapException);
+}
+
+
+TEST_CASE("PcmStream start and stop update stream state")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("pipe:///tmp/test?name=test&codec=pcm&sampleformat=48000:16:2");
+
+    TestablePcmStream stream(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+    CHECK(stream.getState() == streamreader::ReaderState::kIdle);
+
+    stream.start();
+    CHECK(stream.getState() == streamreader::ReaderState::kIdle);
+
+    stream.stop();
+    CHECK(stream.getState() == streamreader::ReaderState::kIdle);
 }

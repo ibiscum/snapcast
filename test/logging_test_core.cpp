@@ -30,6 +30,7 @@
 TEST_CASE("logging severity conversion is case-insensitive and honors default")
 {
     CHECK(snapcast::logging::to_severity("TRACE") == snapcast::logging::Severity::trace);
+    CHECK(snapcast::logging::to_severity("NOTICE") == snapcast::logging::Severity::notice);
     CHECK(snapcast::logging::to_severity("WaRnInG") == snapcast::logging::Severity::warning);
     CHECK(snapcast::logging::to_severity("unknown", snapcast::logging::Severity::error) == snapcast::logging::Severity::error);
 }
@@ -51,4 +52,11 @@ TEST_CASE("logging timestamp replaces #ms placeholder with three digits")
 
     REQUIRE(rendered.size() >= 3);
     CHECK(rendered.substr(rendered.size() - 3) == "123");
+}
+
+
+TEST_CASE("logging timestamp null sentinel returns format string unchanged")
+{
+    const snapcast::logging::Timestamp timestamp(nullptr);
+    CHECK(timestamp.to_string("%H:%M #ms") == "%H:%M #ms");
 }

@@ -145,6 +145,11 @@ TEST_CASE("PcmDecoder validates null input")
     decoder::PcmDecoder decoder;
     SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
     SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+
+    msg::CodecHeader header("pcm", 0);
+    header.payload = nullptr;
+    header.payloadSize = 44;
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
 }
 
 

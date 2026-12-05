@@ -36,6 +36,21 @@ public:
     {
         stream.do_read();
     }
+
+    static const std::string& device(const AlsaStream& stream)
+    {
+        return stream.device_;
+    }
+
+    static bool sendSilence(const AlsaStream& stream)
+    {
+        return stream.send_silence_;
+    }
+
+    static std::chrono::milliseconds idleThreshold(const AlsaStream& stream)
+    {
+        return stream.idle_threshold_;
+    }
 };
 
 } // namespace streamreader
@@ -66,4 +81,32 @@ TEST_CASE("AlsaStream do_read is a no-op while inactive")
 
     REQUIRE_NOTHROW(streamreader::AlsaStreamTestHarness::doRead(*stream));
     CHECK(stream->getState() == streamreader::ReaderState::kIdle);
+}
+
+
+TEST_CASE("AlsaStream uses default capture settings when URI parameters are absent")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("alsa:///?name=test&codec=pcm&sampleformat=48000:16:2");
+    auto stream = std::make_shared<streamreader::AlsaStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(streamreader::AlsaStreamTestHarness::device(*stream) == "hw:0");
+    CHECK_FALSE(streamreader::AlsaStreamTestHarness::sendSilence(*stream));
+    CHECK(streamreader::AlsaStreamTestHarness::idleThreshold(*stream) == std::chrono::milliseconds(100));
+}
+
+
+TEST_CASE("AlsaStream applies URI overrides and clamps idle threshold minimum")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("alsa:///?name=test&codec=pcm&sampleformat=48000:16:2&device=hw:2,0&send_silence=true&idle_threshold=1");
+    auto stream = std::make_shared<streamreader::AlsaStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(streamreader::AlsaStreamTestHarness::device(*stream) == "hw:2,0");
+    CHECK(streamreader::AlsaStreamTestHarness::sendSilence(*stream));
+    CHECK(streamreader::AlsaStreamTestHarness::idleThreshold(*stream) == std::chrono::milliseconds(10));
 }

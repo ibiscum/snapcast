@@ -78,3 +78,26 @@ TEST_CASE("Hello roundtrip preserves auth payload")
     CHECK(decodedAuth->scheme == "bearer");
     CHECK(decodedAuth->param == "token-123");
 }
+
+
+TEST_CASE("Hello protocol version falls back to 1 when missing or invalid")
+{
+    msg::Hello hello;
+    hello.msg = json::object();
+    CHECK(hello.getProtocolVersion() == 1);
+
+    hello.msg["SnapStreamProtocolVersion"] = "invalid";
+    CHECK(hello.getProtocolVersion() == 1);
+}
+
+
+TEST_CASE("Hello unique ID does not append suffix for default or invalid instance")
+{
+    msg::Hello hello;
+    hello.msg["ID"] = "client-id";
+    hello.msg["Instance"] = 1;
+    CHECK(hello.getUniqueId() == "client-id");
+
+    hello.msg["Instance"] = "bad";
+    CHECK(hello.getUniqueId() == "client-id");
+}

@@ -55,3 +55,41 @@ TEST_CASE("base64 decode ignores trailing invalid data after valid block")
     CHECK(base64_decode("Zm9v$") == "foo");
     CHECK(base64url_decode("Zm9v$") == "foo");
 }
+
+
+TEST_CASE("base64 roundtrip preserves embedded null bytes")
+{
+    const std::string source{"a\0b\0c", 5};
+    CHECK(base64_decode(base64_encode(source)) == source);
+    CHECK(base64url_decode(base64url_encode(source)) == source);
+}
+
+
+TEST_CASE("base64url translates plus and slash characters")
+{
+    const std::string source{"\xFB\xFF\xFF", 3};
+    CHECK(base64_encode(source) == "+///");
+    CHECK(base64url_encode(source) == "-___");
+    CHECK(base64url_decode("-___") == source);
+}
+
+
+TEST_CASE("base64url decode accepts missing padding")
+{
+    CHECK(base64url_decode("Zg") == "f");
+    CHECK(base64url_decode("Zm8") == "fo");
+    CHECK(base64url_decode("Zm9v") == "foo");
+}
+
+
+TEST_CASE("base64 decode returns empty for invalid leading character")
+{
+    CHECK(base64_decode("$Zm9v").empty());
+    CHECK(base64url_decode("$Zm9v").empty());
+}
+
+
+TEST_CASE("base64url decode with illegal remainder length returns empty result")
+{
+    CHECK(base64url_decode("Z").empty());
+}

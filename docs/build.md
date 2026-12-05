@@ -136,7 +136,7 @@ Configure with tests enabled, build, and run all tests:
 ```sh
 cd <snapcast dir>
 cmake -S . -B build -DBUILD_TESTS=ON
-cmake --build build -j
+cmake --build build -j 1 -v
 <snapcast dir>/bin/snapcast_test
 ```
 
@@ -144,6 +144,12 @@ You can list available tests:
 
 ```sh
 <snapcast dir>/bin/snapcast_test --list-tests
+```
+
+Run the stream-removal integration test executable directly:
+
+```sh
+<snapcast dir>/bin/stream_removal_integration_test "*Stream removal through JSON-RPC is stable*"
 ```
 
 Note: CTest currently reports "No tests were found" because tests are not registered via `add_test(...)` in the CMake files.

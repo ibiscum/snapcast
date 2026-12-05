@@ -78,3 +78,44 @@ TEST_CASE("FileStream connect throws when file disappears after construction")
     REQUIRE(std::filesystem::remove(filePath));
     CHECK_THROWS(stream->connect());
 }
+
+
+TEST_CASE("FileStream constructor rejects non-regular path")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    const auto dirPath = makeTempPath(".dir");
+    REQUIRE(std::filesystem::create_directories(dirPath));
+
+    StreamUri uri("file://" + dirPath.string() + "?name=test&codec=pcm&sampleformat=48000:16:2");
+    CHECK_THROWS(std::make_shared<TestFileStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config));
+
+    std::filesystem::remove_all(dirPath);
+}
+
+
+TEST_CASE("FileStream constructor sets metadata title from filename")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    const auto filePath = makeTempPath("-song.raw.pcm");
+    {
+        std::ofstream out(filePath, std::ios::binary);
+        REQUIRE(out.is_open());
+        out << "pcm-data";
+    }
+
+    StreamUri uri("file://" + filePath.string() + "?name=test&codec=pcm&sampleformat=48000:16:2");
+    auto stream = std::make_shared<TestFileStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    const auto& props = stream->getProperties();
+    REQUIRE(props.metadata.has_value());
+    REQUIRE(props.metadata->title.has_value());
+    CHECK(*props.metadata->title == filePath.filename().replace_extension("").string());
+
+    std::filesystem::remove(filePath);
+}

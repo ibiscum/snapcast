@@ -109,3 +109,38 @@ TEST_CASE("WireChunk roundtrip preserves timestamp and payload")
     const auto payload = decoded.getPayload<uint16_t>();
     CHECK(payload.second == 2);
 }
+
+
+TEST_CASE("WireChunk move operations transfer payload ownership")
+{
+    msg::WireChunk source(2);
+    REQUIRE(source.payload != nullptr);
+    source.timestamp = tv(1, 2);
+    source.payload[0] = 0x5a;
+    source.payload[1] = 0x6b;
+
+    char* original_payload = source.payload;
+    msg::WireChunk moved(std::move(source));
+    CHECK(source.payload == nullptr);
+    CHECK(source.payloadSize == 0);
+    REQUIRE(moved.payload == original_payload);
+    CHECK(moved.payloadSize == 2);
+    CHECK(moved.timestamp.sec == 1);
+    CHECK(moved.timestamp.usec == 2);
+
+    msg::WireChunk destination(1);
+    destination = std::move(moved);
+    CHECK(moved.payload == nullptr);
+    CHECK(moved.payloadSize == 0);
+    REQUIRE(destination.payload == original_payload);
+    CHECK(destination.payloadSize == 2);
+}
+
+
+TEST_CASE("WireChunk zero-size payload stays null")
+{
+    msg::WireChunk chunk(0);
+    CHECK(chunk.payload == nullptr);
+    CHECK(chunk.payloadSize == 0);
+    CHECK(chunk.getSize() == sizeof(tv) + sizeof(int32_t));
+}

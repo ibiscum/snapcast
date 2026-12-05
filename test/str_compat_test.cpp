@@ -41,6 +41,19 @@ TEST_CASE("str_compat stoi with default returns fallback on invalid input")
 }
 
 
+TEST_CASE("str_compat stoi with default returns fallback on out of range input")
+{
+    CHECK(cpt::stoi("999999999999999999999999", 17) == 17);
+}
+
+
+TEST_CASE("str_compat numeric conversions throw on invalid input")
+{
+    CHECK_THROWS(cpt::stoul("abc"));
+    CHECK_THROWS(cpt::stod("abc"));
+}
+
+
 TEST_CASE("str_compat to_string mirrors numeric rendering")
 {
     CHECK(cpt::to_string(123) == "123");

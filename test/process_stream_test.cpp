@@ -17,6 +17,7 @@
 ***/
 
 // local headers
+#include "common/snap_exception.hpp"
 #include "server/streamreader/process_stream.hpp"
 
 // 3rd party headers
@@ -24,8 +25,10 @@
 
 // standard headers
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <unistd.h>
@@ -61,6 +64,12 @@ std::filesystem::path currentExecutable()
     return std::filesystem::path(buff.data());
 }
 
+std::filesystem::path makeTempPath(const char* suffix)
+{
+    const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+    return std::filesystem::temp_directory_path() / ("snapcast-process-stream-test-" + std::to_string(getpid()) + "-" + std::to_string(now) + suffix);
+}
+
 } // namespace
 
 TEST_CASE("ProcessStream findExe resolves fallback path in executable directory")
@@ -75,4 +84,42 @@ TEST_CASE("ProcessStream findExe resolves fallback path in executable directory"
     const auto expected = (currentExecutable().parent_path() / executable).string();
 
     CHECK(stream.findExe(executable) == expected);
+}
+
+
+TEST_CASE("ProcessStream in RPC mode rejects executables outside sandbox")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    settings.stream.sandbox_dir = makeTempPath("-sandbox");
+    std::filesystem::create_directories(settings.stream.sandbox_dir);
+
+    StreamUri uri("process:///bin/echo?name=test&codec=pcm&sampleformat=48000:16:2");
+    CHECK_THROWS_AS(TestProcessStream(&listener, ioc, settings, uri, streamreader::PcmStream::Source::rpc), SnapException);
+
+    std::filesystem::remove_all(settings.stream.sandbox_dir);
+}
+
+
+TEST_CASE("ProcessStream in RPC mode accepts executable inside sandbox")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    settings.stream.sandbox_dir = makeTempPath("-sandbox");
+    std::filesystem::create_directories(settings.stream.sandbox_dir);
+
+    const auto executable_path = settings.stream.sandbox_dir / "script.sh";
+    {
+        std::ofstream out(executable_path);
+        REQUIRE(out.is_open());
+        out << "#!/bin/sh\nexit 0\n";
+    }
+
+    StreamUri uri("process:///" + executable_path.string() + "?name=test&codec=pcm&sampleformat=48000:16:2");
+    TestProcessStream stream(&listener, ioc, settings, uri, streamreader::PcmStream::Source::rpc);
+    CHECK(stream.getUri().path == executable_path.string());
+
+    std::filesystem::remove_all(settings.stream.sandbox_dir);
 }

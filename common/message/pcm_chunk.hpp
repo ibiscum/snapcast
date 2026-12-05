@@ -84,18 +84,22 @@ public:
             return 0;
 
         // logd << "read: " << frameCount << ", total: " << (wireChunk->length / format.frameSize()) << ", idx: " << idx;// << "\n";
-        int result = frame_count;
         const auto available_frames = payloadSize / frame_size;
-        if (idx_ + frame_count > available_frames)
-            result = available_frames - idx_;
+        if (idx_ >= available_frames)
+            return 0;
+
+        int result = static_cast<int>(frame_count);
+        const auto remaining_frames = available_frames - idx_;
+        if (frame_count > remaining_frames)
+            result = static_cast<int>(remaining_frames);
 
         // logd << ", from: " << format.frameSize()*idx << ", to: " << format.frameSize()*idx + format.frameSize()*result;
-        if (output_buffer != nullptr)
+        if ((output_buffer != nullptr) && (payload != nullptr))
             memcpy(static_cast<char*>(output_buffer),
                    payload + static_cast<size_t>(frame_size) * static_cast<size_t>(idx_),
                    static_cast<size_t>(frame_size) * static_cast<size_t>(result));
 
-        idx_ += result;
+        idx_ += static_cast<uint32_t>(result);
         // logd << ", new idx: " << idx << ", result: " << result << ", wireChunk->length: " << wireChunk->length << ", format.frameSize(): " <<
         // format.frameSize() << "\n";
         return result;
@@ -166,6 +170,8 @@ public:
             payload = static_cast<char*>(realloc(payload, new_size));
         }
         payloadSize = new_size;
+        if (idx_ > getFrameCount())
+            idx_ = getFrameCount();
     }
 
     /// @return duration of this chunk in [ms]

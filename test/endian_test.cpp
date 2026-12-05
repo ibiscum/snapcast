@@ -57,3 +57,15 @@ TEST_CASE("endian swap specializations map through swap macros")
     CHECK(endian::swap(val32) == static_cast<int32_t>(SWAP_32(val32)));
     CHECK(endian::swap(val64) == static_cast<int64_t>(SWAP_64(val64)));
 }
+
+
+TEST_CASE("endian swap is an involution for signed integer specializations")
+{
+    const int16_t v16 = static_cast<int16_t>(0x81F0);
+    const int32_t v32 = static_cast<int32_t>(0x8123F0AA);
+    const int64_t v64 = static_cast<int64_t>(0x8123456789ABCDEFULL);
+
+    CHECK(endian::swap(endian::swap(v16)) == v16);
+    CHECK(endian::swap(endian::swap(v32)) == v32);
+    CHECK(endian::swap(endian::swap(v64)) == v64);
+}

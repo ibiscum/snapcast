@@ -127,6 +127,8 @@ int mkdirRecursive(const char* path, mode_t mode)
         res = mkdir(current_path.c_str(), mode);
         if ((res != 0) && (errno != EEXIST))
             return res;
+        if ((res != 0) && (errno == EEXIST))
+            res = 0;
     }
     return res;
 }

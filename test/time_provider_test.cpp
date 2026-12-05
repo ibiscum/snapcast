@@ -72,3 +72,26 @@ TEST_CASE("TimeProvider serverNow applies configured offset")
     CHECK(diff >= 120000);
     CHECK(diff <= 130000);
 }
+
+
+TEST_CASE("TimeProvider setDiff supports negative one-way offset")
+{
+    auto& timeProvider = TimeProvider::getInstance();
+    const tv c2s(1, 0);
+    const tv s2c(2, 0);
+
+    for (int i = 0; i < 201; ++i)
+        timeProvider.setDiff(c2s, s2c);
+
+    CHECK(timeProvider.getDiffToServer<chronos::usec>().count() == -500000);
+}
+
+
+TEST_CASE("TimeProvider median filter ignores single large outlier")
+{
+    auto& timeProvider = TimeProvider::getInstance();
+    stabilizeDiffToServer(125.0);
+    timeProvider.setDiffToServer(10000.0);
+
+    CHECK(timeProvider.getDiffToServer<chronos::usec>().count() == 125000);
+}

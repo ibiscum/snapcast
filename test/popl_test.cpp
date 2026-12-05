@@ -53,3 +53,24 @@ TEST_CASE("popl parser stops option parsing after double dash")
     CHECK(op.non_option_args()[1] == "-x");
     CHECK(op.non_option_args()[2] == "tail");
 }
+
+
+TEST_CASE("popl parser reports unknown options and continues parsing")
+{
+    popl::OptionParser op("test parser");
+    auto switch_option = op.add<popl::Switch>("v", "verbose", "verbosity");
+
+    const std::vector<std::string> args_storage = {"prog", "--unknown", "-v", "tail"};
+    std::vector<const char*> argv;
+    argv.reserve(args_storage.size());
+    for (const auto& arg : args_storage)
+        argv.push_back(arg.c_str());
+
+    op.parse(static_cast<int>(argv.size()), argv.data());
+
+    CHECK(switch_option->is_set());
+    REQUIRE(op.unknown_options().size() == 1);
+    CHECK(op.unknown_options().front() == "--unknown");
+    REQUIRE(op.non_option_args().size() == 1);
+    CHECK(op.non_option_args()[0] == "tail");
+}

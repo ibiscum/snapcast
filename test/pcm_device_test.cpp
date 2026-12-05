@@ -39,3 +39,12 @@ TEST_CASE("PcmDevice value constructor preserves provided fields")
     CHECK(device.name == "hw:3");
     CHECK(device.description == "USB DAC");
 }
+
+
+TEST_CASE("PcmDevice value constructor defaults description to empty")
+{
+    const player::PcmDevice device(5, "hw:5");
+    CHECK(device.idx == 5);
+    CHECK(device.name == "hw:5");
+    CHECK(device.description.empty());
+}

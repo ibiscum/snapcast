@@ -123,3 +123,39 @@ TEST_CASE("Encoder encode invokes callback after init")
 
     CHECK(callbackCalled);
 }
+
+
+TEST_CASE("Encoder re-init replaces callback and sample format")
+{
+    TestEncoder encoder;
+    bool firstCallbackCalled = false;
+    bool secondCallbackCalled = false;
+
+    encoder.init(
+        [&firstCallbackCalled](const encoder::Encoder&, std::shared_ptr<msg::PcmChunk>, double)
+        {
+            firstCallbackCalled = true;
+        },
+        SampleFormat(48000, 16, 2));
+
+    encoder.init(
+        [&secondCallbackCalled](const encoder::Encoder&, std::shared_ptr<msg::PcmChunk>, double)
+        {
+            secondCallbackCalled = true;
+        },
+        SampleFormat(96000, 24, 2));
+
+    msg::PcmChunk chunk;
+    encoder.encode(chunk);
+
+    CHECK_FALSE(firstCallbackCalled);
+    CHECK(secondCallbackCalled);
+    CHECK(encoder.observedSampleFormat().toString() == "96000:24:2");
+}
+
+
+TEST_CASE("Encoder base header is null until derived encoder sets it")
+{
+    TestEncoder encoder;
+    CHECK(encoder.getHeader() == nullptr);
+}

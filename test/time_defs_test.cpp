@@ -45,3 +45,24 @@ TEST_CASE("chronos abs and duration helpers convert consistently")
     CHECK(chronos::duration<chronos::msec>(chronos::usec(3500)) == 3);
     CHECK(chronos::duration<chronos::usec>(chronos::msec(2)) == 2000);
 }
+
+
+TEST_CASE("chronos timeofday helpers produce normalized timeval")
+{
+    timeval steady{};
+    timeval system{};
+    chronos::steadytimeofday(&steady);
+    chronos::systemtimeofday(&system);
+
+    CHECK(steady.tv_usec >= 0);
+    CHECK(steady.tv_usec < 1000000);
+    CHECK(system.tv_usec >= 0);
+    CHECK(system.tv_usec < 1000000);
+}
+
+
+TEST_CASE("chronos diff returns zero for equal timestamps")
+{
+    const timeval tv{5, 123456};
+    CHECK(chronos::diff<chronos::usec>(tv, tv).count() == 0);
+}

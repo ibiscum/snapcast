@@ -554,7 +554,7 @@ TEST_CASE("Librespot2")
         std::string artist = j["ARTIST"].get<std::string>();
         REQUIRE(artist == "artist");
         std::string title = j["TITLE"].get<std::string>();
-        REQUIRE(title == title);
+        REQUIRE(title == "title");
     }
 }
 
@@ -860,4 +860,6 @@ TEST_CASE("Auth")
         REQUIRE(!auth.hasPermission("Group.SetName"));
         REQUIRE(!auth.hasPermission("Server.GetStatus"));
     }
+
+    CHECK_THROWS_AS(auth_settings.init({}, {"badaix:secret:missing-role"}), SnapException);
 }
