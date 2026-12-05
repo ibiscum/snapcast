@@ -7,7 +7,7 @@
     https://github.com/badaix/jsonrpcpp
 
     This file is part of jsonrpc++
-    Copyright (C) 2017-2025 Johannes Pohl
+    Copyright (C) 2017-2026 Johannes Pohl
 
     This software may be modified and distributed under the terms
     of the MIT license.  See the LICENSE file for details.
@@ -26,8 +26,14 @@
 #include <nlohmann/json.hpp>
 
 // standard headers
+#include <cstdint>
 #include <cstring>
 #include <exception>
+#include <functional>
+#include <map>
+#include <memory>
+#include <ostream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -705,6 +711,12 @@ inline Parameter::Parameter(const std::string& key1, const Json& value1, const s
 
 inline void Parameter::add(const std::string& key, const Json& value)
 {
+    if (type != value_t::map)
+    {
+        param_array.clear();
+        type = value_t::map;
+    }
+    isNull = false;
     param_map[key] = value;
 }
 
@@ -722,12 +734,14 @@ inline void Parameter::parse_json(const Json& json)
         param_array = json.get<std::vector<Json>>();
         param_map.clear();
         type = value_t::array;
+        isNull = false;
     }
     else
     {
         param_map = json.get<std::map<std::string, Json>>();
         param_array.clear();
         type = value_t::map;
+        isNull = false;
     }
 }
 

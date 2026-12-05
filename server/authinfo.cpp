@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -150,7 +150,7 @@ ErrorCode AuthInfo::authenticateBasic(const std::string& credentials)
     username_ = utils::string::split_left(username, ':', password);
     auto ec = validateUser(username_, password);
 
-    LOG(INFO).tag(LOG_TAG) << "Authorization basic: " << credentials << ", user: " << username_ << ", password: " << password << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization basic user: " << username_ << "\n";
     is_authenticated_ = (ec.value() == 0);
     return ec;
 }
@@ -163,8 +163,7 @@ ErrorCode AuthInfo::authenticatePlain(const std::string& user_password)
     username_ = utils::string::split_left(user_password, ':', password);
     auto ec = validateUser(username_, password);
 
-    // TODO: don't log passwords
-    LOG(INFO).tag(LOG_TAG) << "Authorization basic: " << user_password << ", user: " << username_ << "\n"; // , password: " << password << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization plain user: " << username_ << "\n";
     is_authenticated_ = (ec.value() == 0);
     return ec;
 }

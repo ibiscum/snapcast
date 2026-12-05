@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -31,7 +31,9 @@
 #endif
 
 // standard headers
-
+#include <cstddef>
+#include <optional>
+#include <string>
 
 namespace beast = boost::beast;         // from <boost/beast.hpp>
 namespace websocket = beast::websocket; // from <boost/beast/websocket.hpp>
@@ -42,11 +44,11 @@ using ssl_socket = boost::asio::ssl::stream<tcp_socket>;
 using ssl_websocket = websocket::stream<ssl_socket>;
 #endif
 
-/// Endpoint for a connected control client.
+/// Endpoint for a connected streaming client.
 /**
- * Endpoint for a connected control client.
+ * Endpoint for a connected streaming client.
  * Messages are sent to the client with the "send" method.
- * Received messages from the client are passed to the ControlMessageReceiver callback
+ * Received messages from the client are passed to the StreamMessageReceiver callback
  */
 class StreamSessionWebsocket : public StreamSession
 {

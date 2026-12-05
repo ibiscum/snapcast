@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2024  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -40,9 +40,9 @@ public:
     /// Response callback function for requests
     using ResponseHandler = std::function<void(const std::string& response)>;
     // TODO: rename, error handling
-    /// Called when a comtrol message @p message is received by @p session, response is written to @p response_handler
+    /// Called when a control message @p message is received by @p session, response is written to @p response_handler
     virtual void onMessageReceived(std::shared_ptr<ControlSession> session, const std::string& message, const ResponseHandler& response_handler) = 0;
-    /// Called when a comtrol session is created
+    /// Called when a control session is created
     virtual void onNewSession(std::shared_ptr<ControlSession> session) = 0;
     /// Called when a stream session is created
     virtual void onNewSession(std::shared_ptr<StreamSession> session) = 0;

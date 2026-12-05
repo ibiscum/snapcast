@@ -291,7 +291,8 @@ struct Group : public JsonConfigItem
     {
         if (client)
             id = client->id;
-        id = generateUUID();
+        else
+            id = generateUUID();
     }
 
     void fromJson(const json& j) override

@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -22,8 +22,6 @@
 // local headers
 #include "common/logging.hpp"
 #include <nlohmann/json.hpp>
-#include "common/logging.hpp"
-#include <nlohmann/json.hpp>
 #include "control_session_http.hpp"
 #include "control_session_tcp.hpp"
 #include "server_settings.hpp"
@@ -35,6 +33,8 @@
 
 // standard headers
 #include <iostream>
+#include <sys/socket.h>
+#include <sys/time.h>
 
 
 using namespace std;
@@ -172,9 +172,9 @@ void ControlServer::onNewSession(std::shared_ptr<StreamSession> session)
 }
 
 
-void ControlServer::startAccept()
+void ControlServer::startAccept(tcp::acceptor& acceptor)
 {
-    auto accept_handler = [this](error_code ec, tcp::socket socket)
+    acceptor.async_accept([this, &acceptor](const boost::system::error_code& ec, tcp::socket socket)
     {
         if (!ec)
         {
@@ -209,14 +209,14 @@ void ControlServer::startAccept()
                 LOG(ERROR).tag(LOG_TAG) << "Port unknown, should not listen on this port?!?\n";
             }
 
-            startAccept();
+            startAccept(acceptor);
         }
-        else
+        else if (ec != boost::asio::error::operation_aborted)
+        {
             LOG(ERROR).tag(LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
-    };
-
-    for (auto& acceptor : acceptor_)
-        acceptor->async_accept(accept_handler);
+            startAccept(acceptor);
+        }
+    });
 }
 
 
@@ -275,7 +275,8 @@ void ControlServer::start()
         }
     }
 
-    startAccept();
+    for (auto& acceptor : acceptor_)
+        startAccept(*acceptor);
 }
 
 

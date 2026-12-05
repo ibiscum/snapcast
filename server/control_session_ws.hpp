@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -23,24 +23,31 @@
 #include "control_session.hpp"
 
 // 3rd party headers
+#include <boost/asio/any_io_executor.hpp>
 #include <boost/asio/strand.hpp>
 #include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
 #ifdef HAS_OPENSSL
+#include <boost/asio/ssl.hpp>
 #include <boost/beast/ssl.hpp>
 #endif
 
 // standard headers
 #include <deque>
 #include <optional>
+#include <string>
 
 
 namespace beast = boost::beast;         // from <boost/beast.hpp>
 namespace websocket = beast::websocket; // from <boost/beast/websocket.hpp>
 using tcp_socket = boost::asio::ip::tcp::socket;
+#ifdef HAS_OPENSSL
 using ssl_socket = boost::asio::ssl::stream<tcp_socket>;
+#endif
 using tcp_websocket = websocket::stream<tcp_socket>;
+#ifdef HAS_OPENSSL
 using ssl_websocket = websocket::stream<ssl_socket>;
+#endif
 
 
 /// Endpoint for a connected control client.

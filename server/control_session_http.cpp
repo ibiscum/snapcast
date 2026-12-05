@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -369,23 +369,31 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
         if (is_ssl_)
         {
 #ifdef HAS_OPENSSL
-            ssl_socket_->async_shutdown([&](const boost::system::error_code& error)
+            ssl_socket_->async_shutdown([this](const boost::system::error_code& error)
             {
                 if (error.failed())
-                    LOG(INFO).tag(LOG_TAG) << "Failed to shudown ssl socket: " << error << "\n";
-                else if (boost::system::error_code res = ssl_socket_->next_layer().shutdown(tcp_socket::shutdown_send, ec); res.failed())
-                    LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+                    LOG(INFO).tag(LOG_TAG) << "Failed to shutdown ssl socket: " << error << "\n";
+                else
+                {
+                    boost::system::error_code shutdown_ec;
+                    if (boost::system::error_code res = ssl_socket_->next_layer().shutdown(tcp_socket::shutdown_send, shutdown_ec); res.failed())
+                        LOG(ERROR).tag(LOG_TAG) << "Failed to shutdown socket: " << res << "\n";
+                }
             });
 #endif
         }
-        else if (boost::system::error_code res = tcp_socket_->shutdown(tcp_socket::shutdown_send, ec); res.failed())
+        else
         {
-            LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+            boost::system::error_code shutdown_ec;
+            if (boost::system::error_code res = tcp_socket_->shutdown(tcp_socket::shutdown_send, shutdown_ec); res.failed())
+                LOG(ERROR).tag(LOG_TAG) << "Failed to shutdown socket: " << res << "\n";
         }
         return;
     }
 
     // Handle the error, if any
+    if (ec == boost::asio::error::operation_aborted)
+        return;
     if (ec)
     {
         LOG(ERROR).tag(LOG_TAG) << "ControlSessionHttp::on_read error: " << ec.message() << ", code: " << ec.value() << "\n";
@@ -456,7 +464,10 @@ void ControlSessionHttp::on_read(beast::error_code ec, std::size_t bytes_transfe
                 });
             }
         }
-        return;
+        else
+        {
+            LOG(WARNING).tag(LOG_TAG) << "Rejected websocket upgrade for invalid target: " << req_.target() << "\n";
+        }
     }
 
     auto authheader = req_[beast::http::field::authorization];
@@ -502,6 +513,8 @@ void ControlSessionHttp::on_write(beast::error_code ec, std::size_t bytes, bool 
     std::ignore = bytes;
 
     // Handle the error, if any
+    if (ec == boost::asio::error::operation_aborted)
+        return;
     if (ec)
     {
         LOG(ERROR).tag(LOG_TAG) << "ControlSessionHttp::on_write, error: " << ec.message() << "\n";
@@ -525,7 +538,7 @@ void ControlSessionHttp::on_write(beast::error_code ec, std::size_t bytes, bool 
         }
 
         if (res.failed())
-            LOG(ERROR).tag(LOG_TAG) << "Failed to shudown socket: " << res << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Failed to shutdown socket: " << res << "\n";
         return;
     }
 

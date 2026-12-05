@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -33,6 +33,7 @@
 // standard headers
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 
@@ -43,7 +44,7 @@ using acceptor_ptr = std::unique_ptr<tcp::acceptor>;
 using session_ptr = std::shared_ptr<StreamSession>;
 
 
-/// Forwars PCM data to the connected clients
+/// Forwards PCM data to the connected clients
 /**
  * Reads PCM data from several StreamSessions
  * Accepts and holds client connections (StreamSession)
@@ -63,7 +64,7 @@ public:
     /// Stop accepting connections and active sessions
     void stop();
 
-    /// Send a message to all connceted clients
+    /// Send a message to all connected clients
     //	void send(const msg::BaseMessage* message);
 
     /// Add a new stream session
@@ -77,7 +78,7 @@ public:
     session_ptr getStreamSession(const StreamSession* session) const;
 
 private:
-    void startAccept();
+    void startAccept(tcp::acceptor& acceptor);
     void handleAccept(tcp::socket socket);
     void cleanup();
 

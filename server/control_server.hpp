@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -59,7 +59,7 @@ public:
     void send(const std::string& message, const ControlSession* excludeSession = nullptr);
 
 private:
-    void startAccept();
+    void startAccept(tcp::acceptor& acceptor);
 
     void cleanup();
 

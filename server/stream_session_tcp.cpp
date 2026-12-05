@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -62,10 +62,10 @@ void StreamSessionTcp::stop()
     {
         boost::system::error_code ec;
         socket_.shutdown(boost::asio::ip::tcp::socket::shutdown_both, ec);
-        if (ec)
+        if (ec && ec != boost::asio::error::not_connected)
             LOG(ERROR).tag(LOG_TAG) << "Error in socket shutdown: " << ec.message() << "\n";
         socket_.close(ec);
-        if (ec)
+        if (ec && ec != boost::asio::error::bad_descriptor)
             LOG(ERROR).tag(LOG_TAG) << "Error in socket close: " << ec.message() << "\n";
         LOG(DEBUG).tag(LOG_TAG) << "stopped\n";
     }
@@ -87,13 +87,23 @@ std::string StreamSessionTcp::getIP()
 
 void StreamSessionTcp::readNext()
 {
+    auto notify_disconnect = [this]()
+    {
+        if (messageReceiver_ != nullptr)
+            messageReceiver_->onDisconnect(this);
+        else
+            stop();
+    };
+
     boost::asio::async_read(socket_, boost::asio::buffer(buffer_, base_msg_size_),
-                            [this, self = shared_from_this()](boost::system::error_code ec, std::size_t length) mutable
+                            [this, self = shared_from_this(), notify_disconnect](boost::system::error_code ec, std::size_t length) mutable
     {
         if (ec)
         {
+            if (ec == boost::asio::error::operation_aborted)
+                return;
             LOG(ERROR).tag(LOG_TAG) << "Error reading message header of length " << length << ": " << ec.message() << "\n";
-            messageReceiver_->onDisconnect(this);
+            notify_disconnect();
             return;
         }
 
@@ -103,25 +113,28 @@ void StreamSessionTcp::readNext()
         if (baseMessage_.type > message_type::kLast)
         {
             LOG(ERROR).tag(LOG_TAG) << "unknown message type received: " << baseMessage_.type << ", size: " << baseMessage_.size << "\n";
-            messageReceiver_->onDisconnect(this);
+            notify_disconnect();
             return;
         }
         else if (baseMessage_.size > msg::max_size)
         {
             LOG(ERROR).tag(LOG_TAG) << "received message of type " << baseMessage_.type << " to large: " << baseMessage_.size << "\n";
-            messageReceiver_->onDisconnect(this);
+            notify_disconnect();
             return;
         }
 
         if (baseMessage_.size > buffer_.size())
             buffer_.resize(baseMessage_.size);
 
-        boost::asio::async_read(socket_, boost::asio::buffer(buffer_, baseMessage_.size), [this, self](boost::system::error_code ec, std::size_t length) mutable
+        boost::asio::async_read(socket_, boost::asio::buffer(buffer_, baseMessage_.size),
+                                [this, self, notify_disconnect](boost::system::error_code ec, std::size_t length) mutable
         {
             if (ec)
             {
+                if (ec == boost::asio::error::operation_aborted)
+                    return;
                 LOG(ERROR).tag(LOG_TAG) << "Error reading message body of length " << length << ": " << ec.message() << "\n";
-                messageReceiver_->onDisconnect(this);
+                notify_disconnect();
                 return;
             }
 

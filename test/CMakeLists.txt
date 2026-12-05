@@ -18,6 +18,8 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/test_main.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/logging_test_core.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/base64_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/authinfo_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/config_test.cpp
     ${CMAKE_SOURCE_DIR}/common/stream_uri.cpp
     ${CMAKE_SOURCE_DIR}/common/base64.cpp
     ${CMAKE_SOURCE_DIR}/common/daemon.cpp
@@ -25,7 +27,13 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/common/utils/string_utils.cpp
     ${CMAKE_SOURCE_DIR}/common/utils/file_utils.cpp
     ${CMAKE_SOURCE_DIR}/server/authinfo.cpp
-    # ${CMAKE_SOURCE_DIR}/server/jwt.cpp
+    ${CMAKE_SOURCE_DIR}/server/config.cpp
+    ${CMAKE_SOURCE_DIR}/server/control_session_tcp.cpp
+    ${CMAKE_SOURCE_DIR}/server/control_session_ws.cpp
+    ${CMAKE_SOURCE_DIR}/server/jwt.cpp
+    ${CMAKE_SOURCE_DIR}/server/stream_session.cpp
+    ${CMAKE_SOURCE_DIR}/server/stream_session_tcp.cpp
+    ${CMAKE_SOURCE_DIR}/server/stream_session_ws.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/control_error.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/properties.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/metadata.cpp
@@ -55,6 +63,8 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/asio_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_connection_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/codec_header_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/control_session_tcp_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/control_session_ws_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_info_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_settings_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/daemon_test.cpp
@@ -67,7 +77,10 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/file_utils_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/file_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/hello_message_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/image_cache_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/json_message_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/jsonrpcpp_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/jwt_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/logging_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/message_factory_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/message_test.cpp
@@ -85,13 +98,17 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/resampler_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample_format_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/server_settings_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/server_settings_auth_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/snap_exception_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/str_compat_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/string_utils_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_uri_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_control_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_manager_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_tcp_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_ws_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tcp_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/librespot_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_defs_test.cpp

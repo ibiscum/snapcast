@@ -1,6 +1,6 @@
 /***
     This file is part of snapcast
-    Copyright (C) 2014-2025  Johannes Pohl
+    Copyright (C) 2014-2026  Johannes Pohl
 
     This program is free software: you can redistribute it and/or modify
     it under the terms of the GNU General Public License as published by
@@ -42,9 +42,9 @@ struct ServerSettings
         int threads{-1};
         /// PID file, if running as daemon
         std::string pid_file{"/var/run/snapserver/pid"};
-        /// User when running as deaemon
+        /// User when running as daemon
         std::string user{"snapserver"};
-        /// Group when running as deaemon
+        /// Group when running as daemon
         std::string group;
         /// Server data dir
         std::string data_dir;
@@ -82,30 +82,33 @@ struct ServerSettings
         /// Init with @p conf_roles and @p conf_users
         void init(const std::vector<std::string>& conf_roles, const std::vector<std::string>& conf_users)
         {
-            roles.clear();
-            users.clear();
+            std::vector<std::shared_ptr<ServerSettings::Authorization::Role>> new_roles;
+            std::vector<User> new_users;
 
             for (const auto& role : conf_roles)
-                roles.emplace_back(std::make_shared<ServerSettings::Authorization::Role>(role));
+                new_roles.emplace_back(std::make_shared<ServerSettings::Authorization::Role>(role));
 
             auto empty_role = std::make_shared<ServerSettings::Authorization::Role>();
             for (const auto& conf_user : conf_users)
             {
-                users.emplace_back(conf_user);
-                ServerSettings::Authorization::User& user = users.back();
+                new_users.emplace_back(conf_user);
+                ServerSettings::Authorization::User& user = new_users.back();
                 if (user.role_name.empty())
                 {
                     user.role = empty_role;
                 }
                 else
                 {
-                    const auto& role_iter = std::find_if(roles.begin(), roles.end(), [&](const auto& role) { return role->role == user.role_name; });
-                    if (role_iter != roles.end())
+                    const auto& role_iter = std::find_if(new_roles.begin(), new_roles.end(), [&](const auto& role) { return role->role == user.role_name; });
+                    if (role_iter != new_roles.end())
                         user.role = *role_iter;
                 }
                 if (user.role == nullptr)
                     throw SnapException("Role '" + user.role_name + "' for user '" + user.name + "' not found");
             }
+
+            roles = std::move(new_roles);
+            users = std::move(new_users);
         }
 
         /// Role settings

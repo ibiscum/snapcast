@@ -999,8 +999,7 @@ void ServerAuthenticateRequest::execute(const jsonrpcpp::request_ptr& request, A
 
     auto scheme = request->params().get<std::string>("scheme");
     auto param = request->params().get<std::string>("param");
-    // TODO: don't log passwords
-    LOG(INFO).tag(LOG_TAG) << "Authorization scheme: " << scheme << ", param: " << param << "\n";
+    LOG(INFO).tag(LOG_TAG) << "Authorization scheme: " << scheme << "\n";
     auto ec = authinfo.authenticate(scheme, param);
 
     std::shared_ptr<jsonrpcpp::Response> response;
