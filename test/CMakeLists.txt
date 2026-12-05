@@ -95,6 +95,7 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/tcp_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/librespot_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_defs_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/throw_expectation_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_provider_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/time_message_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/utils_exec_test.cpp
@@ -242,3 +243,6 @@ target_link_libraries(snapcast_test spdlog::spdlog fmt::fmt)
 if(TEST_LIBRARIES)
   target_link_libraries(snapcast_test ${TEST_LIBRARIES})
 endif()
+
+add_executable(stream_removal_integration_test ${CMAKE_CURRENT_SOURCE_DIR}/stream_removal_test.cpp)
+target_link_libraries(stream_removal_integration_test Catch2::Catch2WithMain Catch2::Catch2)

@@ -36,12 +36,25 @@ TEST_CASE("ClientSettings defaults are initialized")
 TEST_CASE("ClientSettings server SSL detection follows URI scheme")
 {
     ClientSettings settings;
+    CHECK_FALSE(settings.server.isSsl());
+
     settings.server.uri.scheme = "tcp";
     CHECK_FALSE(settings.server.isSsl());
 
     settings.server.uri.scheme = "ws";
     CHECK_FALSE(settings.server.isSsl());
 
+    settings.server.uri.scheme = "https";
+    CHECK_FALSE(settings.server.isSsl());
+
     settings.server.uri.scheme = "wss";
     CHECK(settings.server.isSsl());
+}
+
+
+TEST_CASE("ClientSettings server auth and certificate options are disabled by default")
+{
+    const ClientSettings settings;
+    CHECK_FALSE(settings.server.auth.has_value());
+    CHECK_FALSE(settings.server.server_certificate.has_value());
 }

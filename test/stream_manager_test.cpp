@@ -95,3 +95,45 @@ TEST_CASE("StreamManager getDefaultStream skips null codec and honors configured
     REQUIRE(default_stream != nullptr);
     CHECK(default_stream->getName() == "s2");
 }
+
+TEST_CASE("StreamManager default stream falls back to first non-null stream")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    settings.stream.default_source = "missing";
+    streamreader::StreamManager manager(&listener, ioc, settings);
+
+    manager.addStream("pipe:///tmp/snapcast-stream-manager-fallback-null?name=s0&codec=null&sampleformat=48000:16:2&mode=read",
+                      streamreader::PcmStream::Source::config);
+    manager.addStream("pipe:///tmp/snapcast-stream-manager-fallback-first?name=s1&codec=pcm&sampleformat=48000:16:2&mode=read",
+                      streamreader::PcmStream::Source::config);
+    manager.addStream("pipe:///tmp/snapcast-stream-manager-fallback-second?name=s2&codec=pcm&sampleformat=48000:16:2&mode=read",
+                      streamreader::PcmStream::Source::config);
+
+    const auto default_stream = manager.getDefaultStream();
+    REQUIRE(default_stream != nullptr);
+    CHECK(default_stream->getName() == "s1");
+}
+
+TEST_CASE("StreamManager getStream and toJson expose only standalone streams")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    streamreader::StreamManager manager(&listener, ioc, settings);
+
+    manager.addStream("pipe:///tmp/snapcast-stream-manager-lookup-hidden?name=hidden&codec=null&sampleformat=48000:16:2&mode=read",
+                      streamreader::PcmStream::Source::config);
+    manager.addStream("pipe:///tmp/snapcast-stream-manager-lookup-main?name=main&codec=pcm&sampleformat=48000:16:2&mode=read",
+                      streamreader::PcmStream::Source::config);
+
+    REQUIRE(manager.getStream("main") != nullptr);
+    CHECK(manager.getStream("main")->getName() == "main");
+    CHECK(manager.getStream("does-not-exist") == nullptr);
+
+    const auto as_json = manager.toJson();
+    REQUIRE(as_json.is_array());
+    REQUIRE(as_json.size() == 1);
+    CHECK(as_json[0].at("id").get<std::string>() == "main");
+}

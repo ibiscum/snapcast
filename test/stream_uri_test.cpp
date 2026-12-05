@@ -23,6 +23,9 @@
 #include <catch2/catch_test_macros.hpp>
 
 
+#include <stdexcept>
+
+
 TEST_CASE("StreamUri ignores invalid ports")
 {
     SECTION("negative port")
@@ -48,6 +51,14 @@ TEST_CASE("StreamUri ignores invalid ports")
         REQUIRE_FALSE(uri.port.has_value());
         REQUIRE(uri.toString() == "tcp://localhost/path");
     }
+
+    SECTION("zero port")
+    {
+        StreamUri uri("tcp://localhost:0/path");
+        REQUIRE(uri.host == "localhost");
+        REQUIRE_FALSE(uri.port.has_value());
+        REQUIRE(uri.toString() == "tcp://localhost/path");
+    }
 }
 
 
@@ -57,4 +68,11 @@ TEST_CASE("StreamUri accepts max valid tcp port")
     REQUIRE(uri.port.has_value());
     REQUIRE(uri.port.value() == 65535);
     REQUIRE(uri.toString() == "tcp://localhost:65535/path");
+}
+
+
+TEST_CASE("StreamUri rejects malformed URI structure")
+{
+    REQUIRE_THROWS_AS(StreamUri("tcp//localhost:1234/path"), std::invalid_argument);
+    REQUIRE_THROWS_AS(StreamUri("localhost:1234/path"), std::invalid_argument);
 }

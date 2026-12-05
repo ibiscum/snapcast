@@ -111,6 +111,8 @@ SampleFormat FlacDecoder::setHeader(msg::CodecHeader* chunk)
     std::lock_guard<std::mutex> lock(mutex_);
     if (chunk == nullptr)
         throw SnapException("chunk must not be nullptr");
+    if ((chunk->payload == nullptr) && (chunk->payloadSize > 0))
+        throw SnapException("chunk payload must not be nullptr");
 
     FLAC__stream_decoder_delete(decoder_);
     decoder_ = nullptr;

@@ -47,6 +47,12 @@ TEST_CASE("execGetOutput returns empty for empty command")
 }
 
 
+TEST_CASE("execGetOutput returns empty for missing executable")
+{
+    CHECK(execGetOutput({"snapcast-command-that-does-not-exist-" + generateUUID()}).empty());
+}
+
+
 TEST_CASE("splitCommandArgs parses quoted arguments and preserves metacharacters")
 {
     const auto args = splitCommandArgs(R"(--name "Music Assistant" --script 'safe;touch /tmp/nope')");
@@ -74,5 +80,16 @@ TEST_CASE("splitCommandArgs parses script control style params")
     CHECK(args[3] == "Living Room");
     CHECK(args[4] == "--path");
     CHECK(args[5] == "/tmp/a b");
+}
+
+
+TEST_CASE("splitCommandArgs handles escaped spaces and trailing backslash")
+{
+    const auto args = splitCommandArgs(R"(--path /tmp/a\ b --suffix test\\)");
+    REQUIRE(args.size() == 4);
+    CHECK(args[0] == "--path");
+    CHECK(args[1] == "/tmp/a b");
+    CHECK(args[2] == "--suffix");
+    CHECK(args[3] == R"(test\)");
 }
 #endif

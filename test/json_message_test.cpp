@@ -90,3 +90,36 @@ TEST_CASE("JsonMessage serialize and deserialize preserve payload")
     CHECK(decoded.getValue<int>("instance", 0) == 3);
     CHECK(decoded.getValue<bool>("active", false));
 }
+
+
+TEST_CASE("JsonMessage getSize tracks serialized JSON length")
+{
+    TestJsonMessage message;
+    message.msg = json::object();
+    const auto empty_size = message.getSize();
+
+    message.msg["name"] = "snapclient";
+    CHECK(message.getSize() > empty_size);
+}
+
+
+TEST_CASE("JsonMessage deserialize throws on malformed JSON payload")
+{
+    TestJsonMessage source;
+    source.msg["id"] = "client-123";
+
+    std::ostringstream stream(std::ios::binary);
+    source.serialize(stream);
+    std::string serialized = stream.str();
+    std::vector<char> data(serialized.begin(), serialized.end());
+
+    msg::BaseMessage base;
+    base.deserialize(data.data());
+
+    const auto payload_offset = static_cast<std::size_t>(base.getSize()) + sizeof(uint32_t);
+    REQUIRE(payload_offset < data.size());
+    data[payload_offset] = 'x';
+
+    TestJsonMessage decoded;
+    CHECK_THROWS_AS(decoded.deserialize(base, data.data() + base.getSize()), nlohmann::json::parse_error);
+}

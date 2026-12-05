@@ -63,6 +63,16 @@ public:
         return connect_calls_;
     }
 
+    std::chrono::milliseconds idleThreshold() const
+    {
+        return idle_threshold_;
+    }
+
+    uint32_t bufferMs() const
+    {
+        return buffer_ms_;
+    }
+
 protected:
     void connect() override
     {
@@ -93,4 +103,32 @@ TEST_CASE("AsioStream does not reconnect after stop when pending read fails")
     ioc.run_for(250ms);
 
     CHECK(stream->connectCalls() == 1);
+}
+
+
+TEST_CASE("AsioStream uses default timing parameters")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("tcp://127.0.0.1:4953?name=test&codec=pcm&sampleformat=48000:16:2");
+
+    auto stream = std::make_shared<TestAsioStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(stream->idleThreshold() == 100ms);
+    CHECK(stream->bufferMs() == 50);
+}
+
+
+TEST_CASE("AsioStream applies URI timing overrides and validation")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("tcp://127.0.0.1:4953?name=test&codec=pcm&sampleformat=48000:16:2&idle_threshold=1&buffer_ms=invalid");
+
+    auto stream = std::make_shared<TestAsioStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(stream->idleThreshold() == 10ms);
+    CHECK(stream->bufferMs() == 50);
 }

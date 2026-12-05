@@ -55,6 +55,8 @@ bool OpusDecoder::decode(msg::PcmChunk* chunk)
 {
     if (chunk == nullptr)
         throw SnapException("chunk must not be nullptr");
+    if ((chunk->payload == nullptr) && (chunk->payloadSize > 0))
+        throw SnapException("chunk payload must not be nullptr");
     if (dec_ == nullptr || sample_format_.channels() == 0)
         throw SnapException("Decoder not initialized");
 
@@ -96,6 +98,8 @@ SampleFormat OpusDecoder::setHeader(msg::CodecHeader* chunk)
 {
     if (chunk == nullptr)
         throw SnapException("chunk must not be nullptr");
+    if ((chunk->payload == nullptr) && (chunk->payloadSize > 0))
+        throw SnapException("chunk payload must not be nullptr");
 
     // decode the opus pseudo header
     if (chunk->payloadSize < 12)

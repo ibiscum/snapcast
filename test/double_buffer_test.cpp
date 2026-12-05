@@ -81,3 +81,41 @@ TEST_CASE("DoubleBuffer full is false when size is zero")
     CHECK(buffer.empty());
     CHECK_FALSE(buffer.full());
 }
+
+
+TEST_CASE("DoubleBuffer mean and percentile return zero for empty buffer")
+{
+    DoubleBuffer<int> buffer(3);
+    CHECK(buffer.mean() == 0.0);
+    CHECK(buffer.percentile(50) == 0);
+    CHECK(buffer.median() == 0);
+}
+
+
+TEST_CASE("DoubleBuffer clear resets content and full state")
+{
+    DoubleBuffer<int> buffer(2);
+    buffer.add(10);
+    buffer.add(20);
+    REQUIRE(buffer.full());
+
+    buffer.clear();
+    CHECK(buffer.empty());
+    CHECK(buffer.size() == 0);
+    CHECK_FALSE(buffer.full());
+}
+
+
+TEST_CASE("DoubleBuffer growing capacity keeps existing elements")
+{
+    DoubleBuffer<int> buffer(2);
+    buffer.add(1);
+    buffer.add(2);
+    REQUIRE(buffer.full());
+
+    buffer.setSize(4);
+    CHECK(buffer.size() == 2);
+    CHECK(buffer.getBuffer().front() == 1);
+    CHECK(buffer.getBuffer().back() == 2);
+    CHECK_FALSE(buffer.full());
+}

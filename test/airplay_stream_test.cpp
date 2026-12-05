@@ -80,6 +80,26 @@ std::filesystem::path makeTempPath(const char* suffix)
     return std::filesystem::temp_directory_path() / ("snapcast-airplay-test-" + std::to_string(getpid()) + "-" + std::to_string(now) + suffix);
 }
 
+class TempPathGuard
+{
+public:
+    explicit TempPathGuard(std::filesystem::path path) : path_(std::move(path)) {}
+
+    ~TempPathGuard()
+    {
+        if (std::filesystem::exists(path_))
+            std::filesystem::remove(path_);
+    }
+
+    [[nodiscard]] const std::filesystem::path& path() const
+    {
+        return path_;
+    }
+
+private:
+    std::filesystem::path path_;
+};
+
 } // namespace
 
 
@@ -106,16 +126,33 @@ TEST_CASE("AirplayStream opens descriptor for existing metadata pipe")
     TestPcmStreamListener listener;
     auto stream = makeAirplayStream(ioc, listener);
 
-    const auto fifoPath = makeTempPath(".fifo");
-    REQUIRE(mkfifo(fifoPath.c_str(), 0600) == 0);
+    const TempPathGuard fifoPath(makeTempPath(".fifo"));
+    REQUIRE(mkfifo(fifoPath.path().c_str(), 0600) == 0);
 
-    streamreader::AirplayStreamTestHarness::setPipePath(*stream, fifoPath.string());
+    streamreader::AirplayStreamTestHarness::setPipePath(*stream, fifoPath.path().string());
     REQUIRE_NOTHROW(streamreader::AirplayStreamTestHarness::pipeReadLine(*stream));
     CHECK(streamreader::AirplayStreamTestHarness::hasOpenPipeFd(*stream));
 
     stream->stop();
     ioc.poll();
+}
 
-    if (std::filesystem::exists(fifoPath))
-        std::filesystem::remove(fifoPath);
+TEST_CASE("AirplayStream stop closes descriptor and removes metadata pipe")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    const auto fifoPath = makeTempPath(".fifo");
+    REQUIRE(mkfifo(fifoPath.c_str(), 0600) == 0);
+
+    streamreader::AirplayStreamTestHarness::setPipePath(*stream, fifoPath.string());
+    REQUIRE_NOTHROW(streamreader::AirplayStreamTestHarness::pipeReadLine(*stream));
+    REQUIRE(streamreader::AirplayStreamTestHarness::hasOpenPipeFd(*stream));
+
+    stream->stop();
+    ioc.poll();
+
+    CHECK_FALSE(streamreader::AirplayStreamTestHarness::hasOpenPipeFd(*stream));
+    CHECK_FALSE(std::filesystem::exists(fifoPath));
 }

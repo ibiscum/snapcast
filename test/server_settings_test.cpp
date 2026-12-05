@@ -72,3 +72,27 @@ TEST_CASE("ServerSettings roundtrip preserves values")
     CHECK(decoded.getVolume() == 77);
     CHECK(decoded.isMuted());
 }
+
+
+TEST_CASE("ServerSettings getters fall back to defaults for missing fields")
+{
+    msg::ServerSettings settings;
+    settings.msg = json::object();
+
+    CHECK(settings.getBufferMs() == 0);
+    CHECK(settings.getLatency() == 0);
+    CHECK(settings.getVolume() == 100);
+    CHECK_FALSE(settings.isMuted());
+}
+
+
+TEST_CASE("ServerSettings getters fall back to defaults for invalid types")
+{
+    msg::ServerSettings settings;
+    settings.msg = json{{"bufferMs", "invalid"}, {"latency", "invalid"}, {"volume", "invalid"}, {"muted", "invalid"}};
+
+    CHECK(settings.getBufferMs() == 0);
+    CHECK(settings.getLatency() == 0);
+    CHECK(settings.getVolume() == 100);
+    CHECK_FALSE(settings.isMuted());
+}

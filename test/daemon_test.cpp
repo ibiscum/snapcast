@@ -43,6 +43,7 @@ TEST_CASE("Daemon constructor rejects invalid pidfile path")
 {
     SNAPCAST_CHECK_THROWS_AS(Daemon("", "", ""), SnapException);
     SNAPCAST_CHECK_THROWS_AS(Daemon("", "", "snapserver.pid"), SnapException);
+    SNAPCAST_CHECK_THROWS_AS(Daemon("", "", "var/run/snapserver/pid"), SnapException);
 }
 
 

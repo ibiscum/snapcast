@@ -76,3 +76,29 @@ TEST_CASE("Stream keeps fetched audio in getPlayerChunkOrSilence")
     const bool allSilent = std::all_of(buffer.begin(), buffer.end(), [](uint8_t b) { return b == 0; });
     CHECK_FALSE(allSilent);
 }
+
+
+TEST_CASE("Stream getPlayerChunkOrSilence fills silence when empty")
+{
+    const SampleFormat format(48000, 16, 2);
+    Stream stream(format, format);
+    stream.setBufferLen(20);
+
+    const uint32_t frames = 480; // 10 ms at 48 kHz
+    std::vector<uint8_t> buffer(static_cast<size_t>(frames) * format.frameSize(), 0x7F);
+
+    CHECK_FALSE(stream.getPlayerChunkOrSilence(buffer.data(), chronos::usec::zero(), frames));
+    const bool allSilent = std::all_of(buffer.begin(), buffer.end(), [](uint8_t b) { return b == 0; });
+    CHECK(allSilent);
+}
+
+
+TEST_CASE("Stream drops overly old chunks")
+{
+    const SampleFormat format(48000, 16, 2);
+    Stream stream(format, format);
+    stream.setBufferLen(20);
+
+    stream.addChunk(makeChunk(format, -7000, 20, 0x33));
+    CHECK_FALSE(stream.waitForChunk(std::chrono::milliseconds(0)));
+}

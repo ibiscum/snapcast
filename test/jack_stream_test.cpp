@@ -58,6 +58,31 @@ public:
     {
         return stream.read_timer_.expiry() > (std::chrono::steady_clock::now() + 10ms);
     }
+
+    static bool sendSilence(const streamreader::JackStream& stream)
+    {
+        return stream.send_silence_;
+    }
+
+    static std::chrono::milliseconds idleThreshold(const streamreader::JackStream& stream)
+    {
+        return stream.idle_threshold_;
+    }
+
+    static bool autoConnectEnabled(const streamreader::JackStream& stream)
+    {
+        return stream.doAutoConnect_;
+    }
+
+    static const std::string& autoConnectRegex(const streamreader::JackStream& stream)
+    {
+        return stream.autoConnectRegex_;
+    }
+
+    static int autoConnectSkip(const streamreader::JackStream& stream)
+    {
+        return stream.autoConnectSkip_;
+    }
 };
 
 std::shared_ptr<streamreader::JackStream> makeJackStream(boost::asio::io_context& ioc, TestPcmStreamListener& listener)
@@ -88,4 +113,32 @@ TEST_CASE("JackStream ignores shutdown callback when inactive")
     JackStreamTestHarness::onJackShutdown(*stream);
 
     CHECK_FALSE(JackStreamTestHarness::hasPendingReconnect(*stream));
+}
+
+TEST_CASE("JackStream applies default URI options")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeJackStream(ioc, listener);
+
+    CHECK_FALSE(JackStreamTestHarness::sendSilence(*stream));
+    CHECK(JackStreamTestHarness::idleThreshold(*stream) == 100ms);
+    CHECK_FALSE(JackStreamTestHarness::autoConnectEnabled(*stream));
+    CHECK(JackStreamTestHarness::autoConnectRegex(*stream).empty());
+    CHECK(JackStreamTestHarness::autoConnectSkip(*stream) == 0);
+}
+
+TEST_CASE("JackStream parses URI overrides and clamps idle threshold minimum")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("jack:///?name=test&codec=pcm&sampleformat=48000:16:2&send_silence=true&idle_threshold=1&autoconnect=system:playback_.*&autoconnect_skip=2");
+    auto stream = std::make_shared<streamreader::JackStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(JackStreamTestHarness::sendSilence(*stream));
+    CHECK(JackStreamTestHarness::idleThreshold(*stream) == 10ms);
+    CHECK(JackStreamTestHarness::autoConnectEnabled(*stream));
+    CHECK(JackStreamTestHarness::autoConnectRegex(*stream) == "system:playback_.*");
+    CHECK(JackStreamTestHarness::autoConnectSkip(*stream) == 2);
 }

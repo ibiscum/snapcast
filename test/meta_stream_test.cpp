@@ -18,6 +18,7 @@
 
 // local headers
 #include "server/streamreader/meta_stream.hpp"
+#include "throw_expectation.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
@@ -50,6 +51,11 @@ public:
     {
         setState(state);
     }
+
+    void setPropertiesForTest(const Properties& properties)
+    {
+        setProperties(properties);
+    }
 };
 
 } // namespace
@@ -79,4 +85,63 @@ TEST_CASE("MetaStream stays idle after stop even if source stream changes state"
 
     stream2->setStateForTest(streamreader::ReaderState::kPlaying);
     CHECK(meta->getState() == streamreader::ReaderState::kIdle);
+}
+
+
+TEST_CASE("MetaStream constructor rejects unknown stream names in URI path")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    auto stream1 =
+        std::make_shared<FakeSourceStream>(&listener, ioc, settings, StreamUri("pipe:///tmp/s1?name=s1&codec=pcm&sampleformat=48000:16:2"));
+    std::vector<std::shared_ptr<streamreader::PcmStream>> streams{stream1};
+
+    SNAPCAST_CHECK_THROWS_AS(
+        std::make_shared<streamreader::MetaStream>(&listener, streams, ioc, settings,
+                                                   StreamUri("meta:///s1/missing?name=meta&codec=pcm&sampleformat=48000:16:2"),
+                                                   streamreader::PcmStream::Source::config),
+        SnapException);
+}
+
+
+TEST_CASE("MetaStream forwards properties from active stream and ignores inactive streams after stop")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    auto stream1 =
+        std::make_shared<FakeSourceStream>(&listener, ioc, settings, StreamUri("pipe:///tmp/s1?name=s1&codec=pcm&sampleformat=48000:16:2"));
+    auto stream2 =
+        std::make_shared<FakeSourceStream>(&listener, ioc, settings, StreamUri("pipe:///tmp/s2?name=s2&codec=pcm&sampleformat=48000:16:2"));
+
+    std::vector<std::shared_ptr<streamreader::PcmStream>> streams{stream1, stream2};
+    auto meta = std::make_shared<streamreader::MetaStream>(&listener, streams, ioc, settings,
+                                                            StreamUri("meta:///s1/s2?name=meta&codec=pcm&sampleformat=48000:16:2"),
+                                                            streamreader::PcmStream::Source::config);
+
+    meta->start();
+    stream1->setStateForTest(streamreader::ReaderState::kPlaying);
+
+    Properties active_props;
+    active_props.can_play = true;
+    active_props.volume = 11;
+    stream1->setPropertiesForTest(active_props);
+    REQUIRE(meta->getProperties().volume.has_value());
+    CHECK(*meta->getProperties().volume == 11);
+
+    Properties inactive_props;
+    inactive_props.can_play = true;
+    inactive_props.volume = 77;
+    stream2->setPropertiesForTest(inactive_props);
+    CHECK(*meta->getProperties().volume == 11);
+
+    meta->stop();
+    Properties after_stop_props;
+    after_stop_props.can_play = true;
+    after_stop_props.volume = 99;
+    stream1->setPropertiesForTest(after_stop_props);
+    CHECK(*meta->getProperties().volume == 11);
 }

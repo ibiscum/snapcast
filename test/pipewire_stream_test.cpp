@@ -23,6 +23,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 // standard headers
+#include <cerrno>
 #include <memory>
 
 namespace
@@ -60,6 +61,11 @@ public:
     {
         PipeWireStream::on_state_changed(&stream, oldState, newState, nullptr);
     }
+
+    static void onCoreError(PipeWireStream& stream, int res)
+    {
+        PipeWireStream::on_core_error(&stream, PW_ID_CORE, 0, res, "test");
+    }
 };
 
 } // namespace streamreader
@@ -75,5 +81,35 @@ TEST_CASE("PipeWireStream transitions to not running on unconnected state")
 
     streamreader::PipeWireStreamTestHarness::setRunning(*stream, true);
     streamreader::PipeWireStreamTestHarness::onStateChanged(*stream, PW_STREAM_STATE_STREAMING, PW_STREAM_STATE_UNCONNECTED);
+    CHECK_FALSE(streamreader::PipeWireStreamTestHarness::isRunning(*stream));
+}
+
+
+TEST_CASE("PipeWireStream keeps running when stream becomes streaming")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("pipewire:///?name=test&codec=pcm&sampleformat=48000:16:2");
+
+    auto stream = std::make_shared<streamreader::PipeWireStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    streamreader::PipeWireStreamTestHarness::setRunning(*stream, true);
+    streamreader::PipeWireStreamTestHarness::onStateChanged(*stream, PW_STREAM_STATE_CONNECTING, PW_STREAM_STATE_STREAMING);
+    CHECK(streamreader::PipeWireStreamTestHarness::isRunning(*stream));
+}
+
+
+TEST_CASE("PipeWireStream core EPIPE error stops running")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("pipewire:///?name=test&codec=pcm&sampleformat=48000:16:2");
+
+    auto stream = std::make_shared<streamreader::PipeWireStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    streamreader::PipeWireStreamTestHarness::setRunning(*stream, true);
+    streamreader::PipeWireStreamTestHarness::onCoreError(*stream, -EPIPE);
     CHECK_FALSE(streamreader::PipeWireStreamTestHarness::isRunning(*stream));
 }

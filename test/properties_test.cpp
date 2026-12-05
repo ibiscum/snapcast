@@ -72,3 +72,40 @@ TEST_CASE("Properties status conversion handles unknown values")
     loop_ss >> loop_status;
     CHECK(loop_status == LoopStatus::kUnknown);
 }
+
+
+TEST_CASE("Properties fromJson resets capability flags when fields are missing")
+{
+    Properties properties;
+    properties.fromJson(json{{"canGoNext", true}, {"canGoPrevious", true}, {"canPlay", true}, {"canPause", true}, {"canSeek", true}, {"canControl", true}});
+    CHECK(properties.can_go_next);
+    CHECK(properties.can_go_previous);
+    CHECK(properties.can_play);
+    CHECK(properties.can_pause);
+    CHECK(properties.can_seek);
+    CHECK(properties.can_control);
+
+    properties.fromJson(json::object());
+    CHECK_FALSE(properties.can_go_next);
+    CHECK_FALSE(properties.can_go_previous);
+    CHECK_FALSE(properties.can_play);
+    CHECK_FALSE(properties.can_pause);
+    CHECK_FALSE(properties.can_seek);
+    CHECK_FALSE(properties.can_control);
+}
+
+
+TEST_CASE("Properties toJson serializes status strings and metadata")
+{
+    Properties properties;
+    properties.playback_status = PlaybackStatus::kPlaying;
+    properties.loop_status = LoopStatus::kTrack;
+    properties.metadata = Metadata{};
+    properties.metadata->title = "Title";
+
+    const auto j = properties.toJson();
+    CHECK(j["playbackStatus"] == "playing");
+    CHECK(j["loopStatus"] == "track");
+    REQUIRE(j.contains("metadata"));
+    CHECK(j["metadata"]["title"] == "Title");
+}

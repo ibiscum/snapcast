@@ -38,7 +38,7 @@
 Daemon::Daemon(std::string user, std::string group, std::string pidfile)
     : pidFilehandle_(-1), user_(std::move(user)), group_(std::move(group)), pidfile_(std::move(pidfile))
 {
-    if (pidfile_.empty() || pidfile_.find('/') == std::string::npos)
+    if (pidfile_.empty() || pidfile_.front() != '/')
         throw SnapException("invalid pid file \"" + pidfile_ + "\"");
 }
 

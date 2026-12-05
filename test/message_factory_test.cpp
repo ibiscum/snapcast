@@ -99,3 +99,27 @@ TEST_CASE("Factory returns nullptr for unknown message type")
 
     CHECK(msg::factory::createMessage(base, nullptr) == nullptr);
 }
+
+
+TEST_CASE("Factory creates Hello message from serialized payload")
+{
+    const msg::Hello source("aa:bb:cc:dd:ee:ff", "client-id", 1, std::nullopt);
+    auto [base, data] = serializeToBaseAndPayload(source);
+
+    auto created = msg::factory::createMessage(base, data.data() + base.getSize());
+    REQUIRE(created != nullptr);
+    CHECK(created->type == message_type::kHello);
+
+    auto hello = msg::message_cast<msg::Hello>(std::move(created));
+    REQUIRE(hello != nullptr);
+    CHECK(hello->getId() == "client-id");
+    CHECK(hello->getMacAddress() == "aa:bb:cc:dd:ee:ff");
+}
+
+
+TEST_CASE("Factory returns nullptr for unsupported base message type")
+{
+    msg::BaseMessage source(message_type::kBase);
+    auto [base, data] = serializeToBaseAndPayload(source);
+    CHECK(msg::factory::createMessage(base, data.data() + base.getSize()) == nullptr);
+}

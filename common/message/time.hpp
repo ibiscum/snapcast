@@ -29,7 +29,7 @@ class Time : public BaseMessage
 {
 public:
     /// c'tor
-    Time() : BaseMessage(message_type::kTime)
+    Time() : BaseMessage(message_type::kTime), latency(0, 0)
     {
     }
 

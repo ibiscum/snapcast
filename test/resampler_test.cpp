@@ -25,6 +25,9 @@
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
 
+// standard headers
+#include <memory>
+
 
 TEST_CASE("Resampler detects channel-count changes as conversion")
 {
@@ -48,11 +51,53 @@ TEST_CASE("Resampler does not require conversion for equal formats")
 }
 
 
+TEST_CASE("Resampler passes through data when formats are equal")
+{
+    const SampleFormat format(48000, 16, 2);
+    Resampler resampler(format, format);
+
+    auto chunk = std::make_shared<msg::PcmChunk>(format, 1);
+    chunk->setFrameCount(2);
+    REQUIRE(chunk->payload != nullptr);
+    chunk->payload[0] = 0x11;
+    chunk->payload[1] = 0x22;
+    chunk->payload[2] = 0x33;
+    chunk->payload[3] = 0x44;
+
+    auto pass_through = resampler.resample(chunk);
+    REQUIRE(pass_through == chunk);
+
+    auto copied = resampler.resample(*chunk);
+    REQUIRE(copied != nullptr);
+    CHECK(copied->payloadSize == chunk->payloadSize);
+    REQUIRE(copied->payload != nullptr);
+    CHECK(copied->payload[0] == chunk->payload[0]);
+    CHECK(copied->payload[1] == chunk->payload[1]);
+    CHECK(copied->payload[2] == chunk->payload[2]);
+    CHECK(copied->payload[3] == chunk->payload[3]);
+}
+
+
 #ifndef HAS_SOXR
 TEST_CASE("Resampler without soxr rejects channel conversion")
 {
     const SampleFormat stereo16(48000, 16, 2);
     const SampleFormat mono16(48000, 16, 1);
     CHECK_THROWS_AS(Resampler(stereo16, mono16), SnapException);
+}
+
+TEST_CASE("Resampler without soxr rejects sample-rate conversion")
+{
+    const SampleFormat in_format(44100, 16, 2);
+    const SampleFormat out_format(48000, 16, 2);
+    CHECK_THROWS_AS(Resampler(in_format, out_format), SnapException);
+}
+#else
+TEST_CASE("Resampler with soxr detects sample-rate conversion")
+{
+    const SampleFormat in_format(44100, 16, 2);
+    const SampleFormat out_format(48000, 16, 2);
+    Resampler resampler(in_format, out_format);
+    CHECK(resampler.resamplingNeeded());
 }
 #endif

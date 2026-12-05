@@ -56,3 +56,33 @@ TEST_CASE("Error roundtrip preserves code and strings")
     CHECK(decoded.error == "not_found");
     CHECK(decoded.message == "Requested resource was not found");
 }
+
+
+TEST_CASE("Error getSize reflects payload string lengths")
+{
+    const msg::Error error(7, "e", "details");
+    const auto expected = static_cast<uint32_t>(sizeof(uint32_t) * 3 + 1 + 7);
+    CHECK(error.getSize() == expected);
+}
+
+
+TEST_CASE("Error roundtrip preserves embedded null bytes in strings")
+{
+    const std::string err{"bad\0type", 8};
+    const std::string msg_text{"line1\0line2", 11};
+    msg::Error error(1, err, msg_text);
+
+    std::ostringstream stream(std::ios::binary);
+    error.serialize(stream);
+    const auto serialized = stream.str();
+    std::vector<char> data(serialized.begin(), serialized.end());
+
+    msg::BaseMessage base;
+    base.deserialize(data.data());
+
+    msg::Error decoded;
+    decoded.deserialize(base, data.data() + base.getSize());
+    CHECK(decoded.code == 1);
+    CHECK(decoded.error == err);
+    CHECK(decoded.message == msg_text);
+}

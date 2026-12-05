@@ -64,3 +64,31 @@ TEST_CASE("Queue try_pop returns pushed value")
     REQUIRE(queue.try_pop(value, std::chrono::milliseconds(10)));
     CHECK(value == 7);
 }
+
+
+TEST_CASE("Queue push_front prioritizes item ordering")
+{
+    Queue<int> queue;
+    queue.push(2);
+    queue.push_front(1);
+
+    CHECK(queue.pop() == 1);
+    CHECK(queue.pop() == 2);
+}
+
+
+TEST_CASE("Queue front_copy and back_copy return expected values")
+{
+    Queue<int> queue;
+    int value = -1;
+
+    CHECK_FALSE(queue.front_copy(value));
+    CHECK_FALSE(queue.back_copy(value));
+
+    queue.push(10);
+    queue.push(20);
+    REQUIRE(queue.front_copy(value));
+    CHECK(value == 10);
+    REQUIRE(queue.back_copy(value));
+    CHECK(value == 20);
+}

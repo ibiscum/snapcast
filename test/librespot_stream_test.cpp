@@ -82,6 +82,15 @@ TEST_CASE("LibrespotStream rejects partial credentials")
     SNAPCAST_CHECK_THROWS_AS(makeLibrespotStream(ioc, listener, uri), SnapException);
 }
 
+TEST_CASE("LibrespotStream rejects password without username")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    const StreamUri uri("spotify:///librespot?name=Spotify&codec=pcm&sampleformat=48000:16:2&password=secret");
+
+    SNAPCAST_CHECK_THROWS_AS(makeLibrespotStream(ioc, listener, uri), SnapException);
+}
+
 TEST_CASE("LibrespotStream parses metadata including artist from stderr")
 {
     boost::asio::io_context ioc;
@@ -98,6 +107,23 @@ TEST_CASE("LibrespotStream parses metadata including artist from stderr")
     REQUIRE(metadata->artist.has_value());
     REQUIRE(metadata->artist->size() == 1);
     CHECK(metadata->artist->at(0) == "Rodríguez");
+    REQUIRE(metadata->duration.has_value());
+    CHECK(std::abs(*metadata->duration - 229.413f) < 0.0001);
+}
+
+TEST_CASE("LibrespotStream parses metadata without artist segment")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    const StreamUri uri("spotify:///librespot?name=Spotify&codec=pcm&sampleformat=48000:16:2");
+    const auto stream = makeLibrespotStream(ioc, listener, uri);
+
+    streamreader::LibrespotStreamTestHarness::onStderrMsg(*stream, "[2026-10-19T13:20:14Z INFO  librespot_playback::player] <Tunnel> (229413 ms) loaded");
+
+    const auto& metadata = stream->getProperties().metadata;
+    REQUIRE(metadata.has_value());
+    CHECK(metadata->title == "Tunnel");
+    CHECK_FALSE(metadata->artist.has_value());
     REQUIRE(metadata->duration.has_value());
     CHECK(std::abs(*metadata->duration - 229.413f) < 0.0001);
 }

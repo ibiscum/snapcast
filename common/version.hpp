@@ -48,4 +48,84 @@ static std::string rev(std::size_t len = 0)
     return std::string(revision).substr(0, len);
 }
 
+static std::string compile_time_options()
+{
+    std::string options;
+    auto add_option = [&options](const char* name)
+    {
+        if (!options.empty())
+            options += ", ";
+        options += name;
+    };
+
+#ifdef HAS_ALSA
+    add_option("HAS_ALSA");
+#endif
+#ifdef HAS_AVAHI
+    add_option("HAS_AVAHI");
+#endif
+#ifdef HAS_BONJOUR
+    add_option("HAS_BONJOUR");
+#endif
+#ifdef HAS_COREAUDIO
+    add_option("HAS_COREAUDIO");
+#endif
+#ifdef HAS_DAEMON
+    add_option("HAS_DAEMON");
+#endif
+#ifdef HAS_EXPAT
+    add_option("HAS_EXPAT");
+#endif
+#ifdef HAS_FLAC
+    add_option("HAS_FLAC");
+#endif
+#ifdef HAS_JACK
+    add_option("HAS_JACK");
+#endif
+#ifdef HAS_MDNS
+    add_option("HAS_MDNS");
+#endif
+#ifdef HAS_OBOE
+    add_option("HAS_OBOE");
+#endif
+#ifdef HAS_OGG
+    add_option("HAS_OGG");
+#endif
+#ifdef HAS_OPENSL
+    add_option("HAS_OPENSL");
+#endif
+#ifdef HAS_OPENSSL
+    add_option("HAS_OPENSSL");
+#endif
+#ifdef HAS_OPUS
+    add_option("HAS_OPUS");
+#endif
+#ifdef HAS_PIPEWIRE
+    add_option("HAS_PIPEWIRE");
+#endif
+#ifdef HAS_PULSE
+    add_option("HAS_PULSE");
+#endif
+#ifdef HAS_SDL2
+    add_option("HAS_SDL2");
+#endif
+#ifdef HAS_SOXR
+    add_option("HAS_SOXR");
+#endif
+#ifdef HAS_TREMOR
+    add_option("HAS_TREMOR");
+#endif
+#ifdef HAS_VORBIS
+    add_option("HAS_VORBIS");
+#endif
+#ifdef HAS_VORBIS_ENC
+    add_option("HAS_VORBIS_ENC");
+#endif
+#ifdef HAS_WASAPI
+    add_option("HAS_WASAPI");
+#endif
+
+    return options.empty() ? "none" : options;
+}
+
 } // namespace version

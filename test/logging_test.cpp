@@ -47,3 +47,17 @@ TEST_CASE("TimeConditional reset makes next check pass")
     conditional.reset();
     CHECK(conditional.is_true());
 }
+
+
+TEST_CASE("TimeConditional setInterval updates throttling window")
+{
+    utils::logging::TimeConditional conditional(std::chrono::milliseconds(200));
+    CHECK(conditional.is_true());
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(60));
+    CHECK_FALSE(conditional.is_true());
+
+    conditional.setInterval(std::chrono::milliseconds(40));
+    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    CHECK(conditional.is_true());
+}

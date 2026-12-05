@@ -257,6 +257,7 @@ TEST_CASE("BrowseBonjour resolves dual stack and keeps timeout contract")
     CHECK(result.ip_version == IPVersion::IPv4);
     CHECK(bonjour_mock::state().query_a_calls == 1);
     CHECK(bonjour_mock::state().query_aaaa_calls == 1);
+    CHECK(bonjour_mock::state().deallocate_calls == 4);
 }
 
 
@@ -299,6 +300,22 @@ TEST_CASE("BrowseBonjour returns false immediately when timeout is zero")
 }
 
 
+TEST_CASE("BrowseBonjour clears stale result fields when timing out immediately")
+{
+    bonjour_mock::reset();
+
+    BrowseBonjour browse;
+    mDNSResult result;
+    result.valid = true;
+    result.host = "stale-host";
+    result.ip = "1.2.3.4";
+    result.port = 1234;
+
+    REQUIRE_FALSE(browse.browse("_snapcast._tcp", result, 0));
+    CHECK_FALSE(result.valid);
+}
+
+
 TEST_CASE("BrowseBonjour throws on browse callback error")
 {
     bonjour_mock::reset();
@@ -318,6 +335,7 @@ TEST_CASE("BrowseBonjour throws on process result error")
     BrowseBonjour browse;
     mDNSResult result;
     REQUIRE_THROWS_AS(browse.browse("_snapcast._tcp", result, 1000), SnapException);
+    CHECK(bonjour_mock::state().deallocate_calls == 1);
 }
 
 

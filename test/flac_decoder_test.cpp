@@ -252,8 +252,10 @@ TEST_CASE("FlacDecoder setHeader initializes sample format and bounded reads")
     CHECK(sampleFormat.bits() == 16);
     CHECK(sampleFormat.channels() == 2);
     CHECK_FALSE(flac_mock::state().returned_read_sizes.empty());
-    CHECK(all_of(flac_mock::state().returned_read_sizes.begin(), flac_mock::state().returned_read_sizes.end(),
-                 [](size_t bytes) { return bytes <= 4; }));
+    const bool boundedReads =
+        all_of(flac_mock::state().returned_read_sizes.begin(), flac_mock::state().returned_read_sizes.end(),
+               [](size_t bytes) { return bytes <= 4; });
+    CHECK(boundedReads);
 }
 
 
@@ -325,6 +327,11 @@ TEST_CASE("FlacDecoder rejects null pointers")
     decoder::FlacDecoder decoder;
 
     SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
+
+    msg::CodecHeader malformed_header("flac", 0);
+    malformed_header.payload = nullptr;
+    malformed_header.payloadSize = 8;
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&malformed_header), SnapException);
 
     msg::CodecHeader header("flac", 0);
     setPayload(header, vector<char>(8, 'H'));

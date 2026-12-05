@@ -43,3 +43,35 @@ TEST_CASE("Metadata ignores malformed artData without throwing")
     REQUIRE_NOTHROW(metadata.fromJson(json::parse(R"({"artData": {"data": 123, "extension": "jpg"}})")));
     CHECK_FALSE(metadata.art_data.has_value());
 }
+
+
+TEST_CASE("Metadata fromJson clears previously set fields when tags are missing")
+{
+    Metadata metadata;
+    metadata.fromJson(json::parse(R"({"title":"track","duration":12.5,"artData":{"data":"abc","extension":"jpg"}})"));
+    REQUIRE(metadata.title.has_value());
+    REQUIRE(metadata.duration.has_value());
+    REQUIRE(metadata.art_data.has_value());
+
+    metadata.fromJson(json::parse(R"({})"));
+    CHECK_FALSE(metadata.title.has_value());
+    CHECK_FALSE(metadata.duration.has_value());
+    CHECK_FALSE(metadata.art_data.has_value());
+}
+
+
+TEST_CASE("Metadata toJson serializes and omits artData appropriately")
+{
+    Metadata metadata;
+    metadata.title = "track";
+    metadata.art_data = Metadata::ArtData{"YWJj", "jpg"};
+
+    const auto with_art = metadata.toJson();
+    REQUIRE(with_art.contains("artData"));
+    CHECK(with_art["artData"]["data"] == "YWJj");
+    CHECK(with_art["artData"]["extension"] == "jpg");
+
+    metadata.art_data = std::nullopt;
+    const auto without_art = metadata.toJson();
+    CHECK_FALSE(without_art.contains("artData"));
+}

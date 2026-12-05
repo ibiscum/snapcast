@@ -40,3 +40,12 @@ TEST_CASE("SnapException string constructor preserves custom error code")
     CHECK(std::string(ex.what()) == "parse error");
     CHECK(ex.code() == 17);
 }
+
+
+TEST_CASE("SnapException char constructor supports negative code and std::exception polymorphism")
+{
+    const SnapException ex("io failure", -5);
+    const std::exception& base = ex;
+    CHECK(std::string(base.what()) == "io failure");
+    CHECK(ex.code() == -5);
+}

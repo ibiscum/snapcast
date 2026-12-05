@@ -17,6 +17,7 @@
 ***/
 
 // local headers
+#include "common/snap_exception.hpp"
 #include "server/streamreader/pipe_stream.hpp"
 
 // 3rd party headers
@@ -66,4 +67,32 @@ TEST_CASE("PipeStream connect is a no-op while inactive")
     stream.connect();
 
     CHECK_FALSE(stream.hasPendingRetry());
+}
+
+
+TEST_CASE("PipeStream constructor rejects invalid mode")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    CHECK_THROWS_AS(
+        TestPipeStream(&listener, ioc, settings, StreamUri("pipe:///tmp/snapcast-invalid-mode?name=test&codec=pcm&sampleformat=48000:16:2&mode=invalid"),
+                       streamreader::PcmStream::Source::config),
+        SnapException);
+}
+
+
+TEST_CASE("PipeStream schedules reconnect retry when active and fifo is missing")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("pipe:///tmp/snapcast-missing-fifo-active?name=test&codec=pcm&sampleformat=48000:16:2&mode=read");
+
+    auto stream = std::make_shared<TestPipeStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+    stream->start();
+
+    CHECK(stream->hasPendingRetry());
+    stream->stop();
 }

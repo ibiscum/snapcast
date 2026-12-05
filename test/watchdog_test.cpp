@@ -22,6 +22,8 @@
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
 
+using namespace std::chrono_literals;
+
 TEST_CASE("Watchdog fires after start")
 {
     boost::asio::io_context ioc;
@@ -44,6 +46,34 @@ TEST_CASE("Watchdog stop disables subsequent trigger")
     watchdog.stop();
     watchdog.trigger();
     ioc.run_for(std::chrono::milliseconds(20));
+
+    CHECK(fired == 0);
+}
+
+TEST_CASE("Watchdog trigger postpones timeout")
+{
+    boost::asio::io_context ioc;
+    streamreader::Watchdog watchdog(ioc.get_executor());
+    int fired = 0;
+
+    watchdog.start(30ms, [&](std::chrono::milliseconds) { ++fired; });
+    ioc.run_for(10ms);
+    watchdog.trigger();
+    ioc.run_for(15ms);
+    CHECK(fired == 0);
+
+    ioc.run_for(30ms);
+    CHECK(fired == 1);
+}
+
+TEST_CASE("Watchdog zero timeout does not arm timer")
+{
+    boost::asio::io_context ioc;
+    streamreader::Watchdog watchdog(ioc.get_executor());
+    int fired = 0;
+
+    watchdog.start(0ms, [&](std::chrono::milliseconds) { ++fired; });
+    ioc.run_for(20ms);
 
     CHECK(fired == 0);
 }

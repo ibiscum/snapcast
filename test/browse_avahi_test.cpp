@@ -471,4 +471,45 @@ TEST_CASE("BrowseAvahi times out immediately when timeout is zero")
     CHECK(mock.poll_free_calls == 1);
 }
 
+
+TEST_CASE("BrowseAvahi resolves IPv4 and keeps iface index")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.scenario = avahi_mock::Scenario::resolver_found;
+    mock.interface_idx = 3;
+    mock.resolver_protocol = AVAHI_PROTO_INET;
+    mock.resolved_host = "snapserver.local";
+    mock.resolved_ip = "192.168.10.5";
+    mock.resolved_port = 1704;
+
+    BrowseAvahi browse;
+    mDNSResult result;
+    REQUIRE(browse.browse("_snapcast._tcp", result, 500));
+
+    CHECK(result.valid);
+    CHECK(result.ip_version == IPVersion::IPv4);
+    CHECK(result.iface_idx == 3);
+    CHECK(result.ip == "192.168.10.5");
+    CHECK(result.port == 1704);
+    CHECK(mock.resolver_free_calls == 1);
+}
+
+
+TEST_CASE("BrowseAvahi retries poll until timeout when no event is received")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.scenario = avahi_mock::Scenario::none;
+
+    BrowseAvahi browse;
+    mDNSResult result;
+    REQUIRE_FALSE(browse.browse("_snapcast._tcp", result, 250));
+
+    CHECK(mock.iterate_calls == 3);
+    CHECK(mock.client_free_calls == 1);
+    CHECK(mock.browser_free_calls == 1);
+    CHECK(mock.poll_free_calls == 1);
+}
+
 #endif

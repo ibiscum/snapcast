@@ -54,9 +54,25 @@ TEST_CASE("EncoderFactory trims codec name")
 }
 
 
+TEST_CASE("EncoderFactory accepts codec options after colon")
+{
+    encoder::EncoderFactory factory;
+
+    auto pcm_encoder = factory.createEncoder(" pcm : bitrate=320 ");
+    REQUIRE(pcm_encoder != nullptr);
+    CHECK(pcm_encoder->name() == "pcm");
+
+    auto null_encoder = factory.createEncoder("null:ignored-option");
+    REQUIRE(null_encoder != nullptr);
+    CHECK(null_encoder->name() == "null");
+}
+
+
 TEST_CASE("EncoderFactory throws for unknown codec")
 {
     encoder::EncoderFactory factory;
 
     SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder("unknown"), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder(""), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder("   "), SnapException);
 }

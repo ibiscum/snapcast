@@ -173,6 +173,10 @@ TEST_CASE("OpusDecoder validates null and initialization contract")
     SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(nullptr), SnapException);
     SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
     SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&header), SnapException);
+
+    msg::CodecHeader malformed_header("opus", 1);
+    malformed_header.payload = nullptr;
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.setHeader(&malformed_header), SnapException);
 }
 
 
@@ -235,6 +239,14 @@ TEST_CASE("OpusDecoder decodes payload and handles resize and errors")
         msg::PcmChunk chunk;
         setChunkPayload(chunk, vector<uint8_t>(64, 0x2A));
         REQUIRE_FALSE(decoder.decode(&chunk));
+    }
+
+    SECTION("null payload with non-zero size")
+    {
+        msg::PcmChunk chunk;
+        chunk.payloadSize = 1;
+        chunk.payload = nullptr;
+        SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(&chunk), SnapException);
     }
 }
 

@@ -96,6 +96,19 @@ TEST_CASE("file utils mkdirRecursive supports relative paths")
     std::filesystem::remove_all(temp_root);
 }
 
+TEST_CASE("file utils mkdirRecursive succeeds for pre-existing directories")
+{
+    const auto temp_root = uniqueTempPath("snapcast-mkdir-existing");
+    const auto nested = temp_root / "one" / "two";
+    std::filesystem::create_directories(nested);
+
+    const int status = utils::file::mkdirRecursive(nested.c_str(), S_IRWXU);
+    CHECK(status == 0);
+    CHECK(std::filesystem::exists(nested));
+
+    std::filesystem::remove_all(temp_root);
+}
+
 TEST_CASE("file utils mkdirRecursive rejects null path")
 {
     CHECK(utils::file::mkdirRecursive(nullptr, S_IRWXU) == -1);

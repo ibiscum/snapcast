@@ -105,4 +105,28 @@ TEST_CASE("Player software mixer mapping remains stable")
         player.setVolume({0.5, false});
         CHECK(player.mappedVolume() == Catch::Approx(0.25));
     }
+
+    SECTION("poly default exponent")
+    {
+        TestPlayer player(io_context, makeSettings("poly"), stream);
+        player.setVolume({0.5, false});
+        CHECK(player.mappedVolume() == Catch::Approx(0.125));
+    }
+
+    SECTION("exp custom base")
+    {
+        TestPlayer player(io_context, makeSettings("exp:2"), stream);
+        player.setVolume({0.5, false});
+        CHECK(player.mappedVolume() == Catch::Approx(std::sqrt(2.0) - 1.0));
+    }
+}
+
+
+TEST_CASE("Player software mixer rejects invalid numeric parameter")
+{
+    boost::asio::io_context io_context;
+    auto stream = std::make_shared<Stream>(SampleFormat(48000, 16, 2), SampleFormat(48000, 16, 2));
+    TestPlayer player(io_context, makeSettings("poly:not-a-number"), stream);
+
+    SNAPCAST_REQUIRE_THROWS_AS(player.setVolume({0.5, false}), SnapException);
 }

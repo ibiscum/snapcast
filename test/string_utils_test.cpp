@@ -64,3 +64,40 @@ TEST_CASE("string utils tolower_copy lowercases ascii letters")
 {
     CHECK(utils::string::tolower_copy("SnapCast-TEST_123") == "snapcast-test_123");
 }
+
+
+TEST_CASE("string utils split preserves trailing empty element")
+{
+    const auto parts = utils::string::split("alpha,beta,", ',');
+    REQUIRE(parts.size() == 3);
+    CHECK(parts[0] == "alpha");
+    CHECK(parts[1] == "beta");
+    CHECK(parts[2].empty());
+}
+
+
+TEST_CASE("string utils split_left and split_right handle delimiters and missing delimiter")
+{
+    std::string left;
+    std::string right;
+
+    utils::string::split_left("name=value=rest", '=', left, right);
+    CHECK(left == "name");
+    CHECK(right == "value=rest");
+
+    utils::string::split_right("name=value=rest", '=', left, right);
+    CHECK(left == "name=value");
+    CHECK(right == "rest");
+
+    utils::string::split_left("nodelem", '=', left, right);
+    CHECK(left == "nodelem");
+    CHECK(right.empty());
+}
+
+
+TEST_CASE("string utils wildcardMatch is anchored when no edge wildcard is present")
+{
+    CHECK(utils::string::wildcardMatch("foo*bar", "foobazbar"));
+    CHECK_FALSE(utils::string::wildcardMatch("foo*bar", "xfoobazbar"));
+    CHECK_FALSE(utils::string::wildcardMatch("foo*bar", "foobazbarx"));
+}

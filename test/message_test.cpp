@@ -48,6 +48,18 @@ public:
         readVal(input, decoded);
         return decoded;
     }
+
+    bool roundtripBool(bool value) const
+    {
+        std::ostringstream stream(std::ios::binary);
+        writeVal(stream, value);
+        const auto serialized = stream.str();
+
+        std::istringstream input(serialized, std::ios::binary);
+        bool decoded = false;
+        readVal(input, decoded);
+        return decoded;
+    }
 };
 
 } // namespace
@@ -80,4 +92,20 @@ TEST_CASE("message string read/write roundtrip supports empty values", "[message
     const MessageIoHarness harness;
     CHECK(harness.roundtripString("").empty());
     CHECK(harness.roundtripString("snapcast") == "snapcast");
+}
+
+
+TEST_CASE("message string read/write roundtrip preserves embedded null bytes", "[message]")
+{
+    const MessageIoHarness harness;
+    const std::string value{"a\0b\0c", 5};
+    CHECK(harness.roundtripString(value) == value);
+}
+
+
+TEST_CASE("message bool read/write roundtrip preserves value", "[message]")
+{
+    const MessageIoHarness harness;
+    CHECK(harness.roundtripBool(true));
+    CHECK_FALSE(harness.roundtripBool(false));
 }

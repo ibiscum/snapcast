@@ -47,3 +47,22 @@ TEST_CASE("version code is consistent with compile-time value")
     CHECK(std::string(version::code).empty());
 #endif
 }
+
+
+TEST_CASE("version compile_time_options format is stable")
+{
+    const auto options = version::compile_time_options();
+    REQUIRE_FALSE(options.empty());
+
+    if (options == "none")
+    {
+        CHECK(options == "none");
+    }
+    else
+    {
+        CHECK(options.find("HAS_") != std::string::npos);
+        CHECK(options.find(", ,") == std::string::npos);
+        CHECK(options.front() != ',');
+        CHECK(options.back() != ',');
+    }
+}
