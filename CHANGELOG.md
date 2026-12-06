@@ -1,5 +1,26 @@
 # Snapcast changelog
 
+## Unreleased
+
+### Features
+
+- Test: Expand automated coverage for stream readers, server control/auth sessions, and core client/common components (PR #8, #9, #10; +74 test files vs upstream `develop`)
+
+### Bugfixes
+
+- Server: Fix librespot stream logging macro usage
+
+### General
+
+- Logging: Continue spdlog migration updates in server code and CI (PR #7)
+- CI: Keep aixlog compatibility shim adjustments in workflow
+- Doc: Update build documentation with single-task test build command and stream-removal integration test invocation
+- Doc: Move the fork notice to the top of the README
+
+### Contributors
+
+- @ibiscum
+
 ## Version 0.36.0
 
 ### Features
