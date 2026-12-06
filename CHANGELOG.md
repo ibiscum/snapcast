@@ -14,6 +14,7 @@
 
 - Logging: Continue spdlog migration updates in server code and CI (PR #7)
 - CI: Keep aixlog compatibility shim adjustments in workflow
+- Doc: Add Snapserver systemd service setup guide including startup sequence, service dependencies, and priority tuning
 - Doc: Update build documentation with single-task test build command and stream-removal integration test invocation
 - Doc: Move the fork notice to the top of the README
 
