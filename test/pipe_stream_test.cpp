@@ -25,7 +25,11 @@
 
 // standard headers
 #include <chrono>
+#include <filesystem>
 #include <memory>
+#include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace
 {
@@ -95,4 +99,31 @@ TEST_CASE("PipeStream schedules reconnect retry when active and fifo is missing"
 
     CHECK(stream->hasPendingRetry());
     stream->stop();
+}
+
+
+TEST_CASE("PipeStream create mode restores process umask and creates FIFO")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    const std::string fifo_path = "/tmp/snapcast-pipe-stream-test-" + std::to_string(::getpid()) + "-" +
+                                  std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    std::filesystem::remove(fifo_path);
+
+    const mode_t original_umask = umask(0027);
+    {
+        StreamUri uri("pipe://" + fifo_path + "?name=test&codec=pcm&sampleformat=48000:16:2&mode=create");
+        TestPipeStream stream(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+    }
+
+    struct stat fifo_stat{};
+    REQUIRE(::stat(fifo_path.c_str(), &fifo_stat) == 0);
+    CHECK(S_ISFIFO(fifo_stat.st_mode));
+
+    const mode_t umask_after = umask(original_umask);
+    CHECK(umask_after == 0027);
+
+    std::filesystem::remove(fifo_path);
 }

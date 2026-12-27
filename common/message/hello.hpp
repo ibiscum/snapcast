@@ -47,10 +47,12 @@ public:
         /// c'tor construct from json
         explicit Auth(const json& j)
         {
-            if (j.contains("scheme"))
-                scheme = j["scheme"];
-            if (j.contains("param"))
-                param = j["param"];
+            if (!j.is_object())
+                return;
+            if (j.contains("scheme") && j["scheme"].is_string())
+                scheme = j["scheme"].get<std::string>();
+            if (j.contains("param") && j["param"].is_string())
+                param = j["param"].get<std::string>();
         }
 
         /// c'tor construct from @p scheme and @p param
@@ -167,6 +169,8 @@ public:
     std::optional<Auth> getAuth() const
     {
         if (!msg.contains("Auth"))
+            return std::nullopt;
+        if (!msg["Auth"].is_object())
             return std::nullopt;
         return Auth{msg["Auth"]};
     }

@@ -27,6 +27,7 @@
 // standard headers
 #include <cerrno>
 #include <memory>
+#include <sys/stat.h>
 #include <system_error>
 
 
@@ -42,7 +43,6 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
                        PcmStream::Source source)
     : AsioStream<stream_descriptor>(pcmListener, ioc, server_settings, uri, source)
 {
-    umask(0);
     string mode = uri_.getQuery("mode", "create");
 
     LOG(INFO).tag(LOG_TAG) << "PipeStream mode: " << mode << "\n";
@@ -51,8 +51,12 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
 
     if (mode == "create")
     {
-        if ((mkfifo(uri_.path.c_str(), 0666) != 0) && (errno != EEXIST))
-            throw SnapException("failed to make fifo \"" + uri_.path + "\": " + cpt::to_string(errno));
+        const mode_t previous_umask = umask(0);
+        const int mkfifo_result = mkfifo(uri_.path.c_str(), 0666);
+        const int mkfifo_errno = errno;
+        umask(previous_umask);
+        if ((mkfifo_result != 0) && (mkfifo_errno != EEXIST))
+            throw SnapException("failed to make fifo \"" + uri_.path + "\": " + cpt::to_string(mkfifo_errno));
     }
 }
 

@@ -91,3 +91,14 @@ TEST_CASE("ClientInfo falls back to defaults for invalid JSON field types")
     CHECK(info.getVolume() == 100);
     CHECK_FALSE(info.isMuted());
 }
+
+
+TEST_CASE("ClientInfo clamps out-of-range JSON volume values")
+{
+    msg::ClientInfo info;
+    info.msg["volume"] = 150;
+    CHECK(info.getVolume() == 100);
+
+    info.msg["volume"] = -10;
+    CHECK(info.getVolume() == 0);
+}

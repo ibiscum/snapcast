@@ -101,3 +101,17 @@ TEST_CASE("Hello unique ID does not append suffix for default or invalid instanc
     hello.msg["Instance"] = "bad";
     CHECK(hello.getUniqueId() == "client-id");
 }
+
+
+TEST_CASE("Hello ignores malformed auth payload types")
+{
+    msg::Hello hello;
+    hello.msg["Auth"] = "invalid";
+    CHECK_FALSE(hello.getAuth().has_value());
+
+    hello.msg["Auth"] = json::object({{"scheme", 42}, {"param", false}});
+    auto auth = hello.getAuth();
+    REQUIRE(auth.has_value());
+    CHECK(auth->scheme.empty());
+    CHECK(auth->param.empty());
+}

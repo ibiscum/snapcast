@@ -30,6 +30,7 @@
 TEST_CASE("Error defaults to empty fields and zero code")
 {
     const msg::Error error;
+    CHECK(error.type == message_type::kError);
     CHECK(error.code == 0);
     CHECK(error.error.empty());
     CHECK(error.message.empty());
@@ -85,4 +86,11 @@ TEST_CASE("Error roundtrip preserves embedded null bytes in strings")
     CHECK(decoded.code == 1);
     CHECK(decoded.error == err);
     CHECK(decoded.message == msg_text);
+}
+
+
+TEST_CASE("Error value constructor sets error message type")
+{
+    const msg::Error error(500, "internal_error", "Unexpected failure");
+    CHECK(error.type == message_type::kError);
 }

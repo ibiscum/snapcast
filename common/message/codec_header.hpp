@@ -25,6 +25,7 @@
 // standard headers
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <utility>
 
 namespace msg
@@ -41,7 +42,11 @@ public:
         : BaseMessage(message_type::kCodecHeader), payloadSize(size), codec(std::move(codec_name))
     {
         if (size > 0)
-            payload = static_cast<char*>(malloc(size * sizeof(char)));
+        {
+            payload = static_cast<char*>(malloc(size));
+            if (payload == nullptr)
+                payloadSize = 0;
+        }
     }
 
     /// c'tor
@@ -49,9 +54,11 @@ public:
     {
         if ((payloadSize > 0) && (other.payload != nullptr))
         {
-            payload = static_cast<char*>(malloc(payloadSize * sizeof(char)));
+            payload = static_cast<char*>(malloc(payloadSize));
             if (payload != nullptr)
                 memcpy(payload, other.payload, payloadSize);
+            else
+                payloadSize = 0;
         }
     }
 
@@ -69,14 +76,14 @@ public:
         char* new_payload = nullptr;
         if ((other.payloadSize > 0) && (other.payload != nullptr))
         {
-            new_payload = static_cast<char*>(malloc(other.payloadSize * sizeof(char)));
+            new_payload = static_cast<char*>(malloc(other.payloadSize));
             if (new_payload != nullptr)
                 memcpy(new_payload, other.payload, other.payloadSize);
         }
 
         free(payload);
         payload = new_payload;
-        payloadSize = other.payloadSize;
+        payloadSize = (new_payload != nullptr) ? other.payloadSize : 0;
 
         return *this;
     }
@@ -121,7 +128,7 @@ public:
 
     uint32_t getSize() const override
     {
-        return static_cast<uint32_t>(sizeof(uint32_t) + codec.size() + sizeof(uint32_t) + payloadSize);
+        return static_cast<uint32_t>(sizeof(uint32_t) + codec.size() + sizeof(uint32_t) + effectivePayloadSize());
     }
 
     /// payload size
@@ -135,7 +142,13 @@ protected:
     void doserialize(std::ostream& stream) const override
     {
         writeVal(stream, codec);
-        writeVal(stream, payload, payloadSize);
+        writeVal(stream, payload, effectivePayloadSize());
+    }
+
+private:
+    uint32_t effectivePayloadSize() const
+    {
+        return (payload != nullptr) ? payloadSize : 0;
     }
 };
 

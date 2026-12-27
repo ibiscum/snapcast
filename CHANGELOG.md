@@ -29,6 +29,15 @@
 - Client: Propagate bad_message errors for invalid/deserialization-failed server responses in ClientConnection and add request-response regression coverage
 - Client: Optimize ClientConnection pending-request tracking with O(1) request-id lookup and deterministic timeout cleanup
 - Doc: Add an AArch64 native-tuned Snapclient build variant to the build guide
+- Doc: Expand build guide with the complete current CMake flag list and corrected defaults/prefixes
+- Common: Clamp ClientInfo volume readback to [0..100] and add regression coverage for out-of-range JSON payloads
+- Common: Harden CodecHeader against null-payload/non-zero-size inconsistencies and add regression coverage
+- Common: Simplify CodecHeader payload allocation and centralize effective payload-size handling
+- Common: Make Error message header self-contained and add regression coverage for constructor message type initialization
+- Common: Simplify Error payload-size calculation by caching string lengths in getSize
+- Common: Make message factory header self-contained and add regression coverage for message_cast mismatch/null handling
+- Common: Harden Hello auth parsing against malformed JSON types and add regression coverage
+- Server: Restore process umask after PipeStream FIFO creation and add FIFO/umask regression coverage
 
 ### General
 

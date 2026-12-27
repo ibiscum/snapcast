@@ -170,3 +170,24 @@ TEST_CASE("CodecHeader with empty payload serializes and deserializes safely")
     CHECK(decoded.codec == "pcm");
     CHECK(decoded.payloadSize == 0);
 }
+
+
+TEST_CASE("CodecHeader serializes zero payload when payload pointer is null")
+{
+    msg::CodecHeader header("pcm", 0);
+    header.payloadSize = 4;
+    header.payload = nullptr;
+
+    std::ostringstream stream(std::ios::binary);
+    header.serialize(stream);
+
+    const auto serialized = stream.str();
+    std::vector<char> data(serialized.begin(), serialized.end());
+    msg::BaseMessage base;
+    base.deserialize(data.data());
+
+    msg::CodecHeader decoded;
+    decoded.deserialize(base, data.data() + base.getSize());
+    CHECK(decoded.codec == "pcm");
+    CHECK(decoded.payloadSize == 0);
+}

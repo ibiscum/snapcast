@@ -123,3 +123,19 @@ TEST_CASE("Factory returns nullptr for unsupported base message type")
     auto [base, data] = serializeToBaseAndPayload(source);
     CHECK(msg::factory::createMessage(base, data.data() + base.getSize()) == nullptr);
 }
+
+
+TEST_CASE("message_cast returns nullptr for mismatched message type")
+{
+    std::unique_ptr<msg::BaseMessage> base = std::make_unique<msg::Error>(1, "err", "details");
+    auto hello = msg::message_cast<msg::Hello>(std::move(base));
+    CHECK(hello == nullptr);
+}
+
+
+TEST_CASE("message_cast handles null input safely")
+{
+    std::unique_ptr<msg::BaseMessage> base;
+    auto error = msg::message_cast<msg::Error>(std::move(base));
+    CHECK(error == nullptr);
+}
