@@ -30,6 +30,7 @@
 
 // standard headers
 #include <functional>
+#include <string>
 #include <vector>
 
 /// Forwards PCM data to the audio player

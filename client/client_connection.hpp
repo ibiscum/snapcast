@@ -43,6 +43,7 @@
 #include <mutex>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 
@@ -182,8 +183,8 @@ protected:
     /// TCP resolver
     boost::asio::ip::tcp::resolver resolver_;
 
-    /// List of pending requests, waiting for a response (Message::refersTo)
-    std::vector<std::weak_ptr<PendingRequest>> pending_requests_;
+    /// Pending requests keyed by request id, waiting for a response (Message::refersTo)
+    std::unordered_map<uint16_t, std::shared_ptr<PendingRequest>> pending_requests_;
     /// unique request id to match a response
     uint16_t reqId_{0};
     /// Server settings (host and port)

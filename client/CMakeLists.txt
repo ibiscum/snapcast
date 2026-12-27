@@ -1,7 +1,9 @@
 set(CLIENT_SOURCES
     client_connection.cpp
     controller.cpp
+    snapclient_pcm.cpp
     snapclient.cpp
+    snapclient_strings.cpp
     stream.cpp
     time_provider.cpp
     decoder/pcm_decoder.cpp

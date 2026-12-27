@@ -130,3 +130,30 @@ TEST_CASE("Player software mixer rejects invalid numeric parameter")
 
     SNAPCAST_REQUIRE_THROWS_AS(player.setVolume({0.5, false}), SnapException);
 }
+
+
+TEST_CASE("Player software mixer rejects numeric parameters with trailing characters")
+{
+    boost::asio::io_context io_context;
+    auto stream = std::make_shared<Stream>(SampleFormat(48000, 16, 2), SampleFormat(48000, 16, 2));
+
+    TestPlayer poly_with_suffix(io_context, makeSettings("poly:2x"), stream);
+    SNAPCAST_REQUIRE_THROWS_AS(poly_with_suffix.setVolume({0.5, false}), SnapException);
+
+    TestPlayer exp_with_suffix(io_context, makeSettings("exp:10garbage"), stream);
+    SNAPCAST_REQUIRE_THROWS_AS(exp_with_suffix.setVolume({0.5, false}), SnapException);
+}
+
+
+TEST_CASE("Player software mixer mapping stays correct across repeated volume updates")
+{
+    boost::asio::io_context io_context;
+    auto stream = std::make_shared<Stream>(SampleFormat(48000, 16, 2), SampleFormat(48000, 16, 2));
+    TestPlayer player(io_context, makeSettings("exp:2"), stream);
+
+    player.setVolume({0.25, false});
+    CHECK(player.mappedVolume() == Catch::Approx(std::pow(2.0, 0.25) - 1.0));
+
+    player.setVolume({0.5, false});
+    CHECK(player.mappedVolume() == Catch::Approx(std::sqrt(2.0) - 1.0));
+}

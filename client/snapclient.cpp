@@ -21,6 +21,8 @@
 #include "common/popl.hpp"
 #include "common/utils/string_utils.hpp"
 #include "controller.hpp"
+#include "snapclient_pcm.hpp"
+#include "snapclient_strings.hpp"
 
 #ifdef HAS_ALSA
 #include "player/alsa_player.hpp"
@@ -74,45 +76,15 @@ PcmDevice getPcmDevice(const std::string& player, const std::string& parameter, 
 {
     LOG(DEBUG).tag(LOG_TAG) << "Trying to get PCM device for player: " << player << ", parameter: " << parameter << ", card: " << soundcard << "\n";
 #if defined(HAS_ALSA) || defined(HAS_PULSE) || defined(HAS_WASAPI) || defined(HAS_PIPEWIRE)
-    vector<PcmDevice> pcm_devices;
-#if defined(HAS_ALSA)
-    if (player == player::ALSA)
-        pcm_devices = AlsaPlayer::pcm_list();
-#endif
-#if defined(HAS_PULSE)
-    if (player == player::PULSE)
-        pcm_devices = PulsePlayer::pcm_list(parameter);
-#endif
-#if defined(HAS_WASAPI)
-    if (player == player::WASAPI)
-        pcm_devices = WASAPIPlayer::pcm_list();
-#endif
-#if defined(HAS_PIPEWIRE)
-    if (player == player::PIPEWIRE)
-        pcm_devices = PipeWirePlayer::pcm_list(parameter);
-#endif
+    vector<PcmDevice> pcm_devices = snapclient::listBackendPcmDevices(player, parameter);
     if (player == player::FILE)
     {
         auto devices = FilePlayer::pcm_list(parameter);
         if (!devices.empty())
             return devices.front();
     }
-    try
-    {
-        // If "soundcard" can be converted to an integer,
-        // try to map the device by index
-        int soundcardIdx = cpt::stoi(soundcard);
-        for (const auto& dev : pcm_devices)
-            if (dev.idx == soundcardIdx)
-                return dev;
-    }
-    catch (...)
-    {
-    }
-
-    for (const auto& dev : pcm_devices)
-        if (dev.name.find(soundcard) != string::npos)
-            return dev;
+    if (auto pcm_device = snapclient::findPcmDevice(pcm_devices, soundcard))
+        return *pcm_device;
 #endif
     std::ignore = player;
     std::ignore = parameter;
@@ -271,23 +243,7 @@ int main(int argc, char** argv)
         {
             try
             {
-                vector<PcmDevice> pcm_devices;
-#if defined(HAS_ALSA)
-                if (settings.player.player_name == player::ALSA)
-                    pcm_devices = AlsaPlayer::pcm_list();
-#endif
-#if defined(HAS_PULSE)
-                if (settings.player.player_name == player::PULSE)
-                    pcm_devices = PulsePlayer::pcm_list(settings.player.parameter);
-#endif
-#if defined(HAS_WASAPI)
-                if (settings.player.player_name == player::WASAPI)
-                    pcm_devices = WASAPIPlayer::pcm_list();
-#endif
-#if defined(HAS_PIPEWIRE)
-                if (settings.player.player_name == player::PIPEWIRE)
-                    pcm_devices = PipeWirePlayer::pcm_list(settings.player.parameter);
-#endif
+                vector<PcmDevice> pcm_devices = snapclient::listBackendPcmDevices(settings.player.player_name, settings.player.parameter);
 #ifdef WINDOWS
                 // Set console code page to UTF-8 so console known how to interpret string data
                 SetConsoleOutputCP(CP_UTF8);
@@ -440,7 +396,7 @@ int main(int argc, char** argv)
         if (settings.server.uri.host.empty())
         {
 #ifndef HAS_MDNS
-            throw SnapException("Snapserver host not configured and mDNS not available, please configure with \"--host\".");
+            throw SnapException(snapclient::missingHostConfigurationMessage());
 #else
             LOG(INFO).tag(LOG_TAG) << "No server URL given, defaulting to '" << default_uri << "'\n";
             settings.server.uri.parse(default_uri);
@@ -528,7 +484,7 @@ int main(int argc, char** argv)
 #endif
             else
             {
-                cout << "No options available for \"" << settings.player.player_name << "\n";
+                cout << snapclient::noPlayerOptionsMessage(settings.player.player_name);
             }
             exit(EXIT_SUCCESS);
         }

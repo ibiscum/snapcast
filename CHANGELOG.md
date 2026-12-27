@@ -9,6 +9,26 @@
 ### Bugfixes
 
 - Server: Fix librespot stream logging macro usage
+- Client: Optimize FLAC decoder input consumption/output growth to reduce realloc and memmove churn
+- Client: Optimize Stream chunk retrieval hot-loop overhead and harden chunk-underflow behavior
+- Client: Fix FLAC read callback end-of-stream handling after buffered input is fully consumed
+- Client: Prevent uncaught hardware-volume exceptions during server volume updates in controller callbacks
+- Client: Guard controller async message handler against uncaught exceptions to prevent callback-thread aborts
+- Client: Fix FLAC decoder output-capacity tracking across message objects to avoid heap corruption
+- Client: Align ALSA fragments minimum with documented value and add periods-normalization regression test
+- Client: Clamp ALSA per-iteration frame requests to bounded periods and reduce hot-path buffer reallocation churn
+- Client: Reject malformed software mixer numeric parameters with trailing characters
+- Client: Cache software mixer parameter parsing and sample-size dispatch in Player hot paths
+- Client: Use monotonic clock consistently in TimeProvider sync aging and add microsecond-precision offset regression coverage
+- Client: Fix Snapclient fallback CLI messages for missing server URL guidance and player option quoting
+- Client: Refactor Snapclient PCM backend enumeration and device lookup with typed parse-error handling
+- Client: Clarify DoubleBuffer overflow semantics and add regression coverage for oldest-entry eviction
+- Client: Optimize DoubleBuffer mean and percentile computations with stable integer index math
+- Client: Make Controller header self-contained and add regression coverage for supported-player list invariants
+- Client: Make ClientSettings header self-contained and expand defaults regression coverage
+- Client: Propagate bad_message errors for invalid/deserialization-failed server responses in ClientConnection and add request-response regression coverage
+- Client: Optimize ClientConnection pending-request tracking with O(1) request-id lookup and deterministic timeout cleanup
+- Doc: Add an AArch64 native-tuned Snapclient build variant to the build guide
 
 ### General
 
@@ -17,6 +37,7 @@
 - Doc: Add Snapserver systemd service setup guide including startup sequence, service dependencies, and priority tuning
 - Doc: Update build documentation with single-task test build command and stream-removal integration test invocation
 - Doc: Move the fork notice to the top of the README
+- Doc: Add Snapclient ALSA dropout diagnostic matrix for same-host troubleshooting
 
 ### Contributors
 

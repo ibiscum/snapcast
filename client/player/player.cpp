@@ -42,6 +42,7 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 
 
 using namespace std;
@@ -98,6 +99,15 @@ Player::Player(boost::asio::io_context& io_context, const ClientSettings::Player
     LOG(INFO).tag(LOG_TAG) << "Mixer mode: " << mixer << ", parameters: " << not_empty(settings_.mixer.parameter) << "\n";
     LOG(INFO).tag(LOG_TAG) << "Sampleformat: " << (settings_.sample_format.isInitialized() ? settings_.sample_format.toString() : stream_->getFormat().toString())
                        << ", stream: " << stream_->getFormat().toString() << "\n";
+
+    const SampleFormat& sample_format = stream_->getFormat();
+    sample_channels_ = sample_format.channels();
+    if (sample_format.sampleSize() == 1)
+        adjust_volume_fn_ = static_cast<AdjustVolumeFn>(&Player::adjustVolume<int8_t>);
+    else if (sample_format.sampleSize() == 2)
+        adjust_volume_fn_ = static_cast<AdjustVolumeFn>(&Player::adjustVolume<int16_t>);
+    else if (sample_format.sampleSize() == 4)
+        adjust_volume_fn_ = static_cast<AdjustVolumeFn>(&Player::adjustVolume<int32_t>);
 }
 
 
@@ -157,6 +167,53 @@ bool Player::getHardwareVolume(Volume& volume)
 }
 
 
+void Player::parseSoftwareMixerParameter()
+{
+    string param;
+    string mode = utils::string::split_left(settings_.mixer.parameter, ':', param);
+    double dparam = -1.;
+    if (!param.empty())
+    {
+        try
+        {
+#ifdef NO_CPP11_STRING
+            dparam = cpt::stod(param);
+#else
+            size_t parsed_chars = 0;
+            dparam = std::stod(param, &parsed_chars);
+            if (parsed_chars != param.size())
+                throw std::invalid_argument("trailing characters");
+#endif
+            if (dparam < 0)
+                throw SnapException("must be a non-negative number");
+        }
+        catch (const std::exception& e)
+        {
+            throw SnapException("Invalid mixer param: " + param + ", error: " + string(e.what()));
+        }
+    }
+
+    if (mode == "poly")
+    {
+        software_mixer_curve_ = SoftwareMixerCurve::poly;
+        software_mixer_curve_param_ = (dparam < 0) ? 3. : dparam;
+    }
+    else if (mode.empty() || mode == "exp")
+    {
+        const double base = (dparam < 0) ? 10. : dparam;
+        if (base <= 0. || base == 1.)
+            throw SnapException("Invalid exp mixer base: " + cpt::to_string(base) + ", expected > 0 and != 1");
+        software_mixer_curve_ = SoftwareMixerCurve::exp;
+        software_mixer_curve_param_ = base;
+    }
+    else
+    {
+        throw SnapException("Invalid software mixer mode: " + mode + ", expected 'exp' or 'poly'");
+    }
+    software_mixer_parsed_ = true;
+}
+
+
 void Player::adjustVolume(char* buffer, size_t frames)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -171,13 +228,8 @@ void Player::adjustVolume(char* buffer, size_t frames)
 
     if (volume != 1.0)
     {
-        const SampleFormat& sampleFormat = stream_->getFormat();
-        if (sampleFormat.sampleSize() == 1)
-            adjustVolume<int8_t>(buffer, frames * sampleFormat.channels(), volume);
-        else if (sampleFormat.sampleSize() == 2)
-            adjustVolume<int16_t>(buffer, frames * sampleFormat.channels(), volume);
-        else if (sampleFormat.sampleSize() == 4)
-            adjustVolume<int32_t>(buffer, frames * sampleFormat.channels(), volume);
+        if (adjust_volume_fn_ != nullptr)
+            (this->*adjust_volume_fn_)(buffer, frames * sample_channels_, volume);
     }
 }
 
@@ -212,37 +264,13 @@ void Player::setVolume(const Volume& volume)
     }
     else if (settings_.mixer.mode == ClientSettings::Mixer::Mode::software)
     {
-        string param;
-        string mode = utils::string::split_left(settings_.mixer.parameter, ':', param);
-        double dparam = -1.;
-        if (!param.empty())
-        {
-            try
-            {
-                dparam = cpt::stod(param);
-                if (dparam < 0)
-                    throw SnapException("must be a positive number");
-            }
-            catch (const std::exception& e)
-            {
-                throw SnapException("Invalid mixer param: " + param + ", error: " + string(e.what()));
-            }
-        }
-        if (mode == "poly")
-        {
-            setVolume_poly(volume.volume, (dparam < 0) ? 3. : dparam);
-        }
-        else if (mode.empty() || mode == "exp")
-        {
-            double base = (dparam < 0) ? 10. : dparam;
-            if (base <= 0. || base == 1.)
-                throw SnapException("Invalid exp mixer base: " + cpt::to_string(base) + ", expected > 0 and != 1");
-            setVolume_exp(volume.volume, base);
-        }
+        if (!software_mixer_parsed_)
+            parseSoftwareMixerParameter();
+
+        if (software_mixer_curve_ == SoftwareMixerCurve::poly)
+            setVolume_poly(volume.volume, software_mixer_curve_param_);
         else
-        {
-            throw SnapException("Invalid software mixer mode: " + mode + ", expected 'exp' or 'poly'");
-        }
+            setVolume_exp(volume.volume, software_mixer_curve_param_);
     }
     else if (settings_.mixer.mode == ClientSettings::Mixer::Mode::script)
     {

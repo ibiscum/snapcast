@@ -346,6 +346,28 @@ cmake --build build
 
 The binary is written to `bin/snapclient`.
 
+##### Variant: AArch64 host build
+
+If you're building directly on AArch64 Linux)for local use instead of
+the webOS armel target above, use native CPU tuning:
+
+```sh
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="-mcpu=native" \
+    -DCMAKE_CXX_FLAGS="-mcpu=native" \
+    -DBUILD_WITH_SDL2=OFF \
+    -DBUILD_WITH_PULSE=OFF \
+    -DBUILD_WITH_ALSA=ON \
+    -DBUILD_SERVER=OFF \
+    -DBUILD_AVAHI=ON \
+    -DBUILD_DAEMON=ON \
+    -DBUILD_EXPAT=ON \
+    -DBUILD_FLAC=ON \
+    -DBUILD_SOXR=ON \
+    -DBUILD_CLIENT=ON
+cmake --build build -j1
+```
+
 `libsoxr-dev` is auto-detected by CMake and enables the soxr resampler, which the
 client uses to lock its audio clock to the server and absorb clock drift (without
 it snapclient logs `Soxr not available, resampling not supported` and will slowly

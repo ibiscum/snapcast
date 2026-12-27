@@ -37,6 +37,9 @@ namespace player
 
 static constexpr auto ALSA = "alsa";
 
+uint32_t normalizeAlsaPeriods(const std::optional<uint32_t>& periods);
+snd_pcm_sframes_t clampAlsaFramesAvail(snd_pcm_sframes_t framesAvail, snd_pcm_uframes_t periodFrames, const std::optional<uint32_t>& periods);
+
 /// Audio Player
 /**
  * Audio player implementation using Alsa

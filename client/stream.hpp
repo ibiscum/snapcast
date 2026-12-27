@@ -129,7 +129,6 @@ private:
 
     std::unique_ptr<Resampler> resampler_;
 
-    std::vector<char> resample_buffer_;
     std::vector<char> read_buffer_;
     int frame_delta_{0};
     // int64_t next_us_;

@@ -106,4 +106,5 @@ private:
 
     DoubleBuffer<chronos::usec::rep> diffBuffer_;
     std::atomic<chronos::usec::rep> diffToServer_;
+    chronos::time_point_clk lastTimeSync_{};
 };

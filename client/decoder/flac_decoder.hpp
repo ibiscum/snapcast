@@ -88,8 +88,7 @@ public:
     void errorCallback(FLAC__StreamDecoderErrorStatus status);
 
 private:
-    friend FLAC__StreamDecoderReadStatus callback::read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte* buffer, size_t* bytes,
-                                                                 void* client_data);
+    friend FLAC__StreamDecoderReadStatus callback::read_callback(const FLAC__StreamDecoder* decoder, FLAC__byte* buffer, size_t* bytes, void* client_data);
     friend FLAC__StreamDecoderWriteStatus callback::write_callback(const FLAC__StreamDecoder* decoder, const FLAC__Frame* frame,
                                                                    const FLAC__int32* const* buffer, void* client_data);
     friend void callback::metadata_callback(const FLAC__StreamDecoder* decoder, const FLAC__StreamMetadata* metadata, void* client_data);
@@ -104,9 +103,15 @@ private:
     size_t flacHeaderOffset_{0};
     std::unique_ptr<msg::PcmChunk> flacChunk_;
     msg::PcmChunk* pcmChunk_{nullptr};
+    size_t flacChunkOffset_{0};
+    size_t flacChunkCapacity_{0};
+    size_t pcmChunkCapacity_{0};
     SampleFormat sampleFormat_;
     FLAC__StreamDecoder* decoder_{nullptr};
     std::mutex mutex_;
+
+    void ensureFlacInputCapacity(size_t required);
+    void ensurePcmOutputCapacity(size_t required);
 };
 
 } // namespace decoder

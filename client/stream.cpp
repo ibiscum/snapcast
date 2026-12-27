@@ -158,9 +158,10 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
 
     cs::time_point_clk tp = chunk_->start();
     uint32_t read = 0;
+    const auto frameSize = static_cast<size_t>(format_.frameSize());
     while (read < frames)
     {
-        read += chunk_->readFrames(static_cast<char*>(outputBuffer) + read * format_.frameSize(), frames - read);
+        read += chunk_->readFrames(static_cast<char*>(outputBuffer) + static_cast<size_t>(read) * frameSize, frames - read);
         if ((read < frames) && chunk_->isEndOfChunk() && !chunks_.try_pop(chunk_))
             throw SnapException("Not enough frames available, requested frames: " + cpt::to_string(frames) + ", available: " + cpt::to_string(read));
     }
@@ -182,7 +183,8 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     frame_delta_ -= framesCorrection;
 
     uint32_t toRead = frames + framesCorrection;
-    const size_t bytesToRead = static_cast<size_t>(toRead) * static_cast<size_t>(format_.frameSize());
+    const auto frameSize = static_cast<size_t>(format_.frameSize());
+    const size_t bytesToRead = static_cast<size_t>(toRead) * frameSize;
     if (bytesToRead > read_buffer_.size())
         read_buffer_.resize(bytesToRead);
     cs::time_point_clk tp = getNextPlayerChunk(read_buffer_.data(), toRead);
@@ -205,6 +207,8 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
     // << "\n";
 
     size_t pos = 0;
+    auto* out = static_cast<char*>(outputBuffer);
+    const char* in = read_buffer_.data();
     for (size_t n = 0; n < slices; ++n)
     {
         // Adjust size in the last iteration, because the last slice may be bigger
@@ -216,8 +220,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
             // Read one frame less per slice from the input, but write a duplicated frame per slice to the output
             // LOG(TRACE).tag(LOG_TAG) << "duplicate - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " <<
             // pos << ", source pos: " << pos - n << "\n";
-            memcpy(static_cast<char*>(outputBuffer) + pos * format_.frameSize(), read_buffer_.data() + (pos - n) * format_.frameSize(),
-                   size * format_.frameSize());
+            memcpy(out + pos * frameSize, in + (pos - n) * frameSize, size * frameSize);
         }
         //    --      --
         //   -  -    -  -
@@ -239,8 +242,7 @@ cs::time_point_clk Stream::getNextPlayerChunk(void* outputBuffer, uint32_t frame
             // Read all input frames, but skip a frame per slice when writing to the output.
             // LOG(TRACE).tag(LOG_TAG) << "remove - requested: " << frames << ", read: " << toRead << ", slice: " << n << ", size: " << size << ", out pos: " << pos
             // - n << ", source pos: " << pos << "\n";
-            memcpy(static_cast<char*>(outputBuffer) + (pos - n) * format_.frameSize(), read_buffer_.data() + pos * format_.frameSize(),
-                   size * format_.frameSize());
+            memcpy(out + (pos - n) * frameSize, in + pos * frameSize, size * frameSize);
         }
         pos += size;
     }

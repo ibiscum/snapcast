@@ -54,7 +54,11 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/decoder/null_decoder.cpp
     ${CMAKE_SOURCE_DIR}/client/decoder/pcm_decoder.cpp
     ${CMAKE_SOURCE_DIR}/client/client_connection.cpp
+    ${CMAKE_SOURCE_DIR}/client/controller.cpp
+    ${CMAKE_SOURCE_DIR}/client/snapclient_pcm.cpp
+    ${CMAKE_SOURCE_DIR}/client/snapclient_strings.cpp
     ${CMAKE_SOURCE_DIR}/client/player/player.cpp
+    ${CMAKE_SOURCE_DIR}/client/player/file_player.cpp
     ${CMAKE_SOURCE_DIR}/client/stream.cpp
     ${CMAKE_SOURCE_DIR}/common/resampler.cpp
     ${CMAKE_SOURCE_DIR}/client/time_provider.cpp
@@ -63,6 +67,7 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/asio_stream_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_connection_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/codec_header_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/controller_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/control_session_tcp_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/control_session_ws_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_info_test.cpp
@@ -97,6 +102,8 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/queue_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/resampler_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/sample_format_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/snapclient_pcm_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/snapclient_strings_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/server_settings_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/server_settings_auth_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/snap_exception_test.cpp
@@ -133,6 +140,8 @@ if(ALSA_FOUND)
   list(
     APPEND
     TEST_SOURCES
+    ${CMAKE_SOURCE_DIR}/client/player/alsa_player.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/alsa_player_test.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/alsa_stream.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/alsa_stream_test.cpp)
   list(APPEND TEST_LIBRARIES ${ALSA_LIBRARIES})

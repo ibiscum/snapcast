@@ -71,6 +71,27 @@ TEST_CASE("DoubleBuffer percentiles clamp inputs above 100")
 }
 
 
+TEST_CASE("DoubleBuffer percentile index math is stable for fractional percentiles")
+{
+    DoubleBuffer<int> buffer(10);
+    for (int i = 1; i <= 5; ++i)
+        buffer.add(i);
+
+    CHECK(buffer.percentile(0) == 1);
+    CHECK(buffer.percentile(24) == 1);
+    CHECK(buffer.percentile(25) == 2);
+    CHECK(buffer.percentile(50) == 3);
+    CHECK(buffer.percentile(75) == 4);
+
+    std::array<uint8_t, 4> values = {24, 25, 50, 75};
+    const auto result = buffer.percentiles(values);
+    CHECK(result[0] == 1);
+    CHECK(result[1] == 2);
+    CHECK(result[2] == 3);
+    CHECK(result[3] == 4);
+}
+
+
 TEST_CASE("DoubleBuffer full is false when size is zero")
 {
     DoubleBuffer<int> buffer(0);
@@ -118,4 +139,21 @@ TEST_CASE("DoubleBuffer growing capacity keeps existing elements")
     CHECK(buffer.getBuffer().front() == 1);
     CHECK(buffer.getBuffer().back() == 2);
     CHECK_FALSE(buffer.full());
+}
+
+
+TEST_CASE("DoubleBuffer overflow drops oldest entries")
+{
+    DoubleBuffer<int> buffer(3);
+    int value = 1;
+    buffer.add(value);
+    buffer.add(2);
+    buffer.add(3);
+    REQUIRE(buffer.full());
+
+    buffer.add(4);
+    REQUIRE(buffer.size() == 3);
+    CHECK(buffer.getBuffer()[0] == 2);
+    CHECK(buffer.getBuffer()[1] == 3);
+    CHECK(buffer.getBuffer()[2] == 4);
 }

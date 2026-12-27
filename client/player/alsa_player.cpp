@@ -41,13 +41,26 @@ namespace player
 
 static constexpr std::chrono::milliseconds BUFFER_TIME = 80ms;
 static constexpr int PERIODS = 4;
-static constexpr int MIN_PERIODS = 3;
+static constexpr int MIN_PERIODS = 2;
 
 #define exp10(x) (exp((x) * log(10)))
 
 
 static constexpr auto LOG_TAG = "Alsa";
 static constexpr auto DEFAULT_MIXER = "PCM";
+static constexpr uint32_t MAX_PERIODS_PER_WRITE = 4;
+
+uint32_t normalizeAlsaPeriods(const std::optional<uint32_t>& periods)
+{
+    return std::max<uint32_t>(periods.value_or(PERIODS), MIN_PERIODS);
+}
+
+snd_pcm_sframes_t clampAlsaFramesAvail(snd_pcm_sframes_t framesAvail, snd_pcm_uframes_t periodFrames, const std::optional<uint32_t>& periods)
+{
+    const auto periodCount = static_cast<snd_pcm_sframes_t>(std::min<uint32_t>(normalizeAlsaPeriods(periods), MAX_PERIODS_PER_WRITE));
+    const auto maxFrames = static_cast<snd_pcm_sframes_t>(std::max<snd_pcm_uframes_t>(periodFrames, 1)) * periodCount;
+    return std::min(framesAvail, maxFrames);
+}
 
 
 AlsaPlayer::AlsaPlayer(boost::asio::io_context& io_context, const ClientSettings::Player& settings, std::shared_ptr<Stream> stream)
@@ -410,7 +423,7 @@ void AlsaPlayer::initAlsa()
         throw SnapException("Can't set period time: " + string(snd_strerror(err)));
 
     uint32_t buffer_time = buffer_time_.value_or(BUFFER_TIME).count();
-    uint32_t periods = std::max<uint32_t>(periods_.value_or(PERIODS), MIN_PERIODS);
+    uint32_t periods = normalizeAlsaPeriods(periods_);
     if (buffer_time < period_time * periods)
     {
         LOG(INFO).tag(LOG_TAG) << "Buffer time smaller than " << periods << " * periods: " << buffer_time << " us < " << period_time * periods
@@ -544,7 +557,7 @@ bool AlsaPlayer::getAvailDelay(snd_pcm_sframes_t& avail, snd_pcm_sframes_t& dela
     if (result < 0)
     {
         LOG(WARNING).tag(LOG_TAG) << "snd_pcm_avail_delay failed: " << snd_strerror(result) << " (" << result << "), avail: " << avail << ", delay: " << delay
-                              << ", using snd_pcm_avail amd snd_pcm_delay.\n";
+                              << ", using snd_pcm_avail and snd_pcm_delay.\n";
         this_thread::sleep_for(1ms);
         avail = snd_pcm_avail(handle_);
         result = snd_pcm_delay(handle_, &delay);
@@ -636,16 +649,23 @@ void AlsaPlayer::worker()
         chronos::usec delay(static_cast<chronos::usec::rep>(1000 * static_cast<double>(framesDelay) / format.msRate()));
         // LOG(TRACE).tag(LOG_TAG) << "delay: " << framesDelay << ", delay[ms]: " << delay.count() / 1000 << ", avail: " << framesAvail << "\n";
 
-        if (buffer_.size() < static_cast<size_t>(framesAvail * format.frameSize()))
+        snd_pcm_sframes_t framesToWrite = clampAlsaFramesAvail(framesAvail, frames_, periods_);
+        if (framesToWrite <= 0)
+            continue;
+
+        const auto needed = static_cast<size_t>(framesToWrite) * static_cast<size_t>(format.frameSize());
+        if (buffer_.capacity() < needed)
+            buffer_.reserve(needed);
+        if (buffer_.size() < needed)
         {
-            LOG(DEBUG).tag(LOG_TAG) << "Resizing buffer from " << buffer_.size() << " to " << framesAvail * format.frameSize() << "\n";
-            buffer_.resize(framesAvail * format.frameSize());
+            LOG(DEBUG).tag(LOG_TAG) << "Resizing buffer from " << buffer_.size() << " to " << needed << "\n";
+            buffer_.resize(needed);
         }
-        if (stream_->getPlayerChunk(buffer_.data(), delay, framesAvail))
+        if (stream_->getPlayerChunk(buffer_.data(), delay, framesToWrite))
         {
             lastChunkTick = chronos::getTickCount();
-            adjustVolume(buffer_.data(), framesAvail);
-            if ((pcm = snd_pcm_writei(handle_, buffer_.data(), framesAvail)) == -EPIPE)
+            adjustVolume(buffer_.data(), framesToWrite);
+            if ((pcm = snd_pcm_writei(handle_, buffer_.data(), framesToWrite)) == -EPIPE)
             {
                 LOG(ERROR).tag(LOG_TAG) << "XRUN while writing to PCM: " << snd_strerror(pcm) << "\n";
                 snd_pcm_prepare(handle_);

@@ -257,33 +257,26 @@ void ClientConnection::sendRequest(const msg::message_ptr& message, const chrono
 {
     boost::asio::post(strand_, [this, message, timeout, handler]()
     {
-        pending_requests_.erase(
-            std::remove_if(pending_requests_.begin(), pending_requests_.end(), [](const std::weak_ptr<PendingRequest>& request) { return request.expired(); }),
-            pending_requests_.end());
         static constexpr uint16_t max_req_id = 10000;
         if (++reqId_ >= max_req_id)
             reqId_ = 1;
         message->id = reqId_;
-        auto request = make_shared<PendingRequest>(strand_, reqId_, handler);
         const auto request_id = reqId_;
-        pending_requests_.push_back(request);
+        auto wrapped_handler = [this, request_id, handler](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response) mutable
+        {
+            pending_requests_.erase(request_id);
+            handler(ec, std::move(response));
+        };
+        auto request = make_shared<PendingRequest>(strand_, request_id, wrapped_handler);
+        pending_requests_[request_id] = request;
         request->startTimer(timeout);
         std::weak_ptr<PendingRequest> weak_request = request;
-        send(message, [this, weak_request, request_id](const boost::system::error_code& ec)
+        send(message, [weak_request](const boost::system::error_code& ec)
         {
             if (ec)
             {
                 if (auto request = weak_request.lock())
                     request->setError(ec);
-
-                pending_requests_.erase(std::remove_if(pending_requests_.begin(), pending_requests_.end(),
-                                                       [request_id](const std::weak_ptr<PendingRequest>& pending_request)
-                {
-                    if (auto req = pending_request.lock())
-                        return req->id() == request_id;
-                    return true;
-                }),
-                                        pending_requests_.end());
             }
         });
     });
@@ -292,23 +285,31 @@ void ClientConnection::sendRequest(const msg::message_ptr& message, const chrono
 
 void ClientConnection::messageReceived(std::unique_ptr<msg::BaseMessage> message, const MessageHandler<msg::BaseMessage>& handler)
 {
-    for (auto iter = pending_requests_.begin(); iter != pending_requests_.end(); ++iter)
+    const auto bad_message_ec = boost::system::errc::make_error_code(boost::system::errc::bad_message);
+    if (!message)
     {
-        const auto& request = *iter;
-        if (auto req = request.lock())
-        {
-            if (req->id() == base_message_.refersTo)
-            {
-                req->setValue(std::move(message));
-                pending_requests_.erase(iter);
-                getNextMessage(handler);
-                return;
-            }
-        }
+        LOG(WARNING).tag(LOG_TAG) << "Received invalid message payload\n";
+    }
+
+    if (auto iter = pending_requests_.find(base_message_.refersTo); iter != pending_requests_.end())
+    {
+        auto request = iter->second;
+        pending_requests_.erase(iter);
+        if (message)
+            request->setValue(std::move(message));
+        else
+            request->setError(bad_message_ec);
+        getNextMessage(handler);
+        return;
     }
 
     if (handler)
-        handler({}, std::move(message));
+    {
+        if (message)
+            handler({}, std::move(message));
+        else
+            handler(bad_message_ec, nullptr);
+    }
 }
 
 
@@ -318,9 +319,8 @@ void ClientConnection::cancelRequests()
     {
         for (const auto& pending_request : pending_requests_)
         {
-            auto req = pending_request.lock();
-            if (req)
-                req->cancel();
+            if (pending_request.second)
+                pending_request.second->cancel();
         }
         pending_requests_.clear();
     });

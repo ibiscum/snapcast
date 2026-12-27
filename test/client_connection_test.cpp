@@ -69,6 +69,12 @@ public:
         return last_sent_message_id_;
     }
 
+    void deliverReceived(uint16_t refers_to, std::unique_ptr<msg::BaseMessage> message, const MessageHandler<msg::BaseMessage>& handler = {})
+    {
+        base_message_.refersTo = refers_to;
+        messageReceived(std::move(message), handler);
+    }
+
 private:
     boost::system::error_code doConnect(boost::asio::ip::basic_endpoint<boost::asio::ip::tcp>) override
     {
@@ -165,7 +171,7 @@ TEST_CASE("ClientConnection sendRequest times out once when write succeeds witho
     runFor(io_context, 50ms);
     CHECK(callback_count == 2);
     CHECK(callback_ec == boost::asio::error::timed_out);
-    CHECK(connection.pendingRequestCount() == 1);
+    CHECK(connection.pendingRequestCount() == 0);
 }
 
 
@@ -182,4 +188,66 @@ TEST_CASE("ClientConnection sendRequest wraps request id at max boundary")
 
     runFor(io_context, 50ms);
     CHECK(connection.lastSentMessageId() == 1);
+}
+
+
+TEST_CASE("ClientConnection sendRequest resolves matching response once")
+{
+    boost::asio::io_context io_context;
+    TestClientConnection connection(io_context, false);
+
+    std::size_t callback_count = 0;
+    boost::system::error_code callback_ec{};
+    bool has_response = false;
+
+    connection.sendRequest(std::make_shared<msg::Time>(), 100ms,
+                           [&](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response)
+    {
+        ++callback_count;
+        callback_ec = ec;
+        has_response = (response != nullptr);
+    });
+
+    runFor(io_context, 20ms);
+    const uint16_t request_id = connection.lastSentMessageId();
+
+    io_context.restart();
+    connection.deliverReceived(request_id, std::make_unique<msg::Time>());
+    runFor(io_context, 20ms);
+    CHECK(callback_count == 1);
+    CHECK_FALSE(callback_ec);
+    CHECK(has_response);
+    CHECK(connection.pendingRequestCount() == 0);
+
+    io_context.restart();
+    runFor(io_context, 120ms);
+    CHECK(callback_count == 1);
+}
+
+
+TEST_CASE("ClientConnection sendRequest treats null matching response as bad_message")
+{
+    boost::asio::io_context io_context;
+    TestClientConnection connection(io_context, false);
+
+    std::size_t callback_count = 0;
+    boost::system::error_code callback_ec{};
+
+    connection.sendRequest(std::make_shared<msg::Time>(), 100ms,
+                           [&](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response)
+    {
+        ++callback_count;
+        callback_ec = ec;
+        CHECK(response == nullptr);
+    });
+
+    runFor(io_context, 20ms);
+    const uint16_t request_id = connection.lastSentMessageId();
+
+    io_context.restart();
+    connection.deliverReceived(request_id, nullptr);
+    runFor(io_context, 20ms);
+    CHECK(callback_count == 1);
+    CHECK(callback_ec == boost::system::errc::make_error_code(boost::system::errc::bad_message));
+    CHECK(connection.pendingRequestCount() == 0);
 }

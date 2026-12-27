@@ -130,6 +130,16 @@ protected:
     mutable std::mutex mutex_;
 
 private:
+    enum class SoftwareMixerCurve
+    {
+        exp,
+        poly
+    };
+
+    using AdjustVolumeFn = void (Player::*)(char* buffer, size_t count, double volume);
+
+    void parseSoftwareMixerParameter();
+
     template <typename T>
     void adjustVolume(char* buffer, size_t count, double volume)
     {
@@ -137,6 +147,12 @@ private:
         for (size_t n = 0; n < count; ++n)
             bufferT[n] = endian::swap<T>(static_cast<T>(endian::swap<T>(bufferT[n]) * volume));
     }
+
+    AdjustVolumeFn adjust_volume_fn_{nullptr};
+    size_t sample_channels_{0};
+    bool software_mixer_parsed_{false};
+    SoftwareMixerCurve software_mixer_curve_{SoftwareMixerCurve::exp};
+    double software_mixer_curve_param_{10.0};
 };
 
 inline bool operator==(const Player::Volume& lhs, const Player::Volume& rhs)

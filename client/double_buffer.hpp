@@ -41,19 +41,19 @@ public:
     {
     }
 
-    /// Add @p element, pop last, if buffer is full
+    /// Add @p element, drop the oldest element if buffer is full
     void add(const T& element)
     {
         buffer.push_back(element);
-        while (buffer.size() > bufferSize)
+        if (buffer.size() > bufferSize)
             buffer.pop_front();
     }
 
-    /// Add @p element, pop last, if buffer is full
+    /// Add @p element, drop the oldest element if buffer is full
     void add(T&& element)
     {
         buffer.push_back(std::move(element));
-        while (buffer.size() > bufferSize)
+        if (buffer.size() > bufferSize)
             buffer.pop_front();
     }
 
@@ -86,10 +86,10 @@ public:
     {
         if (buffer.empty())
             return 0;
-        double mean = 0.;
-        for (size_t n = 0; n < buffer.size(); ++n)
-            mean += (float)buffer[n] / (float)buffer.size();
-        return mean;
+        double sum = 0.;
+        for (const auto& value : buffer)
+            sum += static_cast<double>(value);
+        return sum / static_cast<double>(buffer.size());
     }
 
     /// @return @p percentile percentile
@@ -101,7 +101,8 @@ public:
             percentile = 100;
         std::deque<T> tmpBuffer(buffer.begin(), buffer.end());
         std::sort(tmpBuffer.begin(), tmpBuffer.end());
-        return tmpBuffer[(size_t)((tmpBuffer.size() - 1) * ((float)percentile / (float)100))];
+        const size_t index = ((tmpBuffer.size() - 1) * static_cast<size_t>(percentile)) / 100;
+        return tmpBuffer[index];
     }
 
     /// @return array of different percentiles
@@ -115,7 +116,11 @@ public:
         std::deque<T> tmpBuffer(buffer.begin(), buffer.end());
         std::sort(tmpBuffer.begin(), tmpBuffer.end());
         for (std::size_t i = 0; i < Size; ++i)
-            result[i] = tmpBuffer[(size_t)((tmpBuffer.size() - 1) * ((float)(std::min<uint8_t>(percentiles[i], 100)) / (float)100))];
+        {
+            const auto clamped_percentile = std::min<uint8_t>(percentiles[i], 100);
+            const size_t index = ((tmpBuffer.size() - 1) * static_cast<size_t>(clamped_percentile)) / 100;
+            result[i] = tmpBuffer[index];
+        }
 
         return result;
     }

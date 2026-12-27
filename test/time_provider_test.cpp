@@ -62,6 +62,19 @@ TEST_CASE("TimeProvider setDiff computes expected one-way offset")
 }
 
 
+TEST_CASE("TimeProvider setDiff preserves microsecond precision")
+{
+    auto& timeProvider = TimeProvider::getInstance();
+    const tv c2s(0, 1500);
+    const tv s2c(0, 500);
+
+    for (int i = 0; i < 201; ++i)
+        timeProvider.setDiff(c2s, s2c);
+
+    CHECK(timeProvider.getDiffToServer<chronos::usec>().count() == 500);
+}
+
+
 TEST_CASE("TimeProvider serverNow applies configured offset")
 {
     stabilizeDiffToServer(125.0);

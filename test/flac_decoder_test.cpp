@@ -75,6 +75,7 @@ struct State
     uint32_t metadata_channels{2};
     size_t read_request_size{4};
     vector<size_t> returned_read_sizes{};
+    vector<uint8_t> chunk_read_bytes{};
     map<void*, FLAC__StreamDecoder*> decoder_by_client{};
 };
 
@@ -205,8 +206,10 @@ FLAC__bool FLAC__stream_decoder_process_single(FLAC__StreamDecoder* decoder)
     }
 
     FLAC__byte buffer[1024]{};
-    size_t bytes = sizeof(buffer);
+    size_t bytes = std::min(sizeof(buffer), flac_mock::state().read_request_size);
     mock->read_callback(decoder, buffer, &bytes, mock->client_data);
+    if (bytes > 0)
+        flac_mock::state().chunk_read_bytes.insert(flac_mock::state().chunk_read_bytes.end(), buffer, buffer + bytes);
     return 1;
 }
 
@@ -383,6 +386,31 @@ TEST_CASE("FlacDecoder returns false on unsupported sample size")
     REQUIRE_FALSE(decoder.decode(&chunk));
 }
 
+TEST_CASE("FlacDecoder decode consumes fragmented input in-order")
+{
+    flac_mock::reset();
+    flac_mock::state().scenario = flac_mock::Scenario::ok;
+    flac_mock::state().metadata_rate = 48000;
+    flac_mock::state().metadata_bits = 16;
+    flac_mock::state().metadata_channels = 2;
+    flac_mock::state().read_request_size = 3;
+
+    decoder::FlacDecoder decoder;
+    msg::CodecHeader header("flac", 0);
+    setPayload(header, vector<char>(6, 'M'));
+    REQUIRE_NOTHROW(decoder.setHeader(&header));
+
+    flac_mock::state().scenario = flac_mock::Scenario::process_single_write_cached;
+    const vector<char> inputBytes{'a', 'b', 'c', 'd', 'e', 'f', 'g'};
+    msg::PcmChunk chunk;
+    setPayload(chunk, inputBytes);
+
+    REQUIRE(decoder.decode(&chunk));
+    REQUIRE(flac_mock::state().chunk_read_bytes.size() == inputBytes.size());
+    CHECK(equal(flac_mock::state().chunk_read_bytes.begin(), flac_mock::state().chunk_read_bytes.end(), inputBytes.begin()));
+    CHECK(flac_mock::state().process_single_calls == 3);
+    CHECK(chunk.payloadSize == 60);
+}
 
 TEST_CASE("FlacDecoder keeps decoder instance state isolated")
 {

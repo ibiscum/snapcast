@@ -185,184 +185,206 @@ void Controller::getNextMessage()
 {
     clientConnection_->getNextMessage([this](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response)
     {
-        if (ec)
+        try
         {
-            LOG(ERROR).tag(LOG_TAG) << "Error receiving next message: " << ec << "\n";
-            reconnect();
-            return;
-        }
-
-        if (!response)
-        {
-            return getNextMessage();
-        }
-
-        if (response->type == message_type::kWireChunk)
-        {
-            if (stream_ && decoder_)
+            if (ec)
             {
-                // execute on the io_context to do the (costly) decoding on another thread (if more than one thread is used)
-                // boost::asio::post(io_context_, [this, response = std::move(response)]() mutable {
-                auto pcmChunk = msg::message_cast<msg::PcmChunk>(std::move(response));
-                pcmChunk->format = sampleFormat_;
-                // LOG(TRACE).tag(LOG_TAG) << "chunk: " << pcmChunk->payloadSize << ", sampleFormat: " << sampleFormat_.toString() << "\n";
-                if (decoder_->decode(pcmChunk.get()))
+                LOG(ERROR).tag(LOG_TAG) << "Error receiving next message: " << ec << "\n";
+                reconnect();
+                return;
+            }
+
+            if (!response)
+            {
+                return getNextMessage();
+            }
+
+            if (response->type == message_type::kWireChunk)
+            {
+                if (stream_ && decoder_)
                 {
-                    // LOG(TRACE).tag(LOG_TAG) << ", decoded: " << pcmChunk->payloadSize << ", Duration: " << pcmChunk->durationMs() << ", sec: " <<
-                    // pcmChunk->timestamp.sec << ", usec: " << pcmChunk->timestamp.usec / 1000 << ", type: " << pcmChunk->type << "\n";
-                    stream_->addChunk(std::move(pcmChunk));
+                    // execute on the io_context to do the (costly) decoding on another thread (if more than one thread is used)
+                    // boost::asio::post(io_context_, [this, response = std::move(response)]() mutable {
+                    auto pcmChunk = msg::message_cast<msg::PcmChunk>(std::move(response));
+                    pcmChunk->format = sampleFormat_;
+                    // LOG(TRACE).tag(LOG_TAG) << "chunk: " << pcmChunk->payloadSize << ", sampleFormat: " << sampleFormat_.toString() << "\n";
+                    if (decoder_->decode(pcmChunk.get()))
+                    {
+                        // LOG(TRACE).tag(LOG_TAG) << ", decoded: " << pcmChunk->payloadSize << ", Duration: " << pcmChunk->durationMs() << ", sec: " <<
+                        // pcmChunk->timestamp.sec << ", usec: " << pcmChunk->timestamp.usec / 1000 << ", type: " << pcmChunk->type << "\n";
+                        stream_->addChunk(std::move(pcmChunk));
+                    }
+                    // });
                 }
-                // });
             }
-        }
-        else if (response->type == message_type::kServerSettings)
-        {
-            serverSettings_ = msg::message_cast<msg::ServerSettings>(std::move(response));
-            LOG(INFO).tag(LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
-                               << ", volume: " << serverSettings_->getVolume() << ", muted: " << serverSettings_->isMuted() << "\n";
-            if (stream_ && player_)
+            else if (response->type == message_type::kServerSettings)
             {
-                player_->setVolume({serverSettings_->getVolume() / 100., serverSettings_->isMuted()});
-                stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
+                serverSettings_ = msg::message_cast<msg::ServerSettings>(std::move(response));
+                LOG(INFO).tag(LOG_TAG) << "ServerSettings - buffer: " << serverSettings_->getBufferMs() << ", latency: " << serverSettings_->getLatency()
+                                   << ", volume: " << serverSettings_->getVolume() << ", muted: " << serverSettings_->isMuted() << "\n";
+                if (stream_ && player_)
+                {
+                    try
+                    {
+                        player_->setVolume({serverSettings_->getVolume() / 100., serverSettings_->isMuted()});
+                    }
+                    catch (const std::exception& e)
+                    {
+                        LOG(WARNING).tag(LOG_TAG) << "Failed to apply server volume update: " << e.what() << "\n";
+                    }
+                    stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
+                }
             }
-        }
-        else if (response->type == message_type::kCodecHeader)
-        {
-            if (!serverSettings_)
-                serverSettings_ = std::make_unique<msg::ServerSettings>();
+            else if (response->type == message_type::kCodecHeader)
+            {
+                if (!serverSettings_)
+                    serverSettings_ = std::make_unique<msg::ServerSettings>();
 
-            headerChunk_ = msg::message_cast<msg::CodecHeader>(std::move(response));
-            decoder_.reset(nullptr);
-            stream_ = nullptr;
-            player_.reset(nullptr);
+                headerChunk_ = msg::message_cast<msg::CodecHeader>(std::move(response));
+                decoder_.reset(nullptr);
+                stream_ = nullptr;
+                player_.reset(nullptr);
 
-            if (headerChunk_->codec == "pcm")
-                decoder_ = make_unique<decoder::PcmDecoder>();
+                if (headerChunk_->codec == "pcm")
+                    decoder_ = make_unique<decoder::PcmDecoder>();
 #if defined(HAS_OGG) && (defined(HAS_TREMOR) || defined(HAS_VORBIS))
-            else if (headerChunk_->codec == "ogg")
-                decoder_ = make_unique<decoder::OggDecoder>();
+                else if (headerChunk_->codec == "ogg")
+                    decoder_ = make_unique<decoder::OggDecoder>();
 #endif
 #if defined(HAS_FLAC)
-            else if (headerChunk_->codec == "flac")
-                decoder_ = make_unique<decoder::FlacDecoder>();
+                else if (headerChunk_->codec == "flac")
+                    decoder_ = make_unique<decoder::FlacDecoder>();
 #endif
 #if defined(HAS_OPUS)
-            else if (headerChunk_->codec == "opus")
-                decoder_ = make_unique<decoder::OpusDecoder>();
+                else if (headerChunk_->codec == "opus")
+                    decoder_ = make_unique<decoder::OpusDecoder>();
 #endif
-            else if (headerChunk_->codec == "null")
-                decoder_ = make_unique<decoder::NullDecoder>();
-            else
-                throw SnapException("codec not supported: \"" + headerChunk_->codec + "\"");
+                else if (headerChunk_->codec == "null")
+                    decoder_ = make_unique<decoder::NullDecoder>();
+                else
+                    throw SnapException("codec not supported: \"" + headerChunk_->codec + "\"");
 
-            sampleFormat_ = decoder_->setHeader(headerChunk_.get());
-            LOG(INFO).tag(LOG_TAG) << "Codec: " << headerChunk_->codec << ", sampleformat: " << sampleFormat_.toString() << "\n";
+                sampleFormat_ = decoder_->setHeader(headerChunk_.get());
+                LOG(INFO).tag(LOG_TAG) << "Codec: " << headerChunk_->codec << ", sampleformat: " << sampleFormat_.toString() << "\n";
 
-            stream_ = make_shared<Stream>(sampleFormat_, settings_.player.sample_format);
-            stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
+                stream_ = make_shared<Stream>(sampleFormat_, settings_.player.sample_format);
+                stream_->setBufferLen(std::max(0, serverSettings_->getBufferMs() - serverSettings_->getLatency() - settings_.player.latency));
 
 #ifdef HAS_ALSA
-            if (auto player = createPlayer<AlsaPlayer>(settings_.player, player::ALSA))
-                player_ = std::move(player);
+                if (auto player = createPlayer<AlsaPlayer>(settings_.player, player::ALSA))
+                    player_ = std::move(player);
 #endif
 #ifdef HAS_PULSE
-            if (!player_)
-            {
-                if (auto player = createPlayer<PulsePlayer>(settings_.player, player::PULSE))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<PulsePlayer>(settings_.player, player::PULSE))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_OBOE
-            if (!player_)
-            {
-                if (auto player = createPlayer<OboePlayer>(settings_.player, player::OBOE))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<OboePlayer>(settings_.player, player::OBOE))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_OPENSL
-            if (!player_)
-            {
-                if (auto player = createPlayer<OpenslPlayer>(settings_.player, player::OPENSL))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<OpenslPlayer>(settings_.player, player::OPENSL))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_COREAUDIO
-            if (!player_)
-            {
-                if (auto player = createPlayer<CoreAudioPlayer>(settings_.player, player::COREAUDIO))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<CoreAudioPlayer>(settings_.player, player::COREAUDIO))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_WASAPI
-            if (!player_)
-            {
-                if (auto player = createPlayer<WASAPIPlayer>(settings_.player, player::WASAPI))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<WASAPIPlayer>(settings_.player, player::WASAPI))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_PIPEWIRE
-            if (!player_)
-            {
-                if (auto player = createPlayer<PipeWirePlayer>(settings_.player, player::PIPEWIRE))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<PipeWirePlayer>(settings_.player, player::PIPEWIRE))
+                        player_ = std::move(player);
+                }
 #endif
 #ifdef HAS_SDL2
-            if (!player_)
-            {
-                if (auto player = createPlayer<Sdl2Player>(settings_.player, player::SDL2))
-                    player_ = std::move(player);
-            }
+                if (!player_)
+                {
+                    if (auto player = createPlayer<Sdl2Player>(settings_.player, player::SDL2))
+                        player_ = std::move(player);
+                }
 #endif
 
-            if (!player_ && (settings_.player.player_name == player::FILE))
-            {
-                if (auto player = createPlayer<FilePlayer>(settings_.player, player::FILE))
-                    player_ = std::move(player);
-            }
-
-            if (!player_)
-                throw SnapException("No audio player support" + (settings_.player.player_name.empty() ? "" : " for: " + settings_.player.player_name));
-
-            player_->setVolumeCallback([this](const Player::Volume& volume)
-            {
-                // Cache the last volume and check if it really changed in the player's volume callback
-                static Player::Volume last_volume{-1, true};
-                if (volume != last_volume)
+                if (!player_ && (settings_.player.player_name == player::FILE))
                 {
-                    last_volume = volume;
-                    auto info = std::make_shared<msg::ClientInfo>();
-                    info->setVolume(static_cast<uint16_t>(volume.volume * 100.));
-                    info->setMuted(volume.mute);
-                    clientConnection_->send(info, [this](const boost::system::error_code& ec)
-                    {
-                        if (ec)
-                        {
-                            LOG(ERROR).tag(LOG_TAG) << "Failed to send client info, error: " << ec.message() << "\n";
-                            reconnect();
-                            return;
-                        }
-                    });
+                    if (auto player = createPlayer<FilePlayer>(settings_.player, player::FILE))
+                        player_ = std::move(player);
                 }
-            });
-            player_->start();
-            // Don't change the initial hardware mixer volume on the user's device.
-            // The player class will send the device's volume to the server instead
-            // if (settings_.player.mixer.mode != ClientSettings::Mixer::Mode::hardware)
-            // {
-            player_->setVolume({serverSettings_->getVolume() / 100., serverSettings_->isMuted()});
-            // }
+
+                if (!player_)
+                    throw SnapException("No audio player support" + (settings_.player.player_name.empty() ? "" : " for: " + settings_.player.player_name));
+
+                player_->setVolumeCallback([this](const Player::Volume& volume)
+                {
+                    // Cache the last volume and check if it really changed in the player's volume callback
+                    static Player::Volume last_volume{-1, true};
+                    if (volume != last_volume)
+                    {
+                        last_volume = volume;
+                        auto info = std::make_shared<msg::ClientInfo>();
+                        info->setVolume(static_cast<uint16_t>(volume.volume * 100.));
+                        info->setMuted(volume.mute);
+                        clientConnection_->send(info, [this](const boost::system::error_code& ec)
+                        {
+                            if (ec)
+                            {
+                                LOG(ERROR).tag(LOG_TAG) << "Failed to send client info, error: " << ec.message() << "\n";
+                                reconnect();
+                                return;
+                            }
+                        });
+                    }
+                });
+                player_->start();
+                // Don't change the initial hardware mixer volume on the user's device.
+                // The player class will send the device's volume to the server instead
+                // if (settings_.player.mixer.mode != ClientSettings::Mixer::Mode::hardware)
+                // {
+                try
+                {
+                    player_->setVolume({serverSettings_->getVolume() / 100., serverSettings_->isMuted()});
+                }
+                catch (const std::exception& e)
+                {
+                    LOG(WARNING).tag(LOG_TAG) << "Failed to apply initial server volume: " << e.what() << "\n";
+                }
+                // }
+            }
+            else if (response->type == message_type::kError)
+            {
+                auto error = msg::message_cast<msg::Error>(std::move(response));
+                LOG(ERROR).tag(LOG_TAG) << "Received error: " << error->error << ", message: " << error->message << ", code: " << error->code << "\n";
+            }
+            else
+            {
+                LOG(WARNING).tag(LOG_TAG) << "Unexpected message received, type: " << response->type << "\n";
+            }
+            getNextMessage();
         }
-        else if (response->type == message_type::kError)
+        catch (const std::exception& e)
         {
-            auto error = msg::message_cast<msg::Error>(std::move(response));
-            LOG(ERROR).tag(LOG_TAG) << "Received error: " << error->error << ", message: " << error->message << ", code: " << error->code << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "Unhandled exception in message handler: " << e.what() << "\n";
+            reconnect();
         }
-        else
-        {
-            LOG(WARNING).tag(LOG_TAG) << "Unexpected message received, type: " << response->type << "\n";
-        }
-        getNextMessage();
     });
 }
 

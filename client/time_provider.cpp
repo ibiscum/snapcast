@@ -46,18 +46,17 @@ void TimeProvider::setDiff(const tv& c2s, const tv& s2c)
 void TimeProvider::setDiffToServer(double ms)
 {
     using namespace std::chrono_literals;
-    auto now = std::chrono::system_clock::now();
-    static auto lastTimeSync = now;
-    auto diff = chronos::abs(now - lastTimeSync);
+    auto now = chronos::clk::now();
+    auto diff = chronos::abs(now - lastTimeSync_);
 
     /// clear diffBuffer if last update is older than a minute
-    if (!diffBuffer_.empty() && (diff > 60s))
+    if (!diffBuffer_.empty() && (lastTimeSync_ != chronos::time_point_clk{}) && (diff > 60s))
     {
         LOG(INFO).tag(LOG_TAG) << "Last time sync older than a minute. Clearing time buffer\n";
         diffToServer_ = static_cast<chronos::usec::rep>(ms * 1000);
         diffBuffer_.clear();
     }
-    lastTimeSync = now;
+    lastTimeSync_ = now;
 
     diffBuffer_.add(static_cast<chronos::usec::rep>(ms * 1000));
     diffToServer_ = diffBuffer_.median();

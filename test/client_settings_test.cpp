@@ -58,3 +58,13 @@ TEST_CASE("ClientSettings server auth and certificate options are disabled by de
     CHECK_FALSE(settings.server.auth.has_value());
     CHECK_FALSE(settings.server.server_certificate.has_value());
 }
+
+
+TEST_CASE("ClientSettings path and sink defaults are empty")
+{
+    const ClientSettings settings;
+    CHECK(settings.logging.sink.empty());
+    CHECK(settings.server.certificate.empty());
+    CHECK(settings.server.certificate_key.empty());
+    CHECK(settings.server.key_password.empty());
+}
