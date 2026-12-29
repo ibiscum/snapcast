@@ -65,7 +65,7 @@ enum class ControlErrc : int16_t
 
 namespace snapcast::error::control
 {
-const std::error_category& category();
+const std::error_category& category() noexcept;
 }
 
 
@@ -78,4 +78,4 @@ struct is_error_code_enum<ControlErrc> : public std::true_type
 };
 } // namespace std
 
-std::error_code make_error_code(ControlErrc);
+std::error_code make_error_code(ControlErrc) noexcept;

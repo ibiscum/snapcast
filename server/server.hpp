@@ -20,16 +20,11 @@
 
 
 // local headers
-#include "authinfo.hpp"
 #include "common/message/message.hpp"
-#include "common/queue.hpp"
+#include "control_session.hpp"
 #include "control_requests.hpp"
-#include "control_server.hpp"
-#include "jsonrpcpp.hpp"
 #include "server_settings.hpp"
-#include "stream_server.hpp"
 #include "stream_session.hpp"
-#include "streamreader/stream_manager.hpp"
 
 
 // 3rd party headers
@@ -39,11 +34,9 @@
 // standard headers
 #include <chrono>
 #include <memory>
-#include <tuple>
 
-
-using acceptor_ptr = std::unique_ptr<tcp::acceptor>;
-using session_ptr = std::shared_ptr<StreamSession>;
+class ControlServer;
+class StreamServer;
 
 
 /**
@@ -58,7 +51,7 @@ public:
     /// c'tor
     Server(boost::asio::io_context& io_context, ServerSettings serverSettings);
     /// d'tor
-    virtual ~Server() = default;
+    virtual ~Server();
 
     /// Start the server (control server, stream server and stream manager)
     void start();
@@ -95,7 +88,6 @@ private:
     boost::asio::steady_timer config_timer_;
 
     ServerSettings settings_;
-    Queue<std::shared_ptr<msg::BaseMessage>> messages_;
     std::unique_ptr<ControlServer> controlServer_;
     std::unique_ptr<StreamServer> streamServer_;
     std::unique_ptr<StreamManager> streamManager_;

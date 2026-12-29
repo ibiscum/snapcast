@@ -18,9 +18,11 @@
 
 // local headers
 #include "server/streamreader/alsa_stream.hpp"
+#include "common/snap_exception.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <memory>
@@ -109,4 +111,16 @@ TEST_CASE("AlsaStream applies URI overrides and clamps idle threshold minimum")
     CHECK(streamreader::AlsaStreamTestHarness::device(*stream) == "hw:2,0");
     CHECK(streamreader::AlsaStreamTestHarness::sendSilence(*stream));
     CHECK(streamreader::AlsaStreamTestHarness::idleThreshold(*stream) == std::chrono::milliseconds(10));
+}
+
+
+TEST_CASE("AlsaStream rejects malformed idle_threshold values")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("alsa:///?name=test&codec=pcm&sampleformat=48000:16:2&idle_threshold=100ms");
+
+    SNAPCAST_REQUIRE_THROWS_AS(std::make_shared<streamreader::AlsaStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config),
+                               SnapException);
 }

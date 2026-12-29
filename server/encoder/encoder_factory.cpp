@@ -40,14 +40,15 @@ using namespace std;
 namespace encoder
 {
 
-std::unique_ptr<Encoder> EncoderFactory::createEncoder(const std::string& codec_settings) const
+std::unique_ptr<Encoder> EncoderFactory::createEncoder(const std::string& codec_settings)
 {
     std::string codec(utils::string::trim_copy(codec_settings));
     std::string codecOptions;
-    if (codec.find(':') != std::string::npos)
+    const auto separatorPos = codec.find(':');
+    if (separatorPos != std::string::npos)
     {
-        codecOptions = utils::string::trim_copy(codec.substr(codec.find(':') + 1));
-        codec = utils::string::trim_copy(codec.substr(0, codec.find(':')));
+        codecOptions = utils::string::trim_copy(codec.substr(separatorPos + 1));
+        codec = utils::string::trim_copy(codec.substr(0, separatorPos));
     }
     if (codec == "pcm")
         return std::make_unique<PcmEncoder>(codecOptions);

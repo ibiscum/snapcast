@@ -109,11 +109,14 @@ void Config::init(const std::string& root_directory, const std::string& user, co
         {
             json j;
             ifs >> j;
-            if (j.count("ConfigVersion") != 0u)
+            if (j.find("ConfigVersion") != j.end())
             {
                 groups.clear();
-                json jGroups = j["Groups"];
-                for (const auto& jGroup : jGroups)
+                const auto groupsIt = j.find("Groups");
+                if (groupsIt == j.end() || !groupsIt->is_array())
+                    return;
+
+                for (const auto& jGroup : *groupsIt)
                 {
                     GroupPtr group_cfg = make_shared<Group>();
                     group_cfg->fromJson(jGroup);
@@ -133,11 +136,22 @@ void Config::init(const std::string& root_directory, const std::string& user, co
 
 void Config::save()
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    if (filename_.empty())
+    bool needsInit = false;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        needsInit = filename_.empty();
+    }
+
+    if (needsInit)
         init();
+
+    std::lock_guard<std::recursive_mutex> lock(mutex_);
+
     std::ofstream ofs(filename_.c_str(), std::ofstream::out | std::ofstream::trunc);
-    json clients = {{"ConfigVersion", 2}, {"Groups", getGroupsJson()}};
+    json groupsJson = json::array();
+    for (const auto& group : groups)
+        groupsJson.push_back(group->toJson());
+    json clients = {{"ConfigVersion", 2}, {"Groups", std::move(groupsJson)}};
     // ofs << std::setw(4) << clients;
     ofs << clients;
     ofs.close();
@@ -165,6 +179,9 @@ ClientInfoPtr Config::getClientInfo(const std::string& client_id) const
 
 GroupPtr Config::addClientInfo(const ClientInfoPtr& client)
 {
+    if (!client)
+        throw SnapException("addClientInfo: client must not be null");
+
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     GroupPtr group = getGroupFromClient(client);
     if (!group)
@@ -217,6 +234,9 @@ GroupPtr Config::getGroupFromClient(const std::string& client_id)
 
 GroupPtr Config::getGroupFromClient(const ClientInfoPtr& client)
 {
+    if (!client)
+        return nullptr;
+
     return getGroupFromClient(client->id);
 }
 
@@ -228,10 +248,13 @@ json Config::getServerStatus(const json& streams) const
     host.update();
     // TODO: Set MAC and IP
     Snapserver snapserver("Snapserver", VERSION);
+    json groupsJson = json::array();
+    for (const auto& group : groups)
+        groupsJson.push_back(group->toJson());
     json serverStatus = {{"server",
                           {{"host", host.toJson()}, // getHostName()},
                            {"snapserver", snapserver.toJson()}}},
-                         {"groups", getGroupsJson()},
+                         {"groups", std::move(groupsJson)},
                          {"streams", streams}};
 
     return serverStatus;
@@ -257,6 +280,9 @@ json Config::getGroupsJson() const
 
 void Config::remove(const ClientInfoPtr& client)
 {
+    if (!client)
+        return;
+
     std::lock_guard<std::recursive_mutex> lock(mutex_);
     auto group = getGroupFromClient(client);
     if (!group)

@@ -111,6 +111,8 @@ Flags that can be passed to `cmake`:
 - `-DBUILD_WITH_SDL2=<ON|OFF>`: build with SDL2 support: yes or no (default `OFF`)
 - `-DBUILD_WITH_SOXR=<ON|OFF>`: build with SOXR resampling support: yes or no (default `ON`)
 
+For a complete dependency-aware option reference, see [compile-options.md](/opt/data/snapcast/docs/compile-options.md).
+
 ```sh
 cmake .. -DBOOST_ROOT=/path/to/boost_1_8x_0
 cmake --build .
@@ -371,12 +373,13 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_WITH_SDL2=OFF \
     -DBUILD_WITH_PULSE=OFF \
     -DBUILD_WITH_ALSA=ON \
-    -DBUILD_SERVER=OFF \
-    -DBUILD_AVAHI=ON \
-    -DBUILD_DAEMON=ON \
-    -DBUILD_EXPAT=ON \
-    -DBUILD_FLAC=ON \
-    -DBUILD_SOXR=ON \
+    -DBUILD_SERVER=ON \
+    -DBUILD_WITH_AVAHI=ON \
+    -DBUILD_WITH_EXPAT=ON \
+    -DBUILD_WITH_FLAC=ON \
+    -DBUILD_WITH_VORBIS=OFF \
+    -DBUILD_WITH_OPUS=OFF \
+    -DBUILD_WITH_SOXR=ON \
     -DBUILD_CLIENT=ON
 cmake --build build -j1
 ```

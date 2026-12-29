@@ -20,6 +20,27 @@
 import sys
 import re
 
+
+SEMVER_REGEX = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-((?:0|[1-9]\d*|[0-9A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-][0-9A-Za-z-]*))*))?"
+    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
+)
+
+
+def parse_semantic_version(value: str):
+    match = SEMVER_REGEX.match(value.strip())
+    if not match:
+        return None
+    return {
+        "major": int(match.group(1)),
+        "minor": int(match.group(2)),
+        "patch": int(match.group(3)),
+        "prerelease": match.group(4) or "",
+        "build": match.group(5) or "",
+    }
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         print(f"Usage: changelog_current_version.py <changelog.md file>")
@@ -27,16 +48,27 @@ if __name__ == "__main__":
 
     data = ""
     start_found = False
+    current_version = None
     with open(sys.argv[1], 'r') as file:
         for line in file:
             if line.startswith("_"):
                 break
             if not start_found:
-                start_found = line.startswith("## Version ")
+                if line.startswith("## Version "):
+                    start_found = True
+                    current_version = line[len("## Version "):].strip()
                 if not start_found:
                     continue
             if line.startswith("##"):
                 line = line[1:]
             data += line
+
+    if not start_found or current_version is None:
+        print("Error: no version section found in changelog")
+        sys.exit(2)
+
+    if parse_semantic_version(current_version) is None:
+        print(f"Error: '{current_version}' is not a valid semantic version")
+        sys.exit(2)
 
     print(data)

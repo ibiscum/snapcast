@@ -82,7 +82,7 @@ public:
     }
 
     /// Header information needed to decode the data
-    virtual std::shared_ptr<msg::CodecHeader> getHeader() const
+    virtual const std::shared_ptr<msg::CodecHeader>& getHeader() const
     {
         return headerChunk_;
     }

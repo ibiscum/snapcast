@@ -21,14 +21,12 @@
 
 // local headers
 #include "common/message/message.hpp"
-#include "common/queue.hpp"
-#include "control_server.hpp"
 #include "server_settings.hpp"
 #include "stream_session.hpp"
 
 // 3rd party headers
 #include <boost/asio/io_context.hpp>
-#include <boost/asio/steady_timer.hpp>
+#include <boost/asio/ip/tcp.hpp>
 
 // standard headers
 #include <memory>
@@ -81,18 +79,18 @@ private:
     void startAccept(tcp::acceptor& acceptor);
     void handleAccept(tcp::socket socket);
     void cleanup();
+    session_ptr findSessionByPtrNoLock(const StreamSession* streamSession) const;
+    session_ptr findSessionByClientIdNoLock(const std::string& clientId) const;
 
     /// Implementation of StreamMessageReceiver
     void onMessageReceived(const std::shared_ptr<StreamSession>& streamSession, const msg::BaseMessage& baseMessage, char* buffer) override;
     void onDisconnect(StreamSession* streamSession) override;
 
-    mutable std::recursive_mutex sessionsMutex_;
+    mutable std::mutex sessionsMutex_;
     std::vector<std::weak_ptr<StreamSession>> sessions_;
     boost::asio::io_context& io_context_;
     std::vector<acceptor_ptr> acceptor_;
-    boost::asio::steady_timer config_timer_;
 
     ServerSettings settings_;
-    Queue<std::shared_ptr<msg::BaseMessage>> messages_;
     StreamMessageReceiver* messageReceiver_;
 };

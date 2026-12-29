@@ -30,9 +30,16 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <type_traits>
+#include <vector>
 
 
 using namespace std;
+
+static_assert(!std::is_copy_constructible_v<BrowseAvahi>);
+static_assert(!std::is_copy_assignable_v<BrowseAvahi>);
+static_assert(!std::is_move_constructible_v<BrowseAvahi>);
+static_assert(!std::is_move_assignable_v<BrowseAvahi>);
 
 struct AvahiSimplePoll
 {
@@ -96,11 +103,14 @@ struct State
     uint16_t resolved_port{1704};
 
     int iterate_calls{0};
+    vector<int> iterate_timeouts{};
     int quit_calls{0};
     int client_free_calls{0};
     int browser_free_calls{0};
     int resolver_free_calls{0};
     int poll_free_calls{0};
+    int string_list_to_string_calls{0};
+    int service_cookie_calls{0};
 };
 
 State& state()
@@ -139,10 +149,11 @@ const AvahiPoll* avahi_simple_poll_get(AvahiSimplePoll* s)
     return reinterpret_cast<const AvahiPoll*>(s);
 }
 
-int avahi_simple_poll_iterate(AvahiSimplePoll* s, int)
+int avahi_simple_poll_iterate(AvahiSimplePoll* s, int timeout)
 {
     auto& mock = avahi_mock::state();
     ++mock.iterate_calls;
+    mock.iterate_timeouts.push_back(timeout);
 
     if (mock.poll_iterate_return < 0)
         return mock.poll_iterate_return;
@@ -291,6 +302,7 @@ char* avahi_address_snprint(char* ret_s, size_t length, const AvahiAddress*)
 
 char* avahi_string_list_to_string(AvahiStringList*)
 {
+    ++avahi_mock::state().string_list_to_string_calls;
     constexpr char kTxt[] = "mock=1";
     auto* out = static_cast<char*>(malloc(sizeof(kTxt)));
     memcpy(out, kTxt, sizeof(kTxt));
@@ -299,6 +311,7 @@ char* avahi_string_list_to_string(AvahiStringList*)
 
 uint32_t avahi_string_list_get_service_cookie(AvahiStringList*)
 {
+    ++avahi_mock::state().service_cookie_calls;
     return 0;
 }
 
@@ -332,6 +345,8 @@ TEST_CASE("BrowseAvahi uses AVAHI_PROTO_UNSPEC and resolves IPv6")
     CHECK(result.host == "snapserver.local");
     CHECK(result.ip == "fe80::1234");
     CHECK(result.port == 1704);
+    CHECK(mock.string_list_to_string_calls == 0);
+    CHECK(mock.service_cookie_calls == 0);
     CHECK(mock.client_free_calls == 1);
     CHECK(mock.browser_free_calls == 1);
     CHECK(mock.poll_free_calls == 1);
@@ -455,7 +470,7 @@ TEST_CASE("BrowseAvahi returns false when poll iterate fails")
 }
 
 
-TEST_CASE("BrowseAvahi times out immediately when timeout is zero")
+TEST_CASE("BrowseAvahi times out immediately when timeout is zero without creating Avahi resources")
 {
     avahi_mock::reset();
     auto& mock = avahi_mock::state();
@@ -463,12 +478,17 @@ TEST_CASE("BrowseAvahi times out immediately when timeout is zero")
 
     BrowseAvahi browse;
     mDNSResult result;
+    result.valid = true;
+    result.host = "stale-host";
+    result.ip = "1.2.3.4";
+    result.port = 1234;
     REQUIRE_FALSE(browse.browse("_snapcast._tcp", result, 0));
 
+    CHECK_FALSE(result.valid);
     CHECK(mock.iterate_calls == 0);
-    CHECK(mock.client_free_calls == 1);
-    CHECK(mock.browser_free_calls == 1);
-    CHECK(mock.poll_free_calls == 1);
+    CHECK(mock.client_free_calls == 0);
+    CHECK(mock.browser_free_calls == 0);
+    CHECK(mock.poll_free_calls == 0);
 }
 
 
@@ -507,9 +527,25 @@ TEST_CASE("BrowseAvahi retries poll until timeout when no event is received")
     REQUIRE_FALSE(browse.browse("_snapcast._tcp", result, 250));
 
     CHECK(mock.iterate_calls == 3);
+    CHECK(mock.iterate_timeouts == vector<int>{100, 100, 50});
     CHECK(mock.client_free_calls == 1);
     CHECK(mock.browser_free_calls == 1);
     CHECK(mock.poll_free_calls == 1);
+}
+
+
+TEST_CASE("BrowseAvahi caps poll iteration timeout to remaining budget")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.scenario = avahi_mock::Scenario::none;
+
+    BrowseAvahi browse;
+    mDNSResult result;
+    REQUIRE_FALSE(browse.browse("_snapcast._tcp", result, 50));
+
+    CHECK(mock.iterate_calls == 1);
+    CHECK(mock.iterate_timeouts == vector<int>{50});
 }
 
 #endif

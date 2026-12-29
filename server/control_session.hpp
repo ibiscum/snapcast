@@ -37,6 +37,8 @@ class StreamSession;
 class ControlMessageReceiver
 {
 public:
+    virtual ~ControlMessageReceiver() = default;
+
     /// Response callback function for requests
     using ResponseHandler = std::function<void(const std::string& response)>;
     // TODO: rename, error handling

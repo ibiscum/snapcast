@@ -58,11 +58,35 @@ protected:
     template <typename T>
     T jGet(const json& j, const std::string& what, const T& def)
     {
+        const auto it = j.find(what);
+        if (it == j.end())
+            return def;
+
+        const auto& value = *it;
+        if constexpr (std::is_same_v<T, std::string>)
+        {
+            if (!value.is_string())
+                return def;
+        }
+        else if constexpr (std::is_same_v<T, bool>)
+        {
+            if (!value.is_boolean())
+                return def;
+        }
+        else if constexpr (std::is_integral_v<T>)
+        {
+            if (!value.is_number_integer() && !value.is_number_unsigned())
+                return def;
+        }
+        else if constexpr (std::is_floating_point_v<T>)
+        {
+            if (!value.is_number())
+                return def;
+        }
+
         try
         {
-            if (!j.count(what))
-                return def;
-            return j[what].get<T>();
+            return value.get<T>();
         }
         catch (...)
         {
@@ -302,9 +326,11 @@ struct Group : public JsonConfigItem
         streamId = strutils::trim_copy(jGet<std::string>(j, "stream_id", ""));
         muted = jGet<bool>(j, "muted", false);
         clients.clear();
-        if (j.count("clients"))
+        const auto clientsIt = j.find("clients");
+        if (clientsIt != j.end() && clientsIt->is_array())
         {
-            for (const auto& jClient : j["clients"])
+            clients.reserve(clientsIt->size());
+            for (const auto& jClient : *clientsIt)
             {
                 ClientInfoPtr client = std::make_shared<ClientInfo>();
                 client->fromJson(jClient);
@@ -323,6 +349,7 @@ struct Group : public JsonConfigItem
         j["muted"] = muted;
 
         json jClients = json::array();
+        jClients.get_ref<json::array_t&>().reserve(clients.size());
         for (const auto& client : clients)
             jClients.push_back(client->toJson());
         j["clients"] = jClients;

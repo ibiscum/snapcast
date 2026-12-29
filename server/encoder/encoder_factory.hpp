@@ -37,7 +37,7 @@ public:
     /// @param codec_settings codec name with optional colon-separated options
     /// @return encoder instance matching @p codec_settings
     /// @throws SnapException if the codec is unknown or not built in
-    std::unique_ptr<Encoder> createEncoder(const std::string& codec_settings) const;
+    [[nodiscard]] static std::unique_ptr<Encoder> createEncoder(const std::string& codec_settings);
 };
 
 } // namespace encoder

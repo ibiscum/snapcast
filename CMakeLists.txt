@@ -13,7 +13,9 @@ endif()
 project(
   snapcast
   LANGUAGES CXX
-  VERSION 0.35.0)
+  VERSION 0.36.0)
+
+set(SNAPCAST_VERSION "0.36.0-ibiscum.1")
 
 set(PROJECT_DESCRIPTION "Multiroom client-server audio player")
 set(PROJECT_URL "https://github.com/snapcast/snapcast")
@@ -165,7 +167,7 @@ endif()
 set(INCLUDE_DIRS "${CMAKE_SOURCE_DIR}" "${CMAKE_INSTALL_INCLUDEDIR}")
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/")
-add_compile_definitions(VERSION="${PROJECT_VERSION}")
+add_compile_definitions(VERSION="${SNAPCAST_VERSION}")
 
 if(NOT ANDROID)
   set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)

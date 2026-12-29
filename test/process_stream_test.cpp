@@ -22,6 +22,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <array>
@@ -122,4 +123,18 @@ TEST_CASE("ProcessStream in RPC mode accepts executable inside sandbox")
     CHECK(stream.getUri().path == executable_path.string());
 
     std::filesystem::remove_all(settings.stream.sandbox_dir);
+}
+
+
+TEST_CASE("ProcessStream rejects malformed wd_timeout values")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    StreamUri malformed_suffix("process:///bin/echo?name=test&codec=pcm&sampleformat=48000:16:2&wd_timeout=10s");
+    SNAPCAST_REQUIRE_THROWS_AS(TestProcessStream(&listener, ioc, settings, malformed_suffix, streamreader::PcmStream::Source::config), SnapException);
+
+    StreamUri negative("process:///bin/echo?name=test&codec=pcm&sampleformat=48000:16:2&wd_timeout=-1");
+    SNAPCAST_REQUIRE_THROWS_AS(TestProcessStream(&listener, ioc, settings, negative, streamreader::PcmStream::Source::config), SnapException);
 }

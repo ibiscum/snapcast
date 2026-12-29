@@ -258,8 +258,19 @@ void ClientConnection::sendRequest(const msg::message_ptr& message, const chrono
     boost::asio::post(strand_, [this, message, timeout, handler]()
     {
         static constexpr uint16_t max_req_id = 10000;
-        if (++reqId_ >= max_req_id)
-            reqId_ = 1;
+        if (pending_requests_.size() >= (max_req_id - 1))
+        {
+            handler(boost::system::errc::make_error_code(boost::system::errc::no_buffer_space), nullptr);
+            return;
+        }
+
+        for (size_t attempts = 0; attempts < (max_req_id - 1); ++attempts)
+        {
+            if (++reqId_ >= max_req_id)
+                reqId_ = 1;
+            if (pending_requests_.find(reqId_) == pending_requests_.end())
+                break;
+        }
         message->id = reqId_;
         const auto request_id = reqId_;
         auto wrapped_handler = [this, request_id, handler](const boost::system::error_code& ec, std::unique_ptr<msg::BaseMessage> response) mutable
@@ -294,7 +305,6 @@ void ClientConnection::messageReceived(std::unique_ptr<msg::BaseMessage> message
     if (auto iter = pending_requests_.find(base_message_.refersTo); iter != pending_requests_.end())
     {
         auto request = iter->second;
-        pending_requests_.erase(iter);
         if (message)
             request->setValue(std::move(message));
         else

@@ -26,8 +26,7 @@
 
 TEST_CASE("EncoderFactory creates pcm encoder")
 {
-    encoder::EncoderFactory factory;
-    auto encoder = factory.createEncoder("pcm");
+    auto encoder = encoder::EncoderFactory::createEncoder("pcm");
 
     REQUIRE(encoder != nullptr);
     CHECK(encoder->name() == "pcm");
@@ -36,8 +35,7 @@ TEST_CASE("EncoderFactory creates pcm encoder")
 
 TEST_CASE("EncoderFactory creates null encoder")
 {
-    encoder::EncoderFactory factory;
-    auto encoder = factory.createEncoder("null");
+    auto encoder = encoder::EncoderFactory::createEncoder("null");
 
     REQUIRE(encoder != nullptr);
     CHECK(encoder->name() == "null");
@@ -46,8 +44,7 @@ TEST_CASE("EncoderFactory creates null encoder")
 
 TEST_CASE("EncoderFactory trims codec name")
 {
-    encoder::EncoderFactory factory;
-    auto encoder = factory.createEncoder("  pcm  ");
+    auto encoder = encoder::EncoderFactory::createEncoder("  pcm  ");
 
     REQUIRE(encoder != nullptr);
     CHECK(encoder->name() == "pcm");
@@ -56,13 +53,11 @@ TEST_CASE("EncoderFactory trims codec name")
 
 TEST_CASE("EncoderFactory accepts codec options after colon")
 {
-    encoder::EncoderFactory factory;
-
-    auto pcm_encoder = factory.createEncoder(" pcm : bitrate=320 ");
+    auto pcm_encoder = encoder::EncoderFactory::createEncoder(" pcm : bitrate=320 ");
     REQUIRE(pcm_encoder != nullptr);
     CHECK(pcm_encoder->name() == "pcm");
 
-    auto null_encoder = factory.createEncoder("null:ignored-option");
+    auto null_encoder = encoder::EncoderFactory::createEncoder("null:ignored-option");
     REQUIRE(null_encoder != nullptr);
     CHECK(null_encoder->name() == "null");
 }
@@ -70,9 +65,35 @@ TEST_CASE("EncoderFactory accepts codec options after colon")
 
 TEST_CASE("EncoderFactory throws for unknown codec")
 {
-    encoder::EncoderFactory factory;
+    SNAPCAST_REQUIRE_THROWS_AS(encoder::EncoderFactory::createEncoder("unknown"), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(encoder::EncoderFactory::createEncoder(""), SnapException);
+    SNAPCAST_REQUIRE_THROWS_AS(encoder::EncoderFactory::createEncoder("   "), SnapException);
+}
 
-    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder("unknown"), SnapException);
-    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder(""), SnapException);
-    SNAPCAST_REQUIRE_THROWS_AS(factory.createEncoder("   "), SnapException);
+
+TEST_CASE("EncoderFactory throws when codec name before colon is missing")
+{
+    try
+    {
+        std::ignore = encoder::EncoderFactory::createEncoder("  : bitrate=320 ");
+        FAIL("Expected SnapException");
+    }
+    catch (const SnapException& ex)
+    {
+        CHECK(std::string(ex.what()) == "unknown codec: ");
+    }
+}
+
+
+TEST_CASE("EncoderFactory reports unknown codec without leaking option suffix")
+{
+    try
+    {
+        std::ignore = encoder::EncoderFactory::createEncoder("  unknown  : option:value ");
+        FAIL("Expected SnapException");
+    }
+    catch (const SnapException& ex)
+    {
+        CHECK(std::string(ex.what()) == "unknown codec: unknown");
+    }
 }

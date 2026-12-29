@@ -29,8 +29,12 @@
 #include "FLAC/metadata.h"
 
 // standard headers
+#include <algorithm>
+#include <cctype>
 #include <iostream>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 
 
 using namespace std;
@@ -82,10 +86,51 @@ std::string FlacEncoder::name() const
 }
 
 
+size_t FlacEncoder::growthCapacity(size_t currentCapacity, size_t requiredCapacity)
+{
+    size_t capacity = std::max<size_t>(1, currentCapacity);
+    while (capacity < requiredCapacity)
+    {
+        const auto grown = capacity + capacity / 2;
+        if (grown <= capacity)
+            return requiredCapacity;
+        capacity = grown;
+    }
+    return capacity;
+}
+
+
+FLAC__StreamEncoderWriteStatus FlacEncoder::appendToBuffer(char*& target, uint32_t& size, size_t& capacity, const FLAC__byte* source, size_t bytes) const
+{
+    const auto requiredSize = static_cast<size_t>(size) + bytes;
+    if (requiredSize < static_cast<size_t>(size))
+        return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+    if (requiredSize > std::numeric_limits<uint32_t>::max())
+        return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+
+    if (requiredSize > capacity)
+    {
+        const auto newCapacity = growthCapacity(capacity, requiredSize);
+        auto* grown = static_cast<char*>(realloc(target, newCapacity));
+        if (grown == nullptr)
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
+        target = grown;
+        capacity = newCapacity;
+    }
+
+    memcpy(target + size, source, bytes);
+    size = static_cast<uint32_t>(requiredSize);
+    return FLAC__STREAM_ENCODER_WRITE_STATUS_OK;
+}
+
+
 void FlacEncoder::encode(const msg::PcmChunk& chunk)
 {
     if (flacChunk_ == nullptr)
+    {
         flacChunk_ = make_shared<msg::PcmChunk>(chunk.format, 0);
+        flacPayloadCapacity_ = 0;
+    }
 
     int samples = chunk.getSampleCount();
     int frames = chunk.getFrameCount();
@@ -94,8 +139,12 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
 
     if (samples > 0 && pcmBufferSize_ < samples)
     {
-        pcmBufferSize_ = samples;
-        pcmBuffer_ = static_cast<FLAC__int32*>(realloc(pcmBuffer_, pcmBufferSize_ * sizeof(FLAC__int32)));
+        const auto newSize = growthCapacity(static_cast<size_t>(pcmBufferSize_), static_cast<size_t>(samples));
+        auto* grownBuffer = static_cast<FLAC__int32*>(realloc(pcmBuffer_, newSize * sizeof(FLAC__int32)));
+        if (grownBuffer == nullptr)
+            throw SnapException("Failed to grow FLAC PCM conversion buffer");
+        pcmBuffer_ = grownBuffer;
+        pcmBufferSize_ = static_cast<int>(newSize);
     }
 
     auto clip = [](int32_t min, int32_t max, int32_t value) -> int32_t
@@ -107,35 +156,36 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
         return value;
     };
 
-    if (sampleFormat_.sampleSize() == 1)
+    if (conversionMode_ == PcmConversionMode::k8Bit)
     {
         auto* buffer = reinterpret_cast<FLAC__int8*>(chunk.payload);
         for (int i = 0; i < samples; i++)
             pcmBuffer_[i] = clip(-128, 127, static_cast<FLAC__int32>(buffer[i]));
     }
-    else if (sampleFormat_.sampleSize() == 2)
+    else if (conversionMode_ == PcmConversionMode::k16Bit)
     {
         auto* buffer = reinterpret_cast<FLAC__int16*>(chunk.payload);
         for (int i = 0; i < samples; i++)
             pcmBuffer_[i] = clip(-32768, 32767, static_cast<FLAC__int32>(buffer[i]));
     }
-    else if (sampleFormat_.sampleSize() == 4)
+    else if (conversionMode_ == PcmConversionMode::k24BitIn32Bit)
     {
         auto* buffer = reinterpret_cast<FLAC__int32*>(chunk.payload);
-        if (sampleFormat_.bits() == 24)
-        {
-            for (int i = 0; i < samples; i++)
-                pcmBuffer_[i] = clip(-8388608, 8388607, buffer[i]);
-        }
-        else
-        {
-            for (int i = 0; i < samples; i++)
-                pcmBuffer_[i] = buffer[i];
-        }
+        for (int i = 0; i < samples; i++)
+            pcmBuffer_[i] = clip(-8388608, 8388607, buffer[i]);
+    }
+    else if (conversionMode_ == PcmConversionMode::k32Bit)
+    {
+        auto* buffer = reinterpret_cast<FLAC__int32*>(chunk.payload);
+        for (int i = 0; i < samples; i++)
+            pcmBuffer_[i] = buffer[i];
     }
 
-
-    FLAC__stream_encoder_process_interleaved(encoder_, pcmBuffer_, frames);
+    if (FLAC__stream_encoder_process_interleaved(encoder_, pcmBuffer_, frames) == 0)
+    {
+        const char* state = FLAC__stream_encoder_get_resolved_state_string(encoder_);
+        throw SnapException("FLAC encoder processing failed: " + std::string(state != nullptr ? state : "unknown"));
+    }
 
     if (encodedSamples_ > 0)
     {
@@ -144,6 +194,7 @@ void FlacEncoder::encode(const msg::PcmChunk& chunk)
         encodedSamples_ = 0;
         encoded_callback_(*this, flacChunk_, resMs);
         flacChunk_ = make_shared<msg::PcmChunk>(chunk.format, 0);
+        flacPayloadCapacity_ = 0;
     }
 }
 
@@ -155,15 +206,13 @@ FLAC__StreamEncoderWriteStatus FlacEncoder::write_callback(const FLAC__StreamEnc
     //	LOG(INFO).tag(LOG_TAG) << "write_callback: " << bytes << ", " << samples << ", " << current_frame << "\n";
     if ((current_frame == 0) && (bytes > 0) && (samples == 0))
     {
-        headerChunk_->payload = static_cast<char*>(realloc(headerChunk_->payload, headerChunk_->payloadSize + bytes));
-        memcpy(headerChunk_->payload + headerChunk_->payloadSize, buffer, bytes);
-        headerChunk_->payloadSize += bytes;
+        if (appendToBuffer(headerChunk_->payload, headerChunk_->payloadSize, headerPayloadCapacity_, buffer, bytes) != FLAC__STREAM_ENCODER_WRITE_STATUS_OK)
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
     }
     else
     {
-        flacChunk_->payload = static_cast<char*>(realloc(flacChunk_->payload, flacChunk_->payloadSize + bytes));
-        memcpy(flacChunk_->payload + flacChunk_->payloadSize, buffer, bytes);
-        flacChunk_->payloadSize += bytes;
+        if (appendToBuffer(flacChunk_->payload, flacChunk_->payloadSize, flacPayloadCapacity_, buffer, bytes) != FLAC__STREAM_ENCODER_WRITE_STATUS_OK)
+            return FLAC__STREAM_ENCODER_WRITE_STATUS_FATAL_ERROR;
         encodedSamples_ += samples;
     }
     return FLAC__STREAM_ENCODER_WRITE_STATUS_OK;
@@ -185,7 +234,12 @@ void FlacEncoder::initEncoder()
     int compression_level(2);
     try
     {
-        compression_level = cpt::stoi(codecOptions_);
+        std::size_t parsedChars = 0;
+        compression_level = std::stoi(codecOptions_, &parsedChars);
+        while (parsedChars < codecOptions_.size() && std::isspace(static_cast<unsigned char>(codecOptions_[parsedChars])) != 0)
+            ++parsedChars;
+        if (parsedChars != codecOptions_.size())
+            throw std::invalid_argument("stoi");
     }
     catch (...)
     {
@@ -195,6 +249,17 @@ void FlacEncoder::initEncoder()
     {
         throw SnapException("compression level has to be between 0 and 8");
     }
+
+    if (sampleFormat_.sampleSize() == 1)
+        conversionMode_ = PcmConversionMode::k8Bit;
+    else if (sampleFormat_.sampleSize() == 2)
+        conversionMode_ = PcmConversionMode::k16Bit;
+    else if (sampleFormat_.sampleSize() == 4 && sampleFormat_.bits() == 24)
+        conversionMode_ = PcmConversionMode::k24BitIn32Bit;
+    else if (sampleFormat_.sampleSize() == 4)
+        conversionMode_ = PcmConversionMode::k32Bit;
+    else
+        throw SnapException("unsupported sample format for flac encoder: " + sampleFormat_.toString());
 
     LOG(INFO).tag(LOG_TAG) << "Init - compression level: " << compression_level << "\n";
 
