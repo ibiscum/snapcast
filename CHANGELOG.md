@@ -7,6 +7,7 @@
 - Build: Set project base version to `0.36.0` and compile-time Snapcast version string to `0.36.0-ibiscum.1`
 - Test: Add semantic-version parsing regression coverage for compile-time version strings
 - Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
+- Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
 
 ## Version 0.36.0-ibiscum.1
 

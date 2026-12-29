@@ -18,26 +18,68 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import sys
-import re
+from typing import Optional
 
 
-SEMVER_REGEX = re.compile(
-    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
-    r"(?:-((?:0|[1-9]\d*|[0-9A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-][0-9A-Za-z-]*))*))?"
-    r"(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$"
-)
+def _is_alnum_hyphen_identifier(identifier: str) -> bool:
+    if not identifier:
+        return False
+    return all(char.isalnum() or char == "-" for char in identifier)
 
 
-def parse_semantic_version(value: str):
-    match = SEMVER_REGEX.match(value.strip())
-    if not match:
+def _is_numeric_identifier(identifier: str) -> bool:
+    if not identifier.isdigit():
+        return False
+    return identifier == "0" or not identifier.startswith("0")
+
+
+def _is_valid_prerelease_identifier(identifier: str) -> bool:
+    if not _is_alnum_hyphen_identifier(identifier):
+        return False
+    if identifier.isdigit():
+        return _is_numeric_identifier(identifier)
+    return True
+
+
+def parse_semantic_version(value: str) -> Optional[dict]:
+    text = value.strip()
+    if not text:
         return None
+
+    version_parts = text.split("+")
+    if len(version_parts) > 2:
+        return None
+    core_and_prerelease = version_parts[0]
+    build = version_parts[1] if len(version_parts) == 2 else ""
+
+    if build:
+        build_identifiers = build.split(".")
+        if any(not _is_alnum_hyphen_identifier(identifier) for identifier in build_identifiers):
+            return None
+
+    core_parts = core_and_prerelease.split("-", 1)
+    core = core_parts[0]
+    prerelease = core_parts[1] if len(core_parts) == 2 else ""
+
+    core_identifiers = core.split(".")
+    if len(core_identifiers) != 3:
+        return None
+    if any(not _is_numeric_identifier(identifier) for identifier in core_identifiers):
+        return None
+
+    if prerelease:
+        prerelease_identifiers = prerelease.split(".")
+        if any(not _is_valid_prerelease_identifier(identifier) for identifier in prerelease_identifiers):
+            return None
+    elif len(core_parts) == 2:
+        return None
+
     return {
-        "major": int(match.group(1)),
-        "minor": int(match.group(2)),
-        "patch": int(match.group(3)),
-        "prerelease": match.group(4) or "",
-        "build": match.group(5) or "",
+        "major": int(core_identifiers[0]),
+        "minor": int(core_identifiers[1]),
+        "patch": int(core_identifiers[2]),
+        "prerelease": prerelease,
+        "build": build,
     }
 
 
