@@ -57,7 +57,7 @@ public:
         };
 
         /// @return the string representation of @p type
-        std::string toString(Type type)
+        static constexpr const char* toString(Type type) noexcept
         {
             switch (type)
             {
@@ -107,7 +107,7 @@ public:
         Result result;
 
         /// @return description as json
-        Json toJson()
+        Json toJson() const
         {
             Json jres;
             jres["description"] = description;
@@ -116,6 +116,7 @@ public:
             if (!parameters.empty())
             {
                 Json jparams = Json::array();
+                jparams.get_ref<Json::array_t&>().reserve(parameters.size());
                 for (const auto& parameter : parameters)
                 {
                     Json jparam;

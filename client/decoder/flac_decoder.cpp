@@ -49,7 +49,7 @@ void error_callback(const FLAC__StreamDecoder* decoder, FLAC__StreamDecoderError
 } // namespace callback
 
 
-FlacDecoder::FlacDecoder() : Decoder(), lastError_(nullptr), flacChunk_(make_unique<msg::PcmChunk>())
+FlacDecoder::FlacDecoder() : Decoder(), decodedChunk_(make_unique<msg::PcmChunk>())
 {
 }
 
@@ -61,19 +61,6 @@ FlacDecoder::~FlacDecoder()
     decoder_ = nullptr;
 }
 
-void FlacDecoder::ensureFlacInputCapacity(size_t required)
-{
-    if (required <= flacChunkCapacity_)
-        return;
-
-    size_t newCapacity = (flacChunkCapacity_ == 0) ? required : flacChunkCapacity_;
-    while (newCapacity < required)
-        newCapacity *= 2;
-
-    flacChunk_->payload = static_cast<char*>(realloc(flacChunk_->payload, newCapacity));
-    flacChunkCapacity_ = newCapacity;
-}
-
 void FlacDecoder::ensurePcmOutputCapacity(size_t required)
 {
     if (required <= pcmChunkCapacity_)
@@ -83,7 +70,10 @@ void FlacDecoder::ensurePcmOutputCapacity(size_t required)
     while (newCapacity < required)
         newCapacity *= 2;
 
-    pcmChunk_->payload = static_cast<char*>(realloc(pcmChunk_->payload, newCapacity));
+    auto* resized = static_cast<char*>(realloc(pcmChunk_->payload, newCapacity));
+    if (resized == nullptr)
+        throw SnapException("Failed to allocate PCM output buffer");
+    pcmChunk_->payload = resized;
     pcmChunkCapacity_ = newCapacity;
 }
 
@@ -92,47 +82,55 @@ bool FlacDecoder::decode(msg::PcmChunk* chunk)
 {
     if (chunk == nullptr)
         throw SnapException("chunk must not be nullptr");
+    if ((chunk->payload == nullptr) && (chunk->payloadSize > 0))
+        throw SnapException("chunk payload must not be nullptr");
 
     std::lock_guard<std::mutex> lock(mutex_);
     if (decoder_ == nullptr)
         throw SnapException("Decoder not initialized");
 
     cacheInfo_.reset();
-    pcmChunk_ = chunk;
-    ensureFlacInputCapacity(chunk->payloadSize);
-    memcpy(flacChunk_->payload, chunk->payload, chunk->payloadSize);
-    flacChunk_->payloadSize = chunk->payloadSize;
+    flacInput_ = chunk->payload;
+    flacInputSize_ = chunk->payloadSize;
     flacChunkOffset_ = 0;
-
-    // pcmChunk_ points to a new message object on each decode call.
-    // Its currently allocated payload capacity is at most payloadSize.
-    // Reusing a cached larger capacity across different chunk instances can
-    // skip required reallocations and corrupt heap memory.
-    pcmChunkCapacity_ = static_cast<size_t>(pcmChunk_->payloadSize);
+    pcmChunk_ = decodedChunk_.get();
     pcmChunk_->payloadSize = 0;
-    while (flacChunkOffset_ < flacChunk_->payloadSize)
+
+    while (flacChunkOffset_ < flacInputSize_)
     {
         if (FLAC__stream_decoder_process_single(decoder_) == 0)
         {
+            pcmChunk_ = nullptr;
+            flacInput_ = nullptr;
+            flacInputSize_ = 0;
             return false;
         }
 
         if (lastError_)
         {
             LOG(ERROR).tag(LOG_TAG) << "FLAC decode error: " << FLAC__StreamDecoderErrorStatusString[*lastError_] << "\n";
-            lastError_ = nullptr;
+            lastError_.reset();
+            pcmChunk_ = nullptr;
+            flacInput_ = nullptr;
+            flacInputSize_ = 0;
             return false;
         }
     }
 
     if ((cacheInfo_.cachedBlocks_ > 0) && (cacheInfo_.sampleRate_ != 0))
     {
-        double diffMs = static_cast<double>(cacheInfo_.cachedBlocks_) / (static_cast<double>(cacheInfo_.sampleRate_) / 1000.);
-        auto us = static_cast<uint64_t>(diffMs * 1000.);
+        const auto us = static_cast<uint64_t>(cacheInfo_.cachedBlocks_) * 1000000ULL / static_cast<uint64_t>(cacheInfo_.sampleRate_);
         tv diff(static_cast<int32_t>(us / 1000000), static_cast<int32_t>(us % 1000000));
-        LOG(TRACE).tag(LOG_TAG) << "Cached: " << cacheInfo_.cachedBlocks_ << ", " << diffMs << "ms, " << diff.sec << "s, " << diff.usec << "us\n";
+        LOG(TRACE).tag(LOG_TAG) << "Cached: " << cacheInfo_.cachedBlocks_ << ", " << diff.sec << "s, " << diff.usec << "us\n";
         chunk->timestamp = chunk->timestamp - diff;
     }
+
+    std::swap(chunk->payload, pcmChunk_->payload);
+    std::swap(chunk->payloadSize, pcmChunk_->payloadSize);
+    pcmChunkCapacity_ = static_cast<size_t>(pcmChunk_->payloadSize);
+    pcmChunk_ = nullptr;
+    flacInput_ = nullptr;
+    flacInputSize_ = 0;
     return true;
 }
 
@@ -190,6 +188,8 @@ FLAC__StreamDecoderReadStatus FlacDecoder::readCallback(FLAC__byte* buffer, size
 
     if (flacHeader_ != nullptr && flacHeaderOffset_ < flacHeader_->payloadSize)
     {
+        if (flacHeader_->payload == nullptr)
+            return FLAC__STREAM_DECODER_READ_STATUS_ABORT;
         const auto available = static_cast<size_t>(flacHeader_->payloadSize) - flacHeaderOffset_;
         const auto toRead = std::min(requested, available);
         memcpy(buffer, flacHeader_->payload + flacHeaderOffset_, toRead);
@@ -203,12 +203,12 @@ FLAC__StreamDecoderReadStatus FlacDecoder::readCallback(FLAC__byte* buffer, size
         return FLAC__STREAM_DECODER_READ_STATUS_CONTINUE;
     }
 
-    if (flacChunk_ != nullptr && flacChunkOffset_ < flacChunk_->payloadSize)
+    if (flacInput_ != nullptr && flacChunkOffset_ < flacInputSize_)
     {
         cacheInfo_.isCachedChunk_ = false;
-        const auto available = static_cast<size_t>(flacChunk_->payloadSize) - flacChunkOffset_;
+        const auto available = flacInputSize_ - flacChunkOffset_;
         auto toRead = std::min(requested, available);
-        memcpy(buffer, flacChunk_->payload + flacChunkOffset_, toRead);
+        memcpy(buffer, flacInput_ + flacChunkOffset_, toRead);
         flacChunkOffset_ += toRead;
         *bytes = toRead;
         return FLAC__STREAM_DECODER_READ_STATUS_CONTINUE;
@@ -222,44 +222,56 @@ FLAC__StreamDecoderWriteStatus FlacDecoder::writeCallback(const FLAC__Frame* fra
     if (pcmChunk_ == nullptr)
         return FLAC__STREAM_DECODER_WRITE_STATUS_CONTINUE;
 
-    size_t bytes = frame->header.blocksize * sampleFormat_.frameSize();
+    const auto blockSize = static_cast<size_t>(frame->header.blocksize);
+    const auto channels = sampleFormat_.channels();
+    const auto sampleSize = sampleFormat_.sampleSize();
+    const auto bytes = blockSize * sampleFormat_.frameSize();
 
     if (cacheInfo_.isCachedChunk_)
         cacheInfo_.cachedBlocks_ += frame->header.blocksize;
 
     ensurePcmOutputCapacity(pcmChunk_->payloadSize + bytes);
 
-    for (size_t channel = 0; channel < sampleFormat_.channels(); ++channel)
+    for (size_t channel = 0; channel < channels; ++channel)
     {
         if (buffer[channel] == nullptr)
         {
             LOG(ERROR).tag(LOG_TAG) << "ERROR: buffer[" << channel << "] is NULL\n";
             return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
         }
+    }
 
-        if (sampleFormat_.sampleSize() == 1)
+    if (sampleSize == 1)
+    {
+        auto* chunkBuffer = reinterpret_cast<int8_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
+        for (size_t i = 0; i < blockSize; ++i)
         {
-            auto* chunkBuffer = reinterpret_cast<int8_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
-            for (size_t i = 0; i < frame->header.blocksize; i++)
-                chunkBuffer[sampleFormat_.channels() * i + channel] = static_cast<int8_t>(buffer[channel][i]);
+            for (size_t channel = 0; channel < channels; ++channel)
+                chunkBuffer[channels * i + channel] = static_cast<int8_t>(buffer[channel][i]);
         }
-        else if (sampleFormat_.sampleSize() == 2)
+    }
+    else if (sampleSize == 2)
+    {
+        auto* chunkBuffer = reinterpret_cast<int16_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
+        for (size_t i = 0; i < blockSize; ++i)
         {
-            auto* chunkBuffer = reinterpret_cast<int16_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
-            for (size_t i = 0; i < frame->header.blocksize; i++)
-                chunkBuffer[sampleFormat_.channels() * i + channel] = SWAP_16((int16_t)(buffer[channel][i]));
+            for (size_t channel = 0; channel < channels; ++channel)
+                chunkBuffer[channels * i + channel] = SWAP_16((int16_t)(buffer[channel][i]));
         }
-        else if (sampleFormat_.sampleSize() == 4)
+    }
+    else if (sampleSize == 4)
+    {
+        auto* chunkBuffer = reinterpret_cast<int32_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
+        for (size_t i = 0; i < blockSize; ++i)
         {
-            auto* chunkBuffer = reinterpret_cast<int32_t*>(pcmChunk_->payload + pcmChunk_->payloadSize);
-            for (size_t i = 0; i < frame->header.blocksize; i++)
-                chunkBuffer[sampleFormat_.channels() * i + channel] = SWAP_32((int32_t)(buffer[channel][i]));
+            for (size_t channel = 0; channel < channels; ++channel)
+                chunkBuffer[channels * i + channel] = SWAP_32((int32_t)(buffer[channel][i]));
         }
-        else
-        {
-            LOG(ERROR).tag(LOG_TAG) << "Unsupported sample size: " << sampleFormat_.sampleSize() << "\n";
-            return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
-        }
+    }
+    else
+    {
+        LOG(ERROR).tag(LOG_TAG) << "Unsupported sample size: " << sampleSize << "\n";
+        return FLAC__STREAM_DECODER_WRITE_STATUS_ABORT;
     }
     pcmChunk_->payloadSize += static_cast<uint32_t>(bytes);
     return FLAC__STREAM_DECODER_WRITE_STATUS_CONTINUE;
@@ -278,7 +290,7 @@ void FlacDecoder::metadataCallback(const FLAC__StreamMetadata* metadata)
 void FlacDecoder::errorCallback(FLAC__StreamDecoderErrorStatus status)
 {
     LOG(ERROR).tag(LOG_TAG) << "Got error callback: " << FLAC__StreamDecoderErrorStatusString[status] << "\n";
-    lastError_ = std::make_unique<FLAC__StreamDecoderErrorStatus>(status);
+    lastError_ = status;
 }
 
 namespace callback

@@ -24,9 +24,8 @@
 // 3rd party headers
 #include <avahi-client/client.h>
 #include <avahi-client/lookup.h>
-#include <avahi-common/error.h>
-#include <avahi-common/malloc.h>
-#include <avahi-common/simple-watch.h>
+
+struct AvahiSimplePoll;
 
 
 /// Avahi based mDNS browser
@@ -35,6 +34,10 @@ class BrowseAvahi : public BrowsemDNS
 public:
     /// c'tor
     BrowseAvahi() = default;
+    BrowseAvahi(const BrowseAvahi&) = delete;
+    BrowseAvahi& operator=(const BrowseAvahi&) = delete;
+    BrowseAvahi(BrowseAvahi&&) = delete;
+    BrowseAvahi& operator=(BrowseAvahi&&) = delete;
     /// d'tor
     ~BrowseAvahi() override;
 

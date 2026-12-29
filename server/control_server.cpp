@@ -135,7 +135,8 @@ void ControlServer::cleanup()
 
 void ControlServer::send(const std::string& message, const ControlSession* excludeSession)
 {
-    std::lock_guard<std::recursive_mutex> mlock(session_mutex_);
+    std::lock_guard<std::mutex> mlock(session_mutex_);
+    bool has_inactive_session = false;
     for (const auto& s : sessions_)
     {
         if (auto session = s.lock())
@@ -143,8 +144,13 @@ void ControlServer::send(const std::string& message, const ControlSession* exclu
             if (session.get() != excludeSession)
                 session->sendAsync(message);
         }
+        else
+        {
+            has_inactive_session = true;
+        }
     }
-    cleanup();
+    if (has_inactive_session)
+        cleanup();
 }
 
 
@@ -158,10 +164,12 @@ void ControlServer::onMessageReceived(std::shared_ptr<ControlSession> session, c
 
 void ControlServer::onNewSession(std::shared_ptr<ControlSession> session)
 {
-    std::lock_guard<std::recursive_mutex> mlock(session_mutex_);
+    std::lock_guard<std::mutex> mlock(session_mutex_);
     session->start();
     sessions_.emplace_back(std::move(session));
-    cleanup();
+    constexpr size_t kSessionCleanupInterval = 32;
+    if ((sessions_.size() % kSessionCleanupInterval) == 0)
+        cleanup();
 }
 
 
@@ -172,9 +180,9 @@ void ControlServer::onNewSession(std::shared_ptr<StreamSession> session)
 }
 
 
-void ControlServer::startAccept(tcp::acceptor& acceptor)
+void ControlServer::startAccept(tcp::acceptor& acceptor, ListenerType listener_type)
 {
-    acceptor.async_accept([this, &acceptor](const boost::system::error_code& ec, tcp::socket socket)
+    acceptor.async_accept([this, &acceptor, listener_type](const boost::system::error_code& ec, tcp::socket socket)
     {
         if (!ec)
         {
@@ -184,21 +192,21 @@ void ControlServer::startAccept(tcp::acceptor& acceptor)
             setsockopt(socket.native_handle(), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
             setsockopt(socket.native_handle(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
             //	socket->set_option(boost::asio::ip::tcp::no_delay(false));
-            auto port = socket.local_endpoint().port();
+            const auto port = socket.local_endpoint().port();
             LOG(NOTICE).tag(LOG_TAG) << "New connection from: " << socket.remote_endpoint().address().to_string() << ", port: " << port << "\n";
 
-            if (port == settings_.tcp_control.port)
+            if (listener_type == ListenerType::tcp_control)
             {
                 auto session = make_shared<ControlSessionTcp>(this, std::move(socket), settings_);
                 onNewSession(std::move(session));
             }
-            else if (port == settings_.http.port)
+            else if (listener_type == ListenerType::http)
             {
                 auto session = make_shared<ControlSessionHttp>(this, std::move(socket), settings_);
                 onNewSession(std::move(session));
             }
 #ifdef HAS_OPENSSL
-            else if (port == settings_.http.ssl_port)
+            else if (listener_type == ListenerType::https)
             {
                 auto session = make_shared<ControlSessionHttp>(this, ssl_socket(std::move(socket), ssl_context_), settings_);
                 onNewSession(std::move(session));
@@ -209,12 +217,12 @@ void ControlServer::startAccept(tcp::acceptor& acceptor)
                 LOG(ERROR).tag(LOG_TAG) << "Port unknown, should not listen on this port?!?\n";
             }
 
-            startAccept(acceptor);
+            startAccept(acceptor, listener_type);
         }
         else if (ec != boost::asio::error::operation_aborted)
         {
             LOG(ERROR).tag(LOG_TAG) << "Error while accepting socket connection: " << ec.message() << "\n";
-            startAccept(acceptor);
+            startAccept(acceptor, listener_type);
         }
     });
 }
@@ -231,6 +239,7 @@ void ControlServer::start()
                 LOG(INFO).tag(LOG_TAG) << "Creating TCP control acceptor for address: " << address << ", port: " << settings_.tcp_control.port << "\n";
                 acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                   tcp::endpoint(boost::asio::ip::make_address(address), settings_.tcp_control.port)));
+                startAccept(*acceptor_.back(), ListenerType::tcp_control);
             }
             catch (const boost::system::system_error& e)
             {
@@ -249,6 +258,7 @@ void ControlServer::start()
                     LOG(INFO).tag(LOG_TAG) << "Creating HTTP acceptor for address: " << address << ", port: " << settings_.http.port << "\n";
                     acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                       tcp::endpoint(boost::asio::ip::make_address(address), settings_.http.port)));
+                    startAccept(*acceptor_.back(), ListenerType::http);
                 }
                 catch (const boost::system::system_error& e)
                 {
@@ -266,6 +276,7 @@ void ControlServer::start()
                     LOG(INFO).tag(LOG_TAG) << "Creating HTTPS acceptor for address: " << address << ", port: " << settings_.http.ssl_port << "\n";
                     acceptor_.emplace_back(make_unique<tcp::acceptor>(boost::asio::make_strand(io_context_.get_executor()),
                                                                       tcp::endpoint(boost::asio::ip::make_address(address), settings_.http.ssl_port)));
+                    startAccept(*acceptor_.back(), ListenerType::https);
                 }
                 catch (const boost::system::system_error& e)
                 {
@@ -274,9 +285,6 @@ void ControlServer::start()
             }
         }
     }
-
-    for (auto& acceptor : acceptor_)
-        startAccept(*acceptor);
 }
 
 
@@ -287,11 +295,18 @@ void ControlServer::stop()
 
     acceptor_.clear();
 
-    std::lock_guard<std::recursive_mutex> mlock(session_mutex_);
-    cleanup();
-    for (const auto& s : sessions_)
+    std::vector<std::shared_ptr<ControlSession>> active_sessions;
     {
-        if (auto session = s.lock())
-            session->stop();
+        std::lock_guard<std::mutex> mlock(session_mutex_);
+        cleanup();
+        active_sessions.reserve(sessions_.size());
+        for (const auto& s : sessions_)
+        {
+            if (auto session = s.lock())
+                active_sessions.emplace_back(std::move(session));
+        }
     }
+
+    for (const auto& session : active_sessions)
+        session->stop();
 }

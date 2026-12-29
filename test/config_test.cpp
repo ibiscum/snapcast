@@ -17,10 +17,12 @@
 ***/
 
 // local headers
+#include "common/snap_exception.hpp"
 #include "server/config.hpp"
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include "throw_expectation.hpp"
 
 // standard headers
 #include <chrono>
@@ -65,4 +67,18 @@ TEST_CASE("Group constructor uses provided client id")
     Group group(client);
 
     CHECK(group.id == "group-owner");
+}
+
+
+TEST_CASE("Config addClientInfo rejects null client pointer")
+{
+    auto& config = Config::instance();
+    SNAPCAST_REQUIRE_THROWS_AS(config.addClientInfo(ClientInfoPtr{}), SnapException);
+}
+
+
+TEST_CASE("Config getGroupFromClient returns null for null client pointer")
+{
+    auto& config = Config::instance();
+    CHECK(config.getGroupFromClient(ClientInfoPtr{}) == nullptr);
 }

@@ -52,10 +52,9 @@ PcmStream::PcmStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
 {
     std::ignore = source;
 
-    encoder::EncoderFactory encoderFactory;
     if (uri_.query.find(kUriCodec) == uri_.query.end())
         throw SnapException("Stream URI must have a codec");
-    encoder_ = encoderFactory.createEncoder(uri_.query[kUriCodec]);
+    encoder_ = encoder::EncoderFactory::createEncoder(uri_.query[kUriCodec]);
 
     if (uri_.query.find(kUriName) == uri_.query.end())
         throw SnapException("Stream URI must have a name");

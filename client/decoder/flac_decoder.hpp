@@ -27,6 +27,7 @@
 // standard headers
 #include <memory>
 #include <mutex>
+#include <optional>
 
 
 namespace decoder
@@ -97,20 +98,20 @@ private:
     /// Flac internal cache info
     CacheInfo cacheInfo_;
     /// Last decoder error
-    std::unique_ptr<FLAC__StreamDecoderErrorStatus> lastError_;
+    std::optional<FLAC__StreamDecoderErrorStatus> lastError_;
 
     msg::CodecHeader* flacHeader_{nullptr};
     size_t flacHeaderOffset_{0};
-    std::unique_ptr<msg::PcmChunk> flacChunk_;
+    const char* flacInput_{nullptr};
+    size_t flacInputSize_{0};
+    std::unique_ptr<msg::PcmChunk> decodedChunk_;
     msg::PcmChunk* pcmChunk_{nullptr};
     size_t flacChunkOffset_{0};
-    size_t flacChunkCapacity_{0};
     size_t pcmChunkCapacity_{0};
     SampleFormat sampleFormat_;
     FLAC__StreamDecoder* decoder_{nullptr};
     std::mutex mutex_;
 
-    void ensureFlacInputCapacity(size_t required);
     void ensurePcmOutputCapacity(size_t required);
 };
 

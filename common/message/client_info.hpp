@@ -23,6 +23,7 @@
 
 // standard headers
 #include <algorithm>
+#include <cstdint>
 
 
 namespace msg
@@ -50,7 +51,8 @@ public:
     /// @return the volume in percent
     uint16_t getVolume() const
     {
-        return get("volume", static_cast<uint16_t>(100));
+        const int volume = get("volume", 100);
+        return static_cast<uint16_t>(std::clamp(volume, 0, 100));
     }
 
     /// @return if muted or not

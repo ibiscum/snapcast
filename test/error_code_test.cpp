@@ -119,3 +119,29 @@ TEST_CASE("ControlErrc supports implicit std::error_code conversion")
     const std::error_code ec = ControlErrc::can_not_control;
     CHECK(ec == make_error_code(ControlErrc::can_not_control));
 }
+
+
+TEST_CASE("ControlErrc preserves stable numeric error values")
+{
+    const std::array<std::pair<ControlErrc, int>, 13> cases{{
+        {ControlErrc::success, 0},
+        {ControlErrc::can_not_control, 1},
+        {ControlErrc::can_go_next_is_false, 2},
+        {ControlErrc::can_go_previous_is_false, 3},
+        {ControlErrc::can_play_is_false, 4},
+        {ControlErrc::can_pause_is_false, 5},
+        {ControlErrc::can_seek_is_false, 6},
+        {ControlErrc::can_control_is_false, 7},
+        {ControlErrc::parse_error, -32700},
+        {ControlErrc::invalid_request, -32600},
+        {ControlErrc::method_not_found, -32601},
+        {ControlErrc::invalid_params, -32602},
+        {ControlErrc::internal_error, -32603},
+    }};
+
+    for (const auto& [errc, expected_value] : cases)
+    {
+        const auto ec = make_error_code(errc);
+        CHECK(ec.value() == expected_value);
+    }
+}

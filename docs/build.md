@@ -85,22 +85,33 @@ cd build
 
 Build Snapcast. If you haven't installed boost, but downloaded and extracted the sources, you must point cmake to the boost root directory, otherwise the part starting with `-DBOOST_ROOT=...` can be omitted.
 
-Other flags that can be passed to `cmake`:
+Flags that can be passed to `cmake`:
 
+- `-DBUILD_SHARED_LIBS=<ON|OFF>`: build shared libraries (default `ON`)
+- `-DBUILD_STATIC_LIBS=<ON|OFF>`: build static libraries (default `ON`)
+- `-DBUILD_TESTS=<ON|OFF>`: build tests (`test/snapcast_test`) (default `OFF`)
+- `-DWERROR=<ON|OFF>`: treat warnings as errors (default `OFF`)
+- `-DASAN=<ON|OFF>`: enable AddressSanitizer (default `OFF`)
+- `-DTSAN=<ON|OFF>`: enable ThreadSanitizer (default `OFF`)
+- `-DUBSAN=<ON|OFF>`: enable UndefinedBehaviorSanitizer (default `OFF`)
+- `-DTIDY=<ON|OFF>`: enable clang-tidy integration (default `OFF`)
 - `-DBUILD_CLIENT=<ON|OFF>`: build the client: yes or no (default `ON`)
-- `-DBUILD_SERVER=<ON|OFF>`: build the server: yes or no (default `ON`)
+- `-DBUILD_SERVER=<ON|OFF>`: build the server: yes or no (default `ON`, not available on Windows)
 - `-DBUILD_WITH_SSL=<ON|OFF>`: build server and client with TLS support: yes or no (default `ON`)
+- `-DBUILD_WITH_ALSA=<ON|OFF>`: build with ALSA support (default `ON`, default `OFF` on OpenBSD)
 - `-DBUILD_WITH_FLAC=<ON|OFF>`: build with FLAC support: yes or no (default `ON`)
 - `-DBUILD_WITH_VORBIS=<ON|OFF>`: build with VORBIS support: yes or no (default `ON`)
-- `-DBUILD_WITH_TREMOR=<ON|OFF>`: build with vorbis using TREMOR: yes or no (default `ON`)
+- `-DBUILD_WITH_TREMOR=<ON|OFF>`: build with Vorbis using TREMOR: yes or no (default `OFF`)
 - `-DBUILD_WITH_OPUS=<ON|OFF>`: build with OPUS support: yes or no (default `ON`)
 - `-DBUILD_WITH_AVAHI=<ON|OFF>`: build with AVAHI support: yes or no (default `ON`)
 - `-DBUILD_WITH_EXPAT=<ON|OFF>`: build with EXPAT support: yes or no (default `ON`)
 - `-DBUILD_WITH_PULSE=<ON|OFF>`: build client with PulseAudio support: yes or no (default `OFF`)
 - `-DBUILD_WITH_JACK=<ON|OFF>`: build with JACK support: yes or no (default `OFF`)
 - `-DBUILD_WITH_PIPEWIRE=<ON|OFF>`: build with PipeWire support: yes or no (default `OFF`)
-- `-BUILD_WITH_SDL2=<ON|OFF>`: build with SDL2 support: yes or no (default `OFF`)
-- `-BUILD_WITH_SOXR=<ON|OFF>`: build with SOXR resampling support: yes or no (default `ON`)
+- `-DBUILD_WITH_SDL2=<ON|OFF>`: build with SDL2 support: yes or no (default `OFF`)
+- `-DBUILD_WITH_SOXR=<ON|OFF>`: build with SOXR resampling support: yes or no (default `ON`)
+
+For a complete dependency-aware option reference, see [compile-options.md](/opt/data/snapcast/docs/compile-options.md).
 
 ```sh
 cmake .. -DBOOST_ROOT=/path/to/boost_1_8x_0
@@ -355,15 +366,20 @@ the webOS armel target above, use native CPU tuning:
 cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="-mcpu=native" \
     -DCMAKE_CXX_FLAGS="-mcpu=native" \
+    -DBUILD_TESTS=ON \
+    -DTSAN=ON \
+    -DUBSAN=ON \
+    -DTIDY=ON \
     -DBUILD_WITH_SDL2=OFF \
     -DBUILD_WITH_PULSE=OFF \
     -DBUILD_WITH_ALSA=ON \
-    -DBUILD_SERVER=OFF \
-    -DBUILD_AVAHI=ON \
-    -DBUILD_DAEMON=ON \
-    -DBUILD_EXPAT=ON \
-    -DBUILD_FLAC=ON \
-    -DBUILD_SOXR=ON \
+    -DBUILD_SERVER=ON \
+    -DBUILD_WITH_AVAHI=ON \
+    -DBUILD_WITH_EXPAT=ON \
+    -DBUILD_WITH_FLAC=ON \
+    -DBUILD_WITH_VORBIS=OFF \
+    -DBUILD_WITH_OPUS=OFF \
+    -DBUILD_WITH_SOXR=ON \
     -DBUILD_CLIENT=ON
 cmake --build build -j1
 ```

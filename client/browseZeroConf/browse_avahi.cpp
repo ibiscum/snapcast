@@ -23,6 +23,11 @@
 #include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 
+// 3rd party headers
+#include <avahi-common/error.h>
+#include <avahi-common/malloc.h>
+#include <avahi-common/simple-watch.h>
+
 // standard headers
 #include <cassert>
 #include <iostream>
@@ -71,7 +76,7 @@ void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interfa
 
         case AVAHI_RESOLVER_FOUND:
         {
-            char a[AVAHI_ADDRESS_STR_MAX], *t; // NOLINT
+            char a[AVAHI_ADDRESS_STR_MAX]; // NOLINT
 
             LOG(INFO).tag(LOG_TAG) << "Service '" << name << "' of type '" << type << "' in domain '" << domain << "':\n";
 
@@ -84,17 +89,24 @@ void BrowseAvahi::resolve_callback(AvahiServiceResolver* r, AvahiIfIndex interfa
             browseAvahi->result_.valid = true;
             browseAvahi->result_.iface_idx = interface;
 
-            t = avahi_string_list_to_string(txt);
             LOG(INFO).tag(LOG_TAG) << "\t" << host_name << ":" << port << " (" << a << ")\n";
-            LOG(DEBUG).tag(LOG_TAG) << "\tTXT=" << t << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\tProto=" << static_cast<int>(protocol) << "\n";
-            LOG(DEBUG).tag(LOG_TAG) << "\tcookie is " << avahi_string_list_get_service_cookie(txt) << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\tis_local: " << !((flags & AVAHI_LOOKUP_RESULT_LOCAL) == 0) << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\tour_own: " << !((flags & AVAHI_LOOKUP_RESULT_OUR_OWN) == 0) << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\twide_area: " << !((flags & AVAHI_LOOKUP_RESULT_WIDE_AREA) == 0) << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\tmulticast: " << !((flags & AVAHI_LOOKUP_RESULT_MULTICAST) == 0) << "\n";
             LOG(DEBUG).tag(LOG_TAG) << "\tcached: " << !((flags & AVAHI_LOOKUP_RESULT_CACHED) == 0) << "\n";
-            avahi_free(t);
+            if (txt != nullptr)
+            {
+                auto* t = avahi_string_list_to_string(txt);
+                LOG(DEBUG).tag(LOG_TAG) << "\tTXT=" << t << "\n";
+                LOG(DEBUG).tag(LOG_TAG) << "\tcookie is " << avahi_string_list_get_service_cookie(txt) << "\n";
+                avahi_free(t);
+            }
+            else
+            {
+                LOG(DEBUG).tag(LOG_TAG) << "\tTXT=(null)\n";
+            }
         }
     }
 
@@ -168,46 +180,59 @@ void BrowseAvahi::client_callback(AvahiClient* c, AvahiClientState state, void* 
 
 bool BrowseAvahi::browse(const std::string& serviceName, mDNSResult& result, int timeout)
 {
-    try
+    struct CleanupGuard
     {
-        /* Allocate main loop object */
-        if ((simple_poll_ = avahi_simple_poll_new()) == nullptr)
-            throw SnapException("BrowseAvahi - Failed to create simple poll object");
-
-        /* Allocate a new client */
-        int error;
-        // NOLINTBEGIN
-        if ((client_ = avahi_client_new(avahi_simple_poll_get(simple_poll_), static_cast<AvahiClientFlags>(0), client_callback, this, &error)) == nullptr)
-            throw SnapException("BrowseAvahi - Failed to create client: " + std::string(avahi_strerror(error)));
-
-        /* Create the service browser */
-        if ((sb_ = avahi_service_browser_new(client_, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, serviceName.c_str(), nullptr,
-                                             static_cast<AvahiLookupFlags>(0), browse_callback, this)) == nullptr)
-            throw SnapException("BrowseAvahi - Failed to create service browser: " + std::string(avahi_strerror(avahi_client_errno(client_))));
-        // NOLINTEND
-
-        result_.valid = false;
-        browse_failed_ = false;
-        while (timeout > 0)
+        explicit CleanupGuard(BrowseAvahi* owner) : owner_(owner)
         {
-            const auto poll_result = avahi_simple_poll_iterate(simple_poll_, 100);
-            timeout -= 100;
-            if (poll_result < 0 || browse_failed_)
-                break;
-            if (result_.valid)
-            {
-                result = result_;
-                cleanUp();
-                return true;
-            }
         }
 
-        cleanUp();
+        ~CleanupGuard()
+        {
+            if (owner_ != nullptr)
+                owner_->cleanUp();
+        }
+
+    private:
+        BrowseAvahi* owner_;
+    };
+
+    result.valid = false;
+    if (timeout <= 0)
         return false;
-    }
-    catch (...)
+
+    CleanupGuard cleanup_guard(this);
+
+    /* Allocate main loop object */
+    if ((simple_poll_ = avahi_simple_poll_new()) == nullptr)
+        throw SnapException("BrowseAvahi - Failed to create simple poll object");
+
+    /* Allocate a new client */
+    int error;
+    // NOLINTBEGIN
+    if ((client_ = avahi_client_new(avahi_simple_poll_get(simple_poll_), static_cast<AvahiClientFlags>(0), client_callback, this, &error)) == nullptr)
+        throw SnapException("BrowseAvahi - Failed to create client: " + std::string(avahi_strerror(error)));
+
+    /* Create the service browser */
+    if ((sb_ = avahi_service_browser_new(client_, AVAHI_IF_UNSPEC, AVAHI_PROTO_UNSPEC, serviceName.c_str(), nullptr, static_cast<AvahiLookupFlags>(0),
+                                         browse_callback, this)) == nullptr)
+        throw SnapException("BrowseAvahi - Failed to create service browser: " + std::string(avahi_strerror(avahi_client_errno(client_))));
+    // NOLINTEND
+
+    result_.valid = false;
+    browse_failed_ = false;
+    while (timeout > 0)
     {
-        cleanUp();
-        throw;
+        const auto poll_timeout = (timeout < 100) ? timeout : 100;
+        const auto poll_result = avahi_simple_poll_iterate(simple_poll_, poll_timeout);
+        timeout -= poll_timeout;
+        if (poll_result < 0 || browse_failed_)
+            break;
+        if (result_.valid)
+        {
+            result = result_;
+            return true;
+        }
     }
+
+    return false;
 }

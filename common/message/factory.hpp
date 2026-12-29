@@ -27,16 +27,19 @@
 #include "server_settings.hpp"
 #include "time.hpp"
 
+// standard headers
+#include <memory>
+
 
 namespace msg
 {
 
-/// Cast a BaseMessage @message to type "ToType"
+/// Cast a BaseMessage @p message to type ToType
 /// @return casted message or nullptr, if the cast failed
 template <typename ToType>
 static std::unique_ptr<ToType> message_cast(std::unique_ptr<msg::BaseMessage> message)
 {
-    if (dynamic_cast<ToType*>(message.get()) != nullptr)
+    if (auto* casted = dynamic_cast<ToType*>(message.get()))
         return std::unique_ptr<ToType>(static_cast<ToType*>(message.release()));
     return nullptr;
 }

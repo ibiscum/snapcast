@@ -29,9 +29,12 @@ set(TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/server/authinfo.cpp
     ${CMAKE_SOURCE_DIR}/server/config.cpp
     ${CMAKE_SOURCE_DIR}/server/control_session_tcp.cpp
+    ${CMAKE_SOURCE_DIR}/server/control_server.cpp
+    ${CMAKE_SOURCE_DIR}/server/control_session_http.cpp
     ${CMAKE_SOURCE_DIR}/server/control_session_ws.cpp
     ${CMAKE_SOURCE_DIR}/server/jwt.cpp
     ${CMAKE_SOURCE_DIR}/server/stream_session.cpp
+    ${CMAKE_SOURCE_DIR}/server/stream_server.cpp
     ${CMAKE_SOURCE_DIR}/server/stream_session_tcp.cpp
     ${CMAKE_SOURCE_DIR}/server/stream_session_ws.cpp
     ${CMAKE_SOURCE_DIR}/server/streamreader/control_error.cpp
@@ -69,6 +72,7 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/codec_header_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/controller_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/control_session_tcp_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/control_server_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/control_session_ws_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_info_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/client_settings_test.cpp
@@ -114,6 +118,7 @@ set(TEST_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_control_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_manager_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/stream_server_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_tcp_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/stream_session_ws_test.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/tcp_stream_test.cpp
@@ -185,7 +190,8 @@ if(FLAC_FOUND)
     APPEND
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/decoder/flac_decoder.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/flac_decoder_test.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/flac_decoder_test.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/flac_encoder_test.cpp)
   list(APPEND TEST_LIBRARIES ${FLAC_LIBRARIES})
   include_directories(${FLAC_INCLUDE_DIRS})
   link_directories(${FLAC_LIBRARY_DIRS})

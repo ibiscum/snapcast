@@ -28,6 +28,7 @@
 
 // standard headers
 #include <iostream>
+#include <unordered_set>
 
 using namespace std;
 using namespace streamreader;
@@ -37,7 +38,7 @@ using json = nlohmann::json;
 static constexpr auto LOG_TAG = "StreamServer";
 
 StreamServer::StreamServer(boost::asio::io_context& io_context, ServerSettings serverSettings, StreamMessageReceiver* messageReceiver)
-    : io_context_(io_context), config_timer_(io_context), settings_(std::move(serverSettings)), messageReceiver_(messageReceiver)
+    : io_context_(io_context), settings_(std::move(serverSettings)), messageReceiver_(messageReceiver)
 {
 }
 
@@ -63,9 +64,11 @@ void StreamServer::addSession(const std::shared_ptr<StreamSession>& session)
     session->setBufferMs(settings_.stream.bufferMs);
     session->start();
 
-    std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
+    std::lock_guard<std::mutex> mlock(sessionsMutex_);
     sessions_.emplace_back(session);
-    cleanup();
+    constexpr size_t kSessionCleanupInterval = 32;
+    if ((sessions_.size() % kSessionCleanupInterval) == 0)
+        cleanup();
 }
 
 
@@ -77,33 +80,48 @@ void StreamServer::onChunkEncoded(const PcmStream* pcmStream, bool isDefaultStre
     // make a copy of the sessions to avoid that a session get's deleted
     std::vector<std::shared_ptr<StreamSession>> sessions;
     {
-        std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
+        std::lock_guard<std::mutex> mlock(sessionsMutex_);
         for (const auto& session : sessions_)
             if (auto s = session.lock())
                 sessions.push_back(s);
     }
 
-    for (const auto& session : sessions)
+    if (!settings_.stream.sendAudioToMutedClients)
     {
-        if (!settings_.stream.sendAudioToMutedClients)
+        std::unordered_set<std::string> muted_clients;
         {
             std::lock_guard<std::mutex> lock(Config::instance().getMutex());
-            GroupPtr group = Config::instance().getGroupFromClient(session->clientId);
-            if (group)
+            muted_clients.reserve(sessions.size());
+            for (const auto& candidate : sessions)
             {
+                GroupPtr group = Config::instance().getGroupFromClient(candidate->clientId);
+                if (!group)
+                    continue;
                 if (group->muted)
                 {
+                    muted_clients.insert(candidate->clientId);
                     continue;
                 }
-                else
-                {
-                    ClientInfoPtr client = group->getClient(session->clientId);
-                    if (client && client->config.volume.muted)
-                        continue;
-                }
+                ClientInfoPtr client = group->getClient(candidate->clientId);
+                if (client && client->config.volume.muted)
+                    muted_clients.insert(candidate->clientId);
             }
         }
 
+        for (const auto& session : sessions)
+        {
+            if (muted_clients.find(session->clientId) != muted_clients.end())
+                continue;
+            if (!session->pcmStream() && isDefaultStream)
+                session->send(buffer);
+            else if (session->pcmStream().get() == pcmStream)
+                session->send(buffer);
+        }
+        return;
+    }
+
+    for (const auto& session : sessions)
+    {
         if (!session->pcmStream() && isDefaultStream) //->getName() == "default")
             session->send(buffer);
         else if (session->pcmStream().get() == pcmStream)
@@ -132,8 +150,8 @@ void StreamServer::onMessageReceived(const std::shared_ptr<StreamSession>& strea
 
 void StreamServer::onDisconnect(StreamSession* streamSession)
 {
-    std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
-    session_ptr session = getStreamSession(streamSession);
+    std::lock_guard<std::mutex> mlock(sessionsMutex_);
+    session_ptr session = findSessionByPtrNoLock(streamSession);
 
     if (session == nullptr)
         return;
@@ -156,7 +174,13 @@ void StreamServer::onDisconnect(StreamSession* streamSession)
 
 session_ptr StreamServer::getStreamSession(const StreamSession* streamSession) const
 {
-    std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
+    std::lock_guard<std::mutex> mlock(sessionsMutex_);
+    return findSessionByPtrNoLock(streamSession);
+}
+
+
+session_ptr StreamServer::findSessionByPtrNoLock(const StreamSession* streamSession) const
+{
 
     for (const auto& session : sessions_)
     {
@@ -171,7 +195,13 @@ session_ptr StreamServer::getStreamSession(const StreamSession* streamSession) c
 session_ptr StreamServer::getStreamSession(const std::string& clientId) const
 {
     //	LOG(INFO).tag(LOG_TAG) << "getStreamSession: " << mac << "\n";
-    std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
+    std::lock_guard<std::mutex> mlock(sessionsMutex_);
+    return findSessionByClientIdNoLock(clientId);
+}
+
+
+session_ptr StreamServer::findSessionByClientIdNoLock(const std::string& clientId) const
+{
     for (const auto& session : sessions_)
     {
         if (auto s = session.lock())
@@ -254,11 +284,24 @@ void StreamServer::stop()
         acceptor->cancel();
     acceptor_.clear();
 
-    std::lock_guard<std::recursive_mutex> mlock(sessionsMutex_);
-    cleanup();
-    for (const auto& s : sessions_)
+    std::vector<std::shared_ptr<StreamSession>> active_sessions;
     {
-        if (auto session = s.lock())
-            session->stop();
+        std::lock_guard<std::mutex> mlock(sessionsMutex_);
+        cleanup();
+        active_sessions.reserve(sessions_.size());
+        for (const auto& s : sessions_)
+        {
+            if (auto session = s.lock())
+                active_sessions.emplace_back(std::move(session));
+        }
+    }
+
+    for (const auto& session : active_sessions)
+        session->stop();
+
+    {
+        std::lock_guard<std::mutex> mlock(sessionsMutex_);
+        cleanup();
+        sessions_.clear();
     }
 }

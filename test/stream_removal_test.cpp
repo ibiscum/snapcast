@@ -219,6 +219,13 @@ json rpcCall(uint16_t port, const std::string& method, const json& params = json
     return response.at("result");
 }
 
+json rpcCallRaw(uint16_t port, int id, const std::string& method, const json& params = json::object())
+{
+    const auto payload = json{{"id", id}, {"jsonrpc", "2.0"}, {"method", method}, {"params", params}};
+    const auto response_str = httpPostJsonrpc(port, payload);
+    return json::parse(response_str);
+}
+
 bool processAlive(pid_t pid)
 {
     return (::kill(pid, 0) == 0);
@@ -355,22 +362,154 @@ void waitForStreamState(uint16_t port, const std::string& id, const std::string&
     FAIL("stream " + id + " did not become " + expected_state);
 }
 
-TEST_CASE("Stream removal through JSON-RPC is stable")
+fs::path resolveSnapserverPath()
 {
     const char* explicit_path = std::getenv("SNAPCAST_SERVER_BIN");
-    fs::path snapserver_path;
     if (explicit_path && (*explicit_path != '\0'))
+        return fs::path(explicit_path);
+
+    std::array<char, 4096> exe_path_buf{};
+    const auto n = ::readlink("/proc/self/exe", exe_path_buf.data(), exe_path_buf.size() - 1);
+    REQUIRE(n > 0);
+    exe_path_buf[static_cast<size_t>(n)] = '\0';
+    return fs::path(exe_path_buf.data()).parent_path() / "snapserver";
+}
+
+TEST_CASE("JSON-RPC errors preserve request id for stream control/removal validation")
+{
+    const fs::path snapserver_path = resolveSnapserverPath();
+    if (!fs::exists(snapserver_path))
+        SKIP("snapserver binary not found at " + snapserver_path.string());
+
+    const fs::path root = fs::temp_directory_path() / ("snapcast-stream-request-id-test-" + tempPathSuffix());
+    REQUIRE(fs::create_directories(root));
+
+    const auto control_port = freePort();
+    const fs::path config = root / "server.conf";
+    const fs::path log = root / "server.log";
+
     {
-        snapserver_path = fs::path(explicit_path);
+        std::ofstream out(config);
+        REQUIRE(out.is_open());
+        out << "[server]\n";
+        out << "threads = 4\n";
+        out << "datadir = " << root.string() << "\n";
+        out << "mdns_enabled = false\n";
+        out << "[http]\n";
+        out << "bind_to_address = 127.0.0.1\n";
+        out << "port = " << control_port << "\n";
+        out << "[tcp-control]\n";
+        out << "enabled = false\n";
+        out << "[tcp-streaming]\n";
+        out << "enabled = false\n";
+        out << "[stream]\n";
+        out << "source = tcp://127.0.0.1:" << freePort() << "?name=base&codec=pcm\n";
     }
-    else
+
+    ChildProcess process(snapserver_path, config, log);
+    waitForStatusEndpoint(control_port, process);
+
+    try
     {
-        std::array<char, 4096> exe_path_buf{};
-        const auto n = ::readlink("/proc/self/exe", exe_path_buf.data(), exe_path_buf.size() - 1);
-        REQUIRE(n > 0);
-        exe_path_buf[static_cast<size_t>(n)] = '\0';
-        snapserver_path = fs::path(exe_path_buf.data()).parent_path() / "snapserver";
+        const auto remove_response = rpcCallRaw(control_port, 42, "Stream.RemoveStream", {{"id", "does-not-exist"}});
+        REQUIRE(remove_response.contains("error"));
+        CHECK(remove_response.at("id") == 42);
+        CHECK(remove_response.at("error").at("code") == -32602);
+
+        const auto seek_response = rpcCallRaw(control_port, 43, "Stream.Control", {{"id", "base"}, {"command", "seek"}, {"params", json::object()}});
+        REQUIRE(seek_response.contains("error"));
+        CHECK(seek_response.at("id") == 43);
+        CHECK(seek_response.at("error").at("code") == -32602);
     }
+    catch (...)
+    {
+        const auto output = readFile(log);
+        INFO(output);
+        throw;
+    }
+
+    const auto exit_code = process.terminate();
+    CHECK(exit_code == 0);
+    fs::remove_all(root);
+}
+
+TEST_CASE("JSON-RPC batch keeps invalid request errors")
+{
+    const fs::path snapserver_path = resolveSnapserverPath();
+    if (!fs::exists(snapserver_path))
+        SKIP("snapserver binary not found at " + snapserver_path.string());
+
+    const fs::path root = fs::temp_directory_path() / ("snapcast-batch-invalid-request-test-" + tempPathSuffix());
+    REQUIRE(fs::create_directories(root));
+
+    const auto control_port = freePort();
+    const fs::path config = root / "server.conf";
+    const fs::path log = root / "server.log";
+
+    {
+        std::ofstream out(config);
+        REQUIRE(out.is_open());
+        out << "[server]\n";
+        out << "threads = 4\n";
+        out << "datadir = " << root.string() << "\n";
+        out << "mdns_enabled = false\n";
+        out << "[http]\n";
+        out << "bind_to_address = 127.0.0.1\n";
+        out << "port = " << control_port << "\n";
+        out << "[tcp-control]\n";
+        out << "enabled = false\n";
+        out << "[tcp-streaming]\n";
+        out << "enabled = false\n";
+        out << "[stream]\n";
+        out << "source = tcp://127.0.0.1:" << freePort() << "?name=base&codec=pcm\n";
+    }
+
+    ChildProcess process(snapserver_path, config, log);
+    waitForStatusEndpoint(control_port, process);
+
+    try
+    {
+        const auto batch_payload = json::array({json{{"id", 100}, {"jsonrpc", "2.0"}, {"method", "Server.GetStatus"}},
+                                                json{{"id", 101}, {"jsonrpc", "2.0"}}});
+        const auto response_str = httpPostJsonrpc(control_port, batch_payload);
+        const auto response = json::parse(response_str);
+        REQUIRE(response.is_array());
+        REQUIRE(response.size() == 2);
+
+        bool has_status = false;
+        bool has_invalid_request = false;
+        for (const auto& entry : response)
+        {
+            if (entry.contains("result") && (entry.at("id") == 100))
+                has_status = entry.at("result").contains("server");
+            if (entry.contains("error") && (entry.at("error").at("code") == -32600))
+            {
+                if (entry.contains("id"))
+                {
+                    const auto& id = entry.at("id");
+                    has_invalid_request = id.is_null() || (id == 101);
+                }
+            }
+        }
+
+        CHECK(has_status);
+        CHECK(has_invalid_request);
+    }
+    catch (...)
+    {
+        const auto output = readFile(log);
+        INFO(output);
+        throw;
+    }
+
+    const auto exit_code = process.terminate();
+    CHECK(exit_code == 0);
+    fs::remove_all(root);
+}
+
+TEST_CASE("Stream removal through JSON-RPC is stable")
+{
+    const fs::path snapserver_path = resolveSnapserverPath();
 
     if (!fs::exists(snapserver_path))
         SKIP("snapserver binary not found at " + snapserver_path.string());

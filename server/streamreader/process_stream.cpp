@@ -27,8 +27,10 @@
 #include "common/utils/file_utils.hpp"
 
 // standard headers
+#include <cctype>
 #include <cstdio>
 #include <filesystem>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -40,13 +42,35 @@ namespace streamreader
 
 static constexpr auto LOG_TAG = "ProcessStream";
 
+namespace
+{
+
+size_t parseWatchdogTimeoutSec(const std::string& value)
+{
+    std::size_t start = 0;
+    while (start < value.size() && std::isspace(static_cast<unsigned char>(value[start])) != 0)
+        ++start;
+    if (start == value.size() || value[start] == '-')
+        throw SnapException("Invalid wd_timeout value: \"" + value + "\"");
+
+    std::size_t parsedChars = 0;
+    const unsigned long long timeout = std::stoull(value, &parsedChars);
+    while (parsedChars < value.size() && std::isspace(static_cast<unsigned char>(value[parsedChars])) != 0)
+        ++parsedChars;
+    if (parsedChars != value.size() || timeout > std::numeric_limits<size_t>::max())
+        throw SnapException("Invalid wd_timeout value: \"" + value + "\"");
+    return static_cast<size_t>(timeout);
+}
+
+} // namespace
+
 
 ProcessStream::ProcessStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                              PcmStream::Source source)
     : AsioStream<stream_descriptor>(pcmListener, ioc, server_settings, uri, source)
 {
     params_ = uri_.getQuery("params");
-    wd_timeout_sec_ = cpt::stoul(uri_.getQuery("wd_timeout", "0"));
+    wd_timeout_sec_ = parseWatchdogTimeoutSec(uri_.getQuery("wd_timeout", "0"));
     LOG(DEBUG).tag(LOG_TAG) << "Watchdog timeout: " << wd_timeout_sec_ << "\n";
     logStderr_ = (uri_.getQuery("log_stderr", "false") == "true");
 
@@ -111,7 +135,25 @@ void ProcessStream::connect()
 {
     if (!active_)
         return;
-    initExeAndPath(uri_.path);
+    if (!resolved_executable_)
+    {
+        initExeAndPath(uri_.path);
+        resolved_executable_ = true;
+    }
+
+    if (!parsed_params_)
+    {
+        try
+        {
+            args_ = splitCommandArgs(params_);
+            parsed_params_ = true;
+        }
+        catch (const std::invalid_argument& e)
+        {
+            throw SnapException(std::string("Invalid process parameters: ") + e.what());
+        }
+    }
+
     LOG(DEBUG).tag(LOG_TAG) << "Launching: '" << path_ + exe_ << "', with params: '" << params_ << "', in path: '" << path_ << "'\n";
 
     pipe_stdout_ = bp::pipe();
@@ -122,17 +164,7 @@ void ProcessStream::connect()
     int flags = fcntl(pipe_stdout_.native_source(), F_GETFL, 0);
     fcntl(pipe_stdout_.native_source(), F_SETFL, flags | O_NONBLOCK);
 
-    std::vector<std::string> args;
-    try
-    {
-        args = splitCommandArgs(params_);
-    }
-    catch (const std::invalid_argument& e)
-    {
-        throw SnapException(std::string("Invalid process parameters: ") + e.what());
-    }
-
-    process_ = bp::child(path_ + exe_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::start_dir = path_);
+    process_ = bp::child(path_ + exe_, bp::args(args_), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::start_dir = path_);
     stream_ = make_unique<stream_descriptor>(strand_, pipe_stdout_.native_source());
     stream_stderr_ = make_unique<stream_descriptor>(strand_, pipe_stderr_.native_source());
     on_connect();

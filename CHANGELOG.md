@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### General
+
+- Build: Set project base version to `0.36.0` and compile-time Snapcast version string to `0.36.0-ibiscum.1`
+- Test: Add semantic-version parsing regression coverage for compile-time version strings
+- Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
+- Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
+
+## Version 0.36.0-ibiscum.1
+
 ### Features
 
 - Test: Expand automated coverage for stream readers, server control/auth sessions, and core client/common components (PR #8, #9, #10; +74 test files vs upstream `develop`)
@@ -29,11 +38,83 @@
 - Client: Propagate bad_message errors for invalid/deserialization-failed server responses in ClientConnection and add request-response regression coverage
 - Client: Optimize ClientConnection pending-request tracking with O(1) request-id lookup and deterministic timeout cleanup
 - Doc: Add an AArch64 native-tuned Snapclient build variant to the build guide
+- Doc: Expand build guide with the complete current CMake flag list and corrected defaults/prefixes
+- Common: Clamp ClientInfo volume readback to [0..100] and add regression coverage for out-of-range JSON payloads
+- Common: Harden CodecHeader against null-payload/non-zero-size inconsistencies and add regression coverage
+- Common: Simplify CodecHeader payload allocation and centralize effective payload-size handling
+- Common: Make Error message header self-contained and add regression coverage for constructor message type initialization
+- Common: Simplify Error payload-size calculation by caching string lengths in getSize
+- Common: Make message factory header self-contained and add regression coverage for message_cast mismatch/null handling
+- Common: Harden Hello auth parsing against malformed JSON types and add regression coverage
+- Server: Restore process umask after PipeStream FIFO creation and add FIFO/umask regression coverage
+- Test: Add EncoderFactory regression coverage for missing codec names and option-suffix error reporting
+- Server: Simplify EncoderFactory codec parsing by reusing the option-separator position
+- Server: Make EncoderFactory creation API static and `[[nodiscard]]` to avoid unnecessary factory instances and dropped results
+- Server: Return encoder codec header by const-reference to avoid unnecessary shared_ptr refcount churn
+- Server: Reject malformed FLAC compression options with trailing/non-integer content
+- Test: Add FLAC encoder regression coverage for strict compression-option parsing
+- Server: Reduce FLAC encoder payload reallocation churn with geometric buffer growth and explicit allocation-failure handling
+- Server: Precompute FLAC PCM conversion mode and fail fast when FLAC interleaved processing reports an error
+- Server: Reject malformed ALSA idle_threshold values with trailing non-numeric content
+- Test: Add ALSA stream regression coverage for invalid idle_threshold parsing
+- Server: Optimize ALSA stream read loop by caching chunk timing/format values and reducing hot-path log volume
+- Server: Prefer ALSA in-place recovery before full device reinitialization and use a discard buffer for fast-forward reads
+- Test: Add ControlErrc regression coverage for stable numeric error-code values
+- Server: Mark control error-category implementation type as final for clearer intent
+- Server: Declare ControlErrc category and error-code factory as noexcept
+- Test: Add PipeStream regression coverage for default create mode and existing-FIFO create handling
+- Server: Reduce PipeStream connect-path overhead by deferring error-string construction and lowering mode logs to debug
+- Server: Reject malformed or negative ProcessStream wd_timeout values during URI parsing
+- Test: Add ProcessStream regression coverage for invalid wd_timeout values
+- Server: Cache ProcessStream executable resolution and parsed process arguments across reconnects
+- Server: Harden Config client-pointer handling to reject null addClientInfo input and avoid null dereference paths
+- Test: Add Config regression coverage for null ClientInfo pointer handling
+- Server: Optimize Config JSON serialization paths and simplify save-init lock flow to avoid nested config-lock reentry
+- Server: Optimize Config header JSON helpers to reduce exception-heavy lookup paths and pre-reserve group client arrays
+- Server: Preserve JSON-RPC request ids in Stream request validation errors (control/remove/add) and add regression coverage
+- Server: Optimize Group.SetClients membership checks and remove redundant group lookup in Group.SetMute
+- Server: Optimize control request description JSON generation by using constexpr type-name mapping and pre-reserving parameter arrays
+- Server: Route control listeners by configured acceptor type (not local port) to avoid TCP/HTTP misclassification when ports match
+- Test: Add ControlServer regression coverage for same-port TCP+HTTP listener routing on distinct bind addresses
+- Server: Reduce ControlServer session-lock hold time in stop() and avoid eager cleanup scans on every send/new-session event
+- Server: Use a non-recursive ControlServer session mutex and mark the ControlServer destructor override for clearer locking and polymorphic intent
+- Server: Add virtual ControlMessageReceiver destructor to make ControlServer destructor override explicit and type-safe
+- Server: Clear StreamServer session registry on shutdown and stop stream sessions outside the sessions lock
+- Test: Add StreamServer regression coverage for stale session lookup after shutdown
+- Server: Optimize StreamServer session handling by switching to non-recursive session locking, reducing add-session cleanup frequency, and batching muted-client checks per encoded chunk
+- Server: Remove unused StreamServer header dependencies and dead members to reduce compile overhead and object footprint
+- Server: Preserve per-entry error responses for invalid JSON-RPC requests inside batch payloads
+- Test: Add JSON-RPC batch regression coverage for mixed valid/invalid batch entries
+- Server: Optimize control-message handling by parsing before acquiring the config mutex, reserve batch response storage, and centralize notification sending
+- Server: Trim Server header dependencies and remove unused Server message queue member to reduce compile overhead
+- Server: Ensure StreamSessionTcp actively closes the socket on disconnect notifications triggered by invalid inbound frames
+- Test: Add StreamSessionTcp regression coverage for invalid-header disconnect closing the underlying TCP socket
+- Client: Prevent sendRequest request-id reuse while older requests are still pending to avoid silent callback loss on id collisions
+- Test: Add ClientConnection regression coverage for active pending request-id collision avoidance
+- Client: Keep pending requests registered until their response handlers dispatch to avoid premature id reuse windows
+- Test: Add ClientConnection regression coverage for pending-request lifecycle during asynchronous response delivery
+- Client: Make Avahi browse timeout handling honor the mDNS contract by returning immediately for non-positive timeouts and resetting result validity
+- Test: Add Avahi regression coverage for immediate-timeout behavior without stale result validity or unnecessary Avahi resource setup
+- Client: Use remaining-time poll steps in Avahi browse to avoid overshooting small timeouts and improve timeout responsiveness
+- Client: Guard Avahi TXT/cookie logging against null TXT records to avoid unnecessary conversions on null payloads
+- Test: Add Avahi regression coverage for remaining-time poll-step sizing and null-TXT conversion avoidance
+- Client: Make BrowseAvahi non-copyable and non-movable to prevent unsafe handle ownership duplication
+- Client: Reduce BrowseAvahi header transitive include weight by moving Avahi error/malloc/simple-watch dependencies to the implementation file
+- Test: Add compile-time BrowseAvahi ownership regression checks for copy/move deletion
+- Client: Harden FLAC decoder input validation by rejecting malformed PCM chunks with non-zero payloadSize and null payload pointers
+- Client: Surface FLAC/PCM buffer growth allocation failures explicitly instead of continuing with null payload pointers
+- Test: Extend FLAC decoder regression coverage for malformed decode input payload pointers
+- Client: Optimize FLAC decode input handling by reading directly from the incoming payload while staging PCM output to avoid encoded-input copies
+- Client: Optimize FLAC PCM interleave writes with sample-major loops and replace heap-allocated error status storage with value semantics
+- Client: Switch FLAC cached-timestamp correction to integer microsecond math for deterministic offset calculation
+- Test: Add FLAC regression coverage that decode failures preserve the original encoded chunk payload bytes
 
 ### General
 
 - Logging: Continue spdlog migration updates in server code and CI (PR #7)
 - CI: Keep aixlog compatibility shim adjustments in workflow
+- Doc: Generalize the friendly-fork runbook release workflow so it is reusable across source repositories
+- Doc: Add compile-options reference documenting all CMake options, defaults, and option dependencies/constraints
 - Doc: Add Snapserver systemd service setup guide including startup sequence, service dependencies, and priority tuning
 - Doc: Update build documentation with single-task test build command and stream-removal integration test invocation
 - Doc: Move the fork notice to the top of the README

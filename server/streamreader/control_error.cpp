@@ -27,7 +27,7 @@ namespace detail
 {
 
 /// control error category
-struct category : public std::error_category
+struct category final : public std::error_category
 {
 public:
     /// @return category name
@@ -79,7 +79,7 @@ std::string category::message(int value) const
 
 } // namespace detail
 
-const std::error_category& category()
+const std::error_category& category() noexcept
 {
     // The category singleton
     static detail::category instance;
@@ -88,7 +88,7 @@ const std::error_category& category()
 
 } // namespace snapcast::error::control
 
-std::error_code make_error_code(ControlErrc errc)
+std::error_code make_error_code(ControlErrc errc) noexcept
 {
     return {static_cast<int>(errc), snapcast::error::control::category()};
 }

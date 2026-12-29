@@ -91,8 +91,7 @@ void StreamSessionTcp::readNext()
     {
         if (messageReceiver_ != nullptr)
             messageReceiver_->onDisconnect(this);
-        else
-            stop();
+        stop();
     };
 
     boost::asio::async_read(socket_, boost::asio::buffer(buffer_, base_msg_size_),

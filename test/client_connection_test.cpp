@@ -190,6 +190,41 @@ TEST_CASE("ClientConnection sendRequest wraps request id at max boundary")
     CHECK(connection.lastSentMessageId() == 1);
 }
 
+TEST_CASE("ClientConnection sendRequest avoids active request-id collisions")
+{
+    boost::asio::io_context io_context;
+    TestClientConnection connection(io_context, false);
+
+    std::size_t callback_count = 0;
+    connection.setRequestIdForTest(9999);
+    connection.sendRequest(std::make_shared<msg::Time>(), 20ms,
+                           [&](const boost::system::error_code&, std::unique_ptr<msg::BaseMessage>)
+    {
+        ++callback_count;
+    });
+
+    runFor(io_context, 5ms);
+    REQUIRE(connection.pendingRequestCount() == 1);
+    CHECK(connection.lastSentMessageId() == 1);
+
+    io_context.restart();
+    connection.setRequestIdForTest(9999);
+    connection.sendRequest(std::make_shared<msg::Time>(), 20ms,
+                           [&](const boost::system::error_code&, std::unique_ptr<msg::BaseMessage>)
+    {
+        ++callback_count;
+    });
+
+    runFor(io_context, 5ms);
+    CHECK(connection.lastSentMessageId() == 2);
+    CHECK(connection.pendingRequestCount() == 2);
+
+    io_context.restart();
+    runFor(io_context, 60ms);
+    CHECK(callback_count == 2);
+    CHECK(connection.pendingRequestCount() == 0);
+}
+
 
 TEST_CASE("ClientConnection sendRequest resolves matching response once")
 {
@@ -249,5 +284,32 @@ TEST_CASE("ClientConnection sendRequest treats null matching response as bad_mes
     runFor(io_context, 20ms);
     CHECK(callback_count == 1);
     CHECK(callback_ec == boost::system::errc::make_error_code(boost::system::errc::bad_message));
+    CHECK(connection.pendingRequestCount() == 0);
+}
+
+TEST_CASE("ClientConnection keeps pending request until response handler dispatch")
+{
+    boost::asio::io_context io_context;
+    TestClientConnection connection(io_context, false);
+    connection.setRequestIdForTest(9999);
+
+    std::size_t callback_count = 0;
+    connection.sendRequest(std::make_shared<msg::Time>(), 100ms,
+                           [&](const boost::system::error_code&, std::unique_ptr<msg::BaseMessage>)
+    {
+        ++callback_count;
+    });
+
+    runFor(io_context, 20ms);
+    const uint16_t request_id = connection.lastSentMessageId();
+    REQUIRE(connection.pendingRequestCount() == 1);
+
+    connection.deliverReceived(request_id, std::make_unique<msg::Time>());
+    CHECK(connection.pendingRequestCount() == 1);
+    CHECK(callback_count == 0);
+
+    io_context.restart();
+    runFor(io_context, 20ms);
+    CHECK(callback_count == 1);
     CHECK(connection.pendingRequestCount() == 0);
 }

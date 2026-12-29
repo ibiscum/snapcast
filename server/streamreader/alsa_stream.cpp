@@ -23,13 +23,16 @@
 #include "common/logging.hpp"
 #include "common/snap_exception.hpp"
 #include "common/str_compat.hpp"
+#include "common/utils/logging.hpp"
 
 // 3rd party headers
 #include <boost/asio/post.hpp>
 
 // standard headers
+#include <cctype>
 #include <cerrno>
 #include <memory>
+#include <vector>
 
 
 using namespace std;
@@ -50,6 +53,17 @@ static constexpr auto kResyncTolerance = 50ms;
 
 namespace
 {
+int parseIdleThresholdMs(const std::string& value)
+{
+    std::size_t parsedChars = 0;
+    const int threshold = std::stoi(value, &parsedChars);
+    while (parsedChars < value.size() && std::isspace(static_cast<unsigned char>(value[parsedChars])) != 0)
+        ++parsedChars;
+    if (parsedChars != value.size())
+        throw SnapException("Invalid idle_threshold value: \"" + value + "\"");
+    return threshold;
+}
+
 template <typename Rep, typename Period>
 void wait(boost::asio::steady_timer& timer, const std::chrono::duration<Rep, Period>& duration, std::function<void()> handler)
 {
@@ -77,7 +91,7 @@ AlsaStream::AlsaStream(PcmStream::Listener* pcmListener, boost::asio::io_context
 {
     device_ = uri_.getQuery("device", "hw:0");
     send_silence_ = (uri_.getQuery("send_silence", "false") == "true");
-    idle_threshold_ = std::chrono::milliseconds(std::max(cpt::stoi(uri_.getQuery("idle_threshold", "100")), 10));
+    idle_threshold_ = std::chrono::milliseconds(std::max(parseIdleThresholdMs(uri_.getQuery("idle_threshold", "100")), 10));
 }
 
 
@@ -196,6 +210,16 @@ void AlsaStream::do_read()
 
     try
     {
+        const auto frameSize = chunk_->format.frameSize();
+        if (frameSize == 0)
+            throw SnapException("Invalid frame size: 0");
+
+        const auto chunkFrames = chunk_->getFrameCount();
+        const auto chunkDurationNs = chunk_->duration<std::chrono::nanoseconds>();
+        const auto chunkDurationMs = std::chrono::duration_cast<std::chrono::milliseconds>(chunkDurationNs);
+        const auto chunkDurationUs = std::chrono::duration_cast<std::chrono::microseconds>(chunkDurationNs);
+        const auto sampleRate = sampleFormat_.rate();
+
         if (first_)
         {
             LOG(TRACE).tag(LOG_TAG) << "First read, initializing nextTick to now\n";
@@ -217,57 +241,55 @@ void AlsaStream::do_read()
 #endif
 
             // check if enough data is available to read from alsa
-            if ((static_cast<int32_t>(chunk_->getFrameCount()) > avail))
+            if ((static_cast<int32_t>(chunkFrames) > avail))
             {
                 // Calculate when there will be enough data available, add half chunk duration tolerance and try later
-                auto available = std::chrono::milliseconds(static_cast<size_t>(double(avail) / double(sampleFormat_.rate()) * 1000.));
-                auto missing = chunk_->duration<std::chrono::milliseconds>() - available;
-                LOG(INFO).tag(LOG_TAG) << "Not enough data available: " << available.count() << " ms, missing: " << missing.count()
-                                   << " ms, needed: " << chunk_->duration<std::chrono::milliseconds>().count() << " ms\n";
-                missing += chunk_->duration<std::chrono::milliseconds>() / 2;
+                auto available = std::chrono::milliseconds(static_cast<size_t>(double(avail) / double(sampleRate) * 1000.));
+                auto missing = chunkDurationMs - available;
+                static utils::logging::TimeConditional throttleNotEnoughDataLog(1s);
+                LOG(DEBUG).tag(LOG_TAG) << throttleNotEnoughDataLog << "Not enough data available: " << available.count() << " ms, missing: " << missing.count()
+                                        << " ms, needed: " << chunkDurationMs.count() << " ms\n";
+                missing += chunkDurationMs / 2;
                 resync(missing);
                 first_ = true;
                 wait(read_timer_, missing, [this, self = shared_from_this()] { do_read(); });
                 return;
             }
             // check if there is too much data available, i.e. if we are far behind
-            else if (avail > static_cast<int32_t>(3 * chunk_->getFrameCount()))
+            else if (avail > static_cast<int32_t>(3 * chunkFrames))
             {
                 // Fast forward, by reading and dropping audio frames
                 // const auto newAvail = static_cast<int32_t>(chunk_->getFrameCount() + static_cast<uint32_t>(chunk_->format.msRate() * 20));
-                const auto newAvail = 1.5 * chunk_->getFrameCount();
+                const auto newAvail = static_cast<int32_t>(1.5 * chunkFrames);
                 LOG(INFO).tag(LOG_TAG) << "Too many frames available, fast forwarding from " << avail << " frames ("
-                                   << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms) to " << newAvail << " frames ("
-                                   << double(newAvail) / double(sampleFormat_.rate()) * 1000. << " ms)\n";
+                                   << double(avail) / double(sampleRate) * 1000. << " ms) to " << newAvail << " frames (" << double(newAvail) / double(sampleRate) * 1000.
+                                   << " ms)\n";
+                std::vector<char> discardBuffer(chunk_->payloadSize);
                 do
                 {
-                    int count = snd_pcm_readi(handle_, chunk_->payload, std::min(chunk_->getFrameCount(), static_cast<uint32_t>(avail - newAvail)));
+                    int count = snd_pcm_readi(handle_, discardBuffer.data(), std::min(chunkFrames, static_cast<uint32_t>(avail - newAvail)));
                     if (count <= 0)
                     {
                         // some read error happened, just break here, this will be handled properly later in the read loop
                         break;
                     }
                     avail -= count;
-                    LOG(DEBUG).tag(LOG_TAG) << "Read " << count << " frames (" << double(count) / double(sampleFormat_.rate()) * 1000.
-                                        << " ms), available: " << avail << " frames (" << double(avail) / double(sampleFormat_.rate()) * 1000. << " ms)\n";
+                    LOG(DEBUG).tag(LOG_TAG) << "Read " << count << " frames (" << double(count) / double(sampleRate) * 1000. << " ms), available: " << avail
+                                            << " frames (" << double(avail) / double(sampleRate) * 1000. << " ms)\n";
                 } while (avail > newAvail);
                 first_ = true;
             }
         }
 
-        const auto frameSize = chunk_->format.frameSize();
-        if (frameSize == 0)
-            throw SnapException("Invalid frame size: 0");
-
         int toRead = chunk_->payloadSize;
-        auto duration = chunk_->duration<std::chrono::nanoseconds>();
         int len = 0;
         do
         {
             snd_pcm_sframes_t count = snd_pcm_readi(handle_, chunk_->payload + len, (toRead - len) / frameSize);
             if (count == -EAGAIN)
             {
-                LOG(INFO).tag(LOG_TAG) << "No data availabale, playing silence.\n";
+                static utils::logging::TimeConditional throttleEagainLog(1s);
+                LOG(DEBUG).tag(LOG_TAG) << throttleEagainLog << "No data availabale, playing silence.\n";
                 // no data available, fill with silence
                 memset(chunk_->payload + len, 0, toRead - len);
                 break;
@@ -278,8 +300,15 @@ void AlsaStream::do_read()
             }
             else if (count < 0)
             {
-                // ESTRPIPE
-                LOG(ERROR).tag(LOG_TAG) << "Error reading PCM data: " << snd_strerror(count) << " (code: " << count << ")\n";
+                const int recoverErr = snd_pcm_recover(handle_, static_cast<int>(count), 0);
+                if (recoverErr >= 0)
+                {
+                    first_ = true;
+                    continue;
+                }
+
+                LOG(ERROR).tag(LOG_TAG) << "Error reading PCM data: " << snd_strerror(count) << " (code: " << count << "), recover error: "
+                                        << snd_strerror(recoverErr) << " (code: " << recoverErr << ")\n";
                 first_ = true;
                 uninitAlsa();
                 initAlsa();
@@ -294,7 +323,7 @@ void AlsaStream::do_read()
 
         if (isSilent(*chunk_))
         {
-            silence_ += chunk_->duration<std::chrono::microseconds>();
+            silence_ += chunkDurationUs;
             if (silence_ > idle_threshold_)
             {
                 setState(ReaderState::kIdle);
@@ -313,7 +342,7 @@ void AlsaStream::do_read()
         {
             first_ = false;
             // initialize the stream's base timestamp to now minus the chunk's duration
-            tvEncodedChunk_ = std::chrono::steady_clock::now() - duration;
+            tvEncodedChunk_ = std::chrono::steady_clock::now() - chunkDurationNs;
         }
 
         if ((state_ == ReaderState::kPlaying) || ((state_ == ReaderState::kIdle) && send_silence_))
@@ -321,7 +350,7 @@ void AlsaStream::do_read()
             chunkRead(*chunk_);
         }
 
-        nextTick_ += duration;
+        nextTick_ += chunkDurationNs;
         auto currentTick = std::chrono::steady_clock::now();
         auto next_read = nextTick_ - currentTick;
         if (next_read >= 0ms)
@@ -333,8 +362,9 @@ void AlsaStream::do_read()
         }
         else if (next_read >= -kResyncTolerance)
         {
-            LOG(INFO).tag(LOG_TAG) << "next read < 0 (" << getName() << "): " << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000.
-                               << " ms\n ";
+            static utils::logging::TimeConditional throttleLateReadLog(1s);
+            LOG(DEBUG).tag(LOG_TAG) << throttleLateReadLog << "next read < 0 (" << getName() << "): "
+                                    << std::chrono::duration_cast<std::chrono::microseconds>(next_read).count() / 1000. << " ms\n ";
             boost::asio::post(strand_, [this, self = shared_from_this()] { do_read(); });
         }
         else

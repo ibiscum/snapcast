@@ -27,6 +27,7 @@
 // standard headers
 #include <cerrno>
 #include <memory>
+#include <sys/stat.h>
 #include <system_error>
 
 
@@ -42,17 +43,20 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
                        PcmStream::Source source)
     : AsioStream<stream_descriptor>(pcmListener, ioc, server_settings, uri, source)
 {
-    umask(0);
     string mode = uri_.getQuery("mode", "create");
 
-    LOG(INFO).tag(LOG_TAG) << "PipeStream mode: " << mode << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "PipeStream mode: " << mode << "\n";
     if ((mode != "read") && (mode != "create"))
         throw SnapException(R"(create mode for fifo must be "read" or "create")");
 
     if (mode == "create")
     {
-        if ((mkfifo(uri_.path.c_str(), 0666) != 0) && (errno != EEXIST))
-            throw SnapException("failed to make fifo \"" + uri_.path + "\": " + cpt::to_string(errno));
+        const mode_t previous_umask = umask(0);
+        const int mkfifo_result = mkfifo(uri_.path.c_str(), 0666);
+        const int mkfifo_errno = errno;
+        umask(previous_umask);
+        if ((mkfifo_result != 0) && (mkfifo_errno != EEXIST))
+            throw SnapException("failed to make fifo \"" + uri_.path + "\": " + cpt::to_string(mkfifo_errno));
     }
 }
 
@@ -65,14 +69,15 @@ void PipeStream::connect()
     int fd = open(uri_.path.c_str(), O_RDONLY | O_NONBLOCK);
     if (fd < 0)
     {
-        std::string error = "failed to open fifo \"" + uri_.path + "\": " + cpt::to_string(errno);
-        if (errno == static_cast<int>(std::errc::no_such_file_or_directory))
+        const auto missing_file = static_cast<int>(std::errc::no_such_file_or_directory);
+        const int error_code = errno;
+        if (error_code == missing_file)
         {
-            LOG(ERROR).tag(LOG_TAG) << error << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "failed to open fifo \"" << uri_.path << "\": " << error_code << "\n";
             wait(read_timer_, 200ms, [this, self = shared_from_this()] { connect(); });
             return;
         }
-        throw SnapException(error);
+        throw SnapException("failed to open fifo \"" + uri_.path + "\": " + cpt::to_string(error_code));
     }
 
     int pipe_size = -1;

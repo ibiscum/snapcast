@@ -308,7 +308,10 @@ TEST_CASE("FlacDecoder decode handles process and error callback failures")
         decoder::FlacDecoder decoder;
         REQUIRE_NOTHROW(decoder.setHeader(&header));
         flac_mock::state().scenario = flac_mock::Scenario::process_single_fail;
+        const auto originalPayload = vector<char>(chunk.payload, chunk.payload + chunk.payloadSize);
         REQUIRE_FALSE(decoder.decode(&chunk));
+        CHECK(chunk.payloadSize == originalPayload.size());
+        CHECK(equal(chunk.payload, chunk.payload + chunk.payloadSize, originalPayload.begin()));
     }
 
     SECTION("error callback failure")
@@ -340,6 +343,11 @@ TEST_CASE("FlacDecoder rejects null pointers")
     setPayload(header, vector<char>(8, 'H'));
     REQUIRE_NOTHROW(decoder.setHeader(&header));
     SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(nullptr), SnapException);
+
+    msg::PcmChunk malformed_chunk;
+    malformed_chunk.payload = nullptr;
+    malformed_chunk.payloadSize = 8;
+    SNAPCAST_REQUIRE_THROWS_AS(decoder.decode(&malformed_chunk), SnapException);
 }
 
 

@@ -48,7 +48,7 @@ public:
     /// c'tor
     ControlServer(boost::asio::io_context& io_context, const ServerSettings& settings, ControlMessageReceiver* controlMessageReceiver = nullptr);
     /// d'tor
-    virtual ~ControlServer();
+    ~ControlServer() override;
 
     /// Start accepting control connections
     void start();
@@ -59,7 +59,14 @@ public:
     void send(const std::string& message, const ControlSession* excludeSession = nullptr);
 
 private:
-    void startAccept(tcp::acceptor& acceptor);
+    enum class ListenerType
+    {
+        tcp_control,
+        http,
+        https
+    };
+
+    void startAccept(tcp::acceptor& acceptor, ListenerType listener_type);
 
     void cleanup();
 
@@ -68,7 +75,7 @@ private:
     void onNewSession(std::shared_ptr<ControlSession> session) override;
     void onNewSession(std::shared_ptr<StreamSession> session) override;
 
-    mutable std::recursive_mutex session_mutex_;
+    mutable std::mutex session_mutex_;
     std::vector<std::weak_ptr<ControlSession>> sessions_;
 
     std::vector<acceptor_ptr> acceptor_;

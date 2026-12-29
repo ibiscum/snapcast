@@ -23,6 +23,7 @@
 #include "message.hpp"
 
 // standard headers
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -55,11 +56,13 @@ public:
 
     uint32_t getSize() const override
     {
+        const auto error_size = static_cast<uint32_t>(error.size());
+        const auto message_size = static_cast<uint32_t>(message.size());
         return static_cast<uint32_t>(sizeof(uint32_t)   // code
                                      + sizeof(uint32_t) // error string len
-                                     + error.size()     // error string
+                                     + error_size       // error string
                                      + sizeof(uint32_t) // message len
-                                     + message.size()); // message;
+                                     + message_size);   // message;
     }
 
     /// error code

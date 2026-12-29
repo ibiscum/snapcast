@@ -52,6 +52,17 @@ public:
                                                   unsigned current_frame);
 
 private:
+    enum class PcmConversionMode
+    {
+        k8Bit,
+        k16Bit,
+        k24BitIn32Bit,
+        k32Bit
+    };
+
+    [[nodiscard]] static size_t growthCapacity(size_t currentCapacity, size_t requiredCapacity);
+    [[nodiscard]] FLAC__StreamEncoderWriteStatus appendToBuffer(char*& target, uint32_t& size, size_t& capacity, const FLAC__byte* source, size_t bytes) const;
+
     void initEncoder() override;
 
     FLAC__StreamEncoder* encoder_{nullptr};
@@ -59,6 +70,9 @@ private:
 
     FLAC__int32* pcmBuffer_{nullptr};
     int pcmBufferSize_{0};
+    PcmConversionMode conversionMode_{PcmConversionMode::k16Bit};
+    size_t headerPayloadCapacity_{0};
+    size_t flacPayloadCapacity_{0};
 
     size_t encodedSamples_{0};
     std::shared_ptr<msg::PcmChunk> flacChunk_;

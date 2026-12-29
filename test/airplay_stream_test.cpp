@@ -50,6 +50,26 @@ public:
     {
         stream.pipeReadLine();
     }
+
+    static size_t port(const AirplayStream& stream)
+    {
+        return stream.port_;
+    }
+
+    static const std::string& pipePath(const AirplayStream& stream)
+    {
+        return stream.pipePath_;
+    }
+
+    static const std::string& params(const AirplayStream& stream)
+    {
+        return stream.params_;
+    }
+
+    static void onStderrMsg(AirplayStream& stream, const std::string& line)
+    {
+        stream.onStderrMsg(line);
+    }
 };
 
 } // namespace streamreader
@@ -155,4 +175,44 @@ TEST_CASE("AirplayStream stop closes descriptor and removes metadata pipe")
 
     CHECK_FALSE(streamreader::AirplayStreamTestHarness::hasOpenPipeFd(*stream));
     CHECK_FALSE(std::filesystem::exists(fifoPath));
+}
+
+TEST_CASE("AirplayStream updates port, pipe path and params after shairport port conflict")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    const auto oldPort = streamreader::AirplayStreamTestHarness::port(*stream);
+    const auto oldPipePath = streamreader::AirplayStreamTestHarness::pipePath(*stream);
+    const auto oldParams = streamreader::AirplayStreamTestHarness::params(*stream);
+
+    streamreader::AirplayStreamTestHarness::onStderrMsg(*stream, "Is another instance of Shairport Sync running on this device");
+
+    const auto newPort = streamreader::AirplayStreamTestHarness::port(*stream);
+    const auto newPipePath = streamreader::AirplayStreamTestHarness::pipePath(*stream);
+    const auto newParams = streamreader::AirplayStreamTestHarness::params(*stream);
+
+    CHECK(newPort == oldPort + 1);
+    CHECK(newPipePath != oldPipePath);
+    CHECK(newParams != oldParams);
+    CHECK(newParams.find("--port=" + std::to_string(newPort)) != std::string::npos);
+    CHECK(newParams.find("--metadata-pipename=" + newPipePath) != std::string::npos);
+}
+
+TEST_CASE("AirplayStream keeps params unchanged for unrelated stderr lines")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    const auto oldPort = streamreader::AirplayStreamTestHarness::port(*stream);
+    const auto oldPipePath = streamreader::AirplayStreamTestHarness::pipePath(*stream);
+    const auto oldParams = streamreader::AirplayStreamTestHarness::params(*stream);
+
+    streamreader::AirplayStreamTestHarness::onStderrMsg(*stream, "just an informational line");
+
+    CHECK(streamreader::AirplayStreamTestHarness::port(*stream) == oldPort);
+    CHECK(streamreader::AirplayStreamTestHarness::pipePath(*stream) == oldPipePath);
+    CHECK(streamreader::AirplayStreamTestHarness::params(*stream) == oldParams);
 }

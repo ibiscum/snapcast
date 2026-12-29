@@ -34,6 +34,7 @@
 #include <filesystem>
 #include <memory>
 #include <tuple>
+#include <unordered_set>
 #include <vector>
 
 
@@ -423,7 +424,6 @@ void GroupSetMuteRequest::execute(const jsonrpcpp::request_ptr& request, AuthInf
             auto serverSettings = std::make_shared<msg::ServerSettings>();
             serverSettings->setBufferMs(getSettings().stream.bufferMs);
             serverSettings->setVolume(client->config.volume.percent);
-            GroupPtr group = Config::instance().getGroupFromClient(client);
             serverSettings->setMuted(client->config.volume.muted || group->muted);
             serverSettings->setLatency(client->config.latency);
             session->send(serverSettings);
@@ -512,13 +512,14 @@ void GroupSetClientsRequest::execute(const jsonrpcpp::request_ptr& request, Auth
 
     std::ignore = authinfo;
     std::vector<std::string> clients = request->params().get("clients");
+    const std::unordered_set<std::string> requested_clients(clients.begin(), clients.end());
 
     // Remove clients from group
     auto group = getGroup(request);
     for (auto iter = group->clients.begin(); iter != group->clients.end();)
     {
         auto client = *iter;
-        if (find(clients.begin(), clients.end(), client->id) != clients.end())
+        if (requested_clients.find(client->id) != requested_clients.end())
         {
             ++iter;
             continue;
@@ -647,7 +648,7 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
     if (command == "setPosition")
     {
         if (!request->params().has("params") || !request->params().get("params").contains("position"))
-            throw jsonrpcpp::InvalidParamsException("setPosition requires parameter 'position'");
+            throw jsonrpcpp::InvalidParamsException("setPosition requires parameter 'position'", request->id());
         auto seconds = request->params().get("params")["position"].get<float>();
         stream->setPosition(std::chrono::milliseconds(static_cast<int>(seconds * 1000)),
                             [handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
@@ -655,7 +656,7 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
     else if (command == "seek")
     {
         if (!request->params().has("params") || !request->params().get("params").contains("offset"))
-            throw jsonrpcpp::InvalidParamsException("Seek requires parameter 'offset'");
+            throw jsonrpcpp::InvalidParamsException("Seek requires parameter 'offset'", request->id());
         auto offset = request->params().get("params")["offset"].get<float>();
         stream->seek(std::chrono::milliseconds(static_cast<int>(offset * 1000)), [handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
     }
@@ -790,9 +791,9 @@ void StreamAddRequest::execute(const jsonrpcpp::request_ptr& request, AuthInfo& 
         // script must be located in the [stream] plugin_dir
         auto abs_script = utils::file::isInDirectory(script, getSettings().stream.plugin_dir);
         if (!abs_script)
-            throw jsonrpcpp::InvalidParamsException("controlscript must be located in '" + getSettings().stream.plugin_dir.native() + "'");
+            throw jsonrpcpp::InvalidParamsException("controlscript must be located in '" + getSettings().stream.plugin_dir.native() + "'", request->id());
         if (!std::filesystem::exists(abs_script.value()))
-            throw jsonrpcpp::InvalidParamsException("controlscript '" + abs_script->native() + "' does not exist");
+            throw jsonrpcpp::InvalidParamsException("controlscript '" + abs_script->native() + "' does not exist", request->id());
         parsed_uri.query["controlscript"] = abs_script.value();
         LOG(DEBUG).tag(LOG_TAG) << "Raw stream uri: " << stream_uri << "\n";
         stream_uri = parsed_uri.toString();
@@ -845,7 +846,7 @@ void StreamRemoveRequest::execute(const jsonrpcpp::request_ptr& request, AuthInf
     std::string streamId = getStreamId(request);
     if (!getStreamManager().removeStream(streamId))
     {
-        throw jsonrpcpp::InvalidParamsException("Stream with id '" + streamId + "' not found");
+        throw jsonrpcpp::InvalidParamsException("Stream with id '" + streamId + "' not found", request->id());
     }
 
     auto groups = Config::instance().getGroups();

@@ -29,6 +29,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 
 namespace bp = boost::process;
@@ -61,9 +62,12 @@ protected:
     std::string exe_;      ///< filename of the process
     std::string path_;     ///< base path of the process
     std::string params_;   ///< parameters for the process
+    std::vector<std::string> args_; ///< cached parameters for the process
     bp::pipe pipe_stdout_; ///< stdout of the process
     bp::pipe pipe_stderr_; ///< stderr of the process
     bp::child process_;    ///< the process
+    bool resolved_executable_{false}; ///< true if exe_/path_ were resolved
+    bool parsed_params_{false};       ///< true if params_ were parsed into args_
 
     bool logStderr_{false};                            ///< log stderr to log?
     boost::asio::streambuf streambuf_stderr_;          ///< stderr read buffer
