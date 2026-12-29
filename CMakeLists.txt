@@ -13,9 +13,9 @@ endif()
 project(
   snapcast
   LANGUAGES CXX
-  VERSION 0.36.0)
+  VERSION 0.35.0)
 
-set(SNAPCAST_VERSION "0.36.0-ibiscum.1")
+set(SNAPCAST_VERSION "0.35.0-ibiscum.1")
 
 set(PROJECT_DESCRIPTION "Multiroom client-server audio player")
 set(PROJECT_URL "https://github.com/snapcast/snapcast")

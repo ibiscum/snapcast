@@ -93,7 +93,7 @@ TEST_CASE("version code is consistent with compile-time value")
 
 TEST_CASE("semantic version parser accepts valid and rejects invalid examples")
 {
-    REQUIRE(parse_semantic_version("0.36.0-ibiscum.1").has_value());
+    REQUIRE(parse_semantic_version("0.35.0-ibiscum.1").has_value());
     REQUIRE(parse_semantic_version("1.2.3").has_value());
     REQUIRE(parse_semantic_version("1.2.3+build.5").has_value());
     REQUIRE(parse_semantic_version("1.2.3-rc.1+build.5").has_value());
