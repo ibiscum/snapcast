@@ -33,7 +33,9 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <string_view>
 #include <tuple>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -42,12 +44,67 @@ static constexpr auto LOG_TAG = "ControlRequest";
 
 
 /// throw InvalidParamsException if one of @p params is missing in @p request
-static void checkParams(const jsonrpcpp::request_ptr& request, const std::vector<std::string>& params)
+static void checkParams(const jsonrpcpp::request_ptr& request, std::initializer_list<const char*> params)
 {
+    const auto& request_params = request->params();
     for (const auto& param : params)
     {
-        if (!request->params().has(param))
-            throw jsonrpcpp::InvalidParamsException("Parameter '" + param + "' is missing", request->id());
+        if (!request_params.has(param))
+        {
+            const std::string_view missing_param{param};
+            throw jsonrpcpp::InvalidParamsException("Parameter '" + std::string(missing_param) + "' is missing", request->id());
+        }
+    }
+}
+
+static Json getServerStatusJson(StreamManager& stream_manager)
+{
+    return Config::instance().getServerStatus(stream_manager.toJson());
+}
+
+static std::shared_ptr<jsonrpcpp::Response> makeResultResponse(const jsonrpcpp::Id& request_id, const snapcast::ErrorCode& ec)
+{
+    if (ec)
+        return std::make_shared<jsonrpcpp::Response>(request_id, jsonrpcpp::Error(ec.detailed_message(), ec.value()));
+    return std::make_shared<jsonrpcpp::Response>(request_id, "ok");
+}
+
+static void updateGroupClientServerSettings(const StreamServer& stream_server, const ServerSettings& settings, const GroupPtr& group)
+{
+    for (const auto& client : group->clients)
+    {
+        session_ptr session = stream_server.getStreamSession(client->id);
+        if (session == nullptr)
+            continue;
+        auto serverSettings = std::make_shared<msg::ServerSettings>();
+        serverSettings->setBufferMs(settings.stream.bufferMs);
+        serverSettings->setVolume(client->config.volume.percent);
+        serverSettings->setMuted(client->config.volume.muted || group->muted);
+        serverSettings->setLatency(client->config.latency);
+        session->send(serverSettings);
+    }
+}
+
+static void assignGroupStreamToClientSessions(const StreamServer& stream_server, const GroupPtr& group, const PcmStreamPtr& stream)
+{
+    for (const auto& client : group->clients)
+    {
+        session_ptr session = stream_server.getStreamSession(client->id);
+        if (session && stream && (session->pcmStream() != stream))
+        {
+            session->send(stream->getHeader());
+            session->setPcmStream(stream);
+        }
+    }
+}
+
+static void assignStreamToClientSession(const StreamServer& stream_server, const ClientInfoPtr& client, const PcmStreamPtr& stream)
+{
+    session_ptr session = stream_server.getStreamSession(client->id);
+    if (session && stream && (session->pcmStream() != stream))
+    {
+        session->send(stream->getHeader());
+        session->setPcmStream(stream);
     }
 }
 
@@ -134,6 +191,7 @@ ControlRequestFactory::ControlRequestFactory(const Server& server)
     add_request(get_rpc_cmds);
 
     std::vector<std::shared_ptr<Request>> requests;
+    requests.reserve(request_map_.size());
     for (const auto& [key, value] : request_map_)
     {
         std::ignore = key;
@@ -415,20 +473,7 @@ void GroupSetMuteRequest::execute(const jsonrpcpp::request_ptr& request, AuthInf
     auto group = getGroup(request);
     group->muted = muted;
 
-    // Update clients
-    for (const auto& client : group->clients)
-    {
-        session_ptr session = getStreamServer().getStreamSession(client->id);
-        if (session != nullptr)
-        {
-            auto serverSettings = std::make_shared<msg::ServerSettings>();
-            serverSettings->setBufferMs(getSettings().stream.bufferMs);
-            serverSettings->setVolume(client->config.volume.percent);
-            serverSettings->setMuted(client->config.volume.muted || group->muted);
-            serverSettings->setLatency(client->config.latency);
-            session->send(serverSettings);
-        }
-    }
+    updateGroupClientServerSettings(getStreamServer(), getSettings(), group);
 
     Json result;
     result["mute"] = group->muted;
@@ -468,17 +513,7 @@ void GroupSetStreamRequest::execute(const jsonrpcpp::request_ptr& request, AuthI
     auto group = getGroup(request);
     group->streamId = streamId;
 
-    // Update clients
-    for (const auto& client : group->clients)
-    {
-        session_ptr session = getStreamServer().getStreamSession(client->id);
-        if (session && (session->pcmStream() != stream))
-        {
-            // session->send(stream->getMeta());
-            session->send(stream->getHeader());
-            session->setPcmStream(stream);
-        }
-    }
+    assignGroupStreamToClientSessions(getStreamServer(), group, stream);
 
     // Notify others
     Json result;
@@ -530,6 +565,7 @@ void GroupSetClientsRequest::execute(const jsonrpcpp::request_ptr& request, Auth
     }
 
     // Add clients to group
+    const auto& stream_server = getStreamServer();
     PcmStreamPtr stream = getStreamManager().getStream(group->streamId);
     for (const auto& clientId : clients)
     {
@@ -548,20 +584,13 @@ void GroupSetClientsRequest::execute(const jsonrpcpp::request_ptr& request, Auth
 
         group->addClient(client);
 
-        // assign new stream
-        session_ptr session = getStreamServer().getStreamSession(client->id);
-        if (session && stream && (session->pcmStream() != stream))
-        {
-            // session->send(stream->getMeta());
-            session->send(stream->getHeader());
-            session->setPcmStream(stream);
-        }
+        assignStreamToClientSession(stream_server, client, stream);
     }
 
     if (group->empty())
         Config::instance().remove(group);
 
-    json server = Config::instance().getServerStatus(getStreamManager().toJson());
+    json server = getServerStatusJson(getStreamManager());
     Json result;
     result["server"] = server;
 
@@ -621,13 +650,14 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
     checkParams(request, {"id", "command"});
 
     std::ignore = authinfo;
-    LOG(INFO).tag(LOG_TAG) << "Stream.Control id: " << request->params().get<std::string>("id") << ", command: " << request->params().get("command")
-                       << ", params: " << (request->params().has("params") ? request->params().get("params") : "") << "\n";
+    const auto& params = request->params();
+    LOG(INFO).tag(LOG_TAG) << "Stream.Control id: " << params.get<std::string>("id") << ", command: " << params.get("command")
+                           << ", params: " << (params.has("params") ? params.get("params") : "") << "\n";
 
     // Find stream
     PcmStreamPtr stream = getStream(getStreamManager(), request);
 
-    auto command = request->params().get<std::string>("command");
+    auto command = params.get<std::string>("command");
 
     auto handle_response = [request, on_response, command](const snapcast::ErrorCode& ec)
     {
@@ -636,61 +666,79 @@ void StreamControlRequest::execute(const jsonrpcpp::request_ptr& request, AuthIn
             log_level = snapcast::logging::Severity::error;
         LOG(log_level).tag(LOG_TAG) << "Response to '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
                                 << ", category: " << ec.category().name() << "\n";
-        std::shared_ptr<jsonrpcpp::Response> response;
-        if (ec)
-            response = std::make_shared<jsonrpcpp::Response>(request->id(), jsonrpcpp::Error(ec.detailed_message(), ec.value()));
-        else
-            response = std::make_shared<jsonrpcpp::Response>(request->id(), "ok");
+        auto response = makeResultResponse(request->id(), ec);
         // LOG(DEBUG).tag(LOG_TAG) << response->to_json().dump() << "\n";
         on_response(std::move(response), nullptr);
     };
 
-    if (command == "setPosition")
+    enum class StreamCommand
     {
-        if (!request->params().has("params") || !request->params().get("params").contains("position"))
-            throw jsonrpcpp::InvalidParamsException("setPosition requires parameter 'position'", request->id());
-        auto seconds = request->params().get("params")["position"].get<float>();
-        stream->setPosition(std::chrono::milliseconds(static_cast<int>(seconds * 1000)),
-                            [handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "seek")
-    {
-        if (!request->params().has("params") || !request->params().get("params").contains("offset"))
-            throw jsonrpcpp::InvalidParamsException("Seek requires parameter 'offset'", request->id());
-        auto offset = request->params().get("params")["offset"].get<float>();
-        stream->seek(std::chrono::milliseconds(static_cast<int>(offset * 1000)), [handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "next")
-    {
-        stream->next([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "previous")
-    {
-        stream->previous([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "pause")
-    {
-        stream->pause([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "playPause")
-    {
-        stream->playPause([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "stop")
-    {
-        stream->stop([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else if (command == "play")
-    {
-        stream->play([handle_response](const snapcast::ErrorCode& ec) { handle_response(ec); });
-    }
-    else
+        setPosition,
+        seek,
+        next,
+        previous,
+        pause,
+        playPause,
+        stop,
+        play
+    };
+    static const std::unordered_map<std::string, StreamCommand> command_map = {
+        {"setPosition", StreamCommand::setPosition}, {"seek", StreamCommand::seek},         {"next", StreamCommand::next},
+        {"previous", StreamCommand::previous},       {"pause", StreamCommand::pause},       {"playPause", StreamCommand::playPause},
+        {"stop", StreamCommand::stop},               {"play", StreamCommand::play},
+    };
+    const auto command_iter = command_map.find(command);
+    if (command_iter == command_map.end())
         throw jsonrpcpp::InvalidParamsException("Command '" + command + "' not supported", request->id());
+
+    switch (command_iter->second)
+    {
+        case StreamCommand::setPosition:
+        {
+            if (!params.has("params"))
+                throw jsonrpcpp::InvalidParamsException("setPosition requires parameter 'position'", request->id());
+            const auto command_params = params.get("params");
+            if (!command_params.contains("position"))
+                throw jsonrpcpp::InvalidParamsException("setPosition requires parameter 'position'", request->id());
+            auto seconds = command_params["position"].get<float>();
+            stream->setPosition(std::chrono::milliseconds(static_cast<int>(seconds * 1000)), handle_response);
+            break;
+        }
+        case StreamCommand::seek:
+        {
+            if (!params.has("params"))
+                throw jsonrpcpp::InvalidParamsException("Seek requires parameter 'offset'", request->id());
+            const auto command_params = params.get("params");
+            if (!command_params.contains("offset"))
+                throw jsonrpcpp::InvalidParamsException("Seek requires parameter 'offset'", request->id());
+            auto offset = command_params["offset"].get<float>();
+            stream->seek(std::chrono::milliseconds(static_cast<int>(offset * 1000)), handle_response);
+            break;
+        }
+        case StreamCommand::next:
+            stream->next(handle_response);
+            break;
+        case StreamCommand::previous:
+            stream->previous(handle_response);
+            break;
+        case StreamCommand::pause:
+            stream->pause(handle_response);
+            break;
+        case StreamCommand::playPause:
+            stream->playPause(handle_response);
+            break;
+        case StreamCommand::stop:
+            stream->stop(handle_response);
+            break;
+        case StreamCommand::play:
+            stream->play(handle_response);
+            break;
+    }
 }
 
 Request::Description StreamControlRequest::description() const
 {
-    return {"Control a stream (setPositiom, seek, next, previous, pause, playPause, stop, play)"};
+    return {"Control a stream (setPosition, seek, next, previous, pause, playPause, stop, play)"};
 }
 
 
@@ -703,64 +751,78 @@ void StreamSetPropertyRequest::execute(const jsonrpcpp::request_ptr& request, Au
 {
     checkParams(request, {"property", "value", "id"});
 
-    LOG(INFO).tag(LOG_TAG) << "Stream.SetProperty id: " << request->params().get<std::string>("id") << ", property: " << request->params().get("property")
-                       << ", value: " << request->params().get("value") << "\n";
+    const auto& params = request->params();
+    LOG(INFO).tag(LOG_TAG) << "Stream.SetProperty id: " << params.get<std::string>("id") << ", property: " << params.get("property")
+                           << ", value: " << params.get("value") << "\n";
 
     std::ignore = authinfo;
     // Find stream
     std::string streamId = getStreamId(request);
     PcmStreamPtr stream = getStream(getStreamManager(), request);
 
-    auto name = request->params().get<std::string>("property");
-    auto value = request->params().get("value");
+    auto name = params.get<std::string>("property");
+    auto value = params.get("value");
     LOG(INFO).tag(LOG_TAG) << "Stream '" << streamId << "' set property: " << name << " = " << value << "\n";
 
-    auto handle_response = [request, on_response](const std::string& command, const snapcast::ErrorCode& ec)
+    auto handle_response = [request, on_response, property_name = name](const snapcast::ErrorCode& ec)
     {
-        LOG(ERROR).tag(LOG_TAG) << "Result for '" << command << "': " << ec << ", message: " << ec.detailed_message() << ", msg: " << ec.message()
-                            << ", category: " << ec.category().name() << "\n";
-        std::shared_ptr<jsonrpcpp::Response> response;
+        auto log_level = snapcast::logging::Severity::debug;
         if (ec)
-            response = std::make_shared<jsonrpcpp::Response>(request->id(), jsonrpcpp::Error(ec.detailed_message(), ec.value()));
-        else
-            response = std::make_shared<jsonrpcpp::Response>(request->id(), "ok");
+            log_level = snapcast::logging::Severity::error;
+        LOG(log_level).tag(LOG_TAG) << "Result for '" << property_name << "': " << ec << ", message: " << ec.detailed_message()
+                                     << ", msg: " << ec.message() << ", category: " << ec.category().name() << "\n";
+        auto response = makeResultResponse(request->id(), ec);
         on_response(response, nullptr);
     };
 
-    if (name == "loopStatus")
+    enum class StreamProperty
     {
-        auto val = value.get<std::string>();
-        LoopStatus loop_status = loop_status_from_string(val);
-        if (loop_status == LoopStatus::kUnknown)
-            throw jsonrpcpp::InvalidParamsException("Value for loopStatus must be one of 'none', 'track', 'playlist'", request->id());
-        stream->setLoopStatus(loop_status, [handle_response, name](const snapcast::ErrorCode& ec) { handle_response(name, ec); });
-    }
-    else if (name == "shuffle")
-    {
-        if (!value.is_boolean())
-            throw jsonrpcpp::InvalidParamsException("Value for shuffle must be bool", request->id());
-        stream->setShuffle(value.get<bool>(), [handle_response, name](const snapcast::ErrorCode& ec) { handle_response(name, ec); });
-    }
-    else if (name == "volume")
-    {
-        if (!value.is_number_integer())
-            throw jsonrpcpp::InvalidParamsException("Value for volume must be an int", request->id());
-        stream->setVolume(value.get<int16_t>(), [handle_response, name](const snapcast::ErrorCode& ec) { handle_response(name, ec); });
-    }
-    else if (name == "mute")
-    {
-        if (!value.is_boolean())
-            throw jsonrpcpp::InvalidParamsException("Value for mute must be bool", request->id());
-        stream->setMute(value.get<bool>(), [handle_response, name](const snapcast::ErrorCode& ec) { handle_response(name, ec); });
-    }
-    else if (name == "rate")
-    {
-        if (!value.is_number_float())
-            throw jsonrpcpp::InvalidParamsException("Value for rate must be float", request->id());
-        stream->setRate(value.get<float>(), [handle_response, name](const snapcast::ErrorCode& ec) { handle_response(name, ec); });
-    }
-    else
+        loopStatus,
+        shuffle,
+        volume,
+        mute,
+        rate
+    };
+    static const std::unordered_map<std::string, StreamProperty> property_map = {
+        {"loopStatus", StreamProperty::loopStatus}, {"shuffle", StreamProperty::shuffle}, {"volume", StreamProperty::volume},
+        {"mute", StreamProperty::mute},             {"rate", StreamProperty::rate},
+    };
+    const auto property_iter = property_map.find(name);
+    if (property_iter == property_map.end())
         throw jsonrpcpp::InvalidParamsException("Property '" + name + "' not supported", request->id());
+
+    switch (property_iter->second)
+    {
+        case StreamProperty::loopStatus:
+        {
+            auto val = value.get<std::string>();
+            LoopStatus loop_status = loop_status_from_string(val);
+            if (loop_status == LoopStatus::kUnknown)
+                throw jsonrpcpp::InvalidParamsException("Value for loopStatus must be one of 'none', 'track', 'playlist'", request->id());
+            stream->setLoopStatus(loop_status, handle_response);
+            break;
+        }
+        case StreamProperty::shuffle:
+            if (!value.is_boolean())
+                throw jsonrpcpp::InvalidParamsException("Value for shuffle must be bool", request->id());
+            stream->setShuffle(value.get<bool>(), handle_response);
+            break;
+        case StreamProperty::volume:
+            if (!value.is_number_integer())
+                throw jsonrpcpp::InvalidParamsException("Value for volume must be an int", request->id());
+            stream->setVolume(value.get<int16_t>(), handle_response);
+            break;
+        case StreamProperty::mute:
+            if (!value.is_boolean())
+                throw jsonrpcpp::InvalidParamsException("Value for mute must be bool", request->id());
+            stream->setMute(value.get<bool>(), handle_response);
+            break;
+        case StreamProperty::rate:
+            if (!value.is_number_float())
+                throw jsonrpcpp::InvalidParamsException("Value for rate must be float", request->id());
+            stream->setRate(value.get<float>(), handle_response);
+            break;
+    }
 }
 
 Request::Description StreamSetPropertyRequest::description() const
@@ -814,7 +876,7 @@ void StreamAddRequest::execute(const jsonrpcpp::request_ptr& request, AuthInfo& 
 
 
     // Notify others: since the list of streams changed, send a complete server update
-    json server = Config::instance().getServerStatus(getStreamManager().toJson());
+    json server = getServerStatusJson(getStreamManager());
     auto notification = std::make_shared<jsonrpcpp::Notification>("Server.OnUpdate", jsonrpcpp::Parameter("server", server));
     auto response = std::make_shared<jsonrpcpp::Response>(*request, result);
     on_response(std::move(response), std::move(notification));
@@ -869,7 +931,7 @@ void StreamRemoveRequest::execute(const jsonrpcpp::request_ptr& request, AuthInf
 
     // Setup response
     // Notify others: since the list of streams changed and multiple clients might be affected, send a complete server update
-    json server = Config::instance().getServerStatus(getStreamManager().toJson());
+    json server = getServerStatusJson(getStreamManager());
     auto notification = std::make_shared<jsonrpcpp::Notification>("Server.OnUpdate", jsonrpcpp::Parameter("server", server));
 
     Json result;
@@ -932,7 +994,7 @@ void ServerGetStatusRequest::execute(const jsonrpcpp::request_ptr& request, Auth
 
     std::ignore = authinfo;
     Json result;
-    result["server"] = Config::instance().getServerStatus(getStreamManager().toJson());
+    result["server"] = getServerStatusJson(getStreamManager());
     auto response = std::make_shared<jsonrpcpp::Response>(*request, result);
     on_response(std::move(response), nullptr);
 }
@@ -965,7 +1027,7 @@ void ServerDeleteClientRequest::execute(const jsonrpcpp::request_ptr& request, A
 
     Config::instance().remove(clientInfo);
 
-    json server = Config::instance().getServerStatus(getStreamManager().toJson());
+    json server = getServerStatusJson(getStreamManager());
     Json result;
     result["server"] = server;
 
@@ -1073,21 +1135,22 @@ void GeneralGetRpcCommands::execute(const jsonrpcpp::request_ptr& request, AuthI
     // Response:     TODO
     // clang-format on
 
-    Json commands = Json::array();
-    for (const auto& req : requests_)
+    Json::array_t commands;
+    commands.reserve(this->commands_.size());
+    for (const auto& command : this->commands_)
     {
         Json jreq;
-        jreq["method"] = req->method();
-        jreq["hasPermission"] = req->hasPermission(authinfo);
+        jreq["method"] = command.method;
+        jreq["hasPermission"] = command.request->hasPermission(authinfo);
         Json jperms;
-        jperms["authentication"] = req->requiresAuthentication();
-        jperms["authorization"] = req->requiresAuthorization();
+        jperms["authentication"] = command.requires_authentication;
+        jperms["authorization"] = command.requires_authorization;
         jreq["requires"] = jperms;
-        jreq["description"] = req->description().toJson();
-        commands.push_back(jreq);
+        jreq["description"] = command.description;
+        commands.push_back(std::move(jreq));
     }
     Json result;
-    result["commands"] = commands;
+    result["commands"] = std::move(commands);
 
     auto response = std::make_shared<jsonrpcpp::Response>(*request, result);
     on_response(std::move(response), nullptr);
@@ -1102,6 +1165,16 @@ Request::Description GeneralGetRpcCommands::description() const
 
 void GeneralGetRpcCommands::setCommands(std::vector<std::shared_ptr<Request>> requests)
 {
-    requests_ = std::move(requests);
-    std::sort(requests_.begin(), requests_.end(), [](const auto& lhs, const auto& rhs) { return lhs->method() < rhs->method(); });
+    std::sort(requests.begin(), requests.end(), [](const auto& lhs, const auto& rhs) { return lhs->method() < rhs->method(); });
+    this->commands_.clear();
+    this->commands_.reserve(requests.size());
+    for (auto& request : requests)
+    {
+        auto method = request->method();
+        auto requires_authentication = request->requiresAuthentication();
+        auto requires_authorization = request->requiresAuthorization();
+        auto description = request->description().toJson();
+        this->commands_.push_back(GeneralGetRpcCommands::CommandInfo{
+            std::move(request), std::move(method), requires_authentication, requires_authorization, std::move(description)});
+    }
 }

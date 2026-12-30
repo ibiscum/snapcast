@@ -66,17 +66,26 @@ void Watchdog::stop()
 
 void Watchdog::trigger()
 {
-    timer_.cancel();
     if (!handler_ || (timeout_ms_ <= std::chrono::milliseconds{0}))
         return;
-    timer_.expires_after(timeout_ms_);
-    timer_.async_wait([this](const boost::system::error_code& ec)
+
+    timer_.cancel();
+    const auto timeout = timeout_ms_;
+    timer_.expires_after(timeout);
+    timer_.async_wait([this, timeout](const boost::system::error_code& ec)
     {
-        if (!ec)
+        if (ec)
         {
-            LOG(INFO).tag(LOG_TAG) << "Timed out: " << std::chrono::duration_cast<std::chrono::seconds>(timeout_ms_).count() << "s\n";
-            if (handler_)
-                handler_(timeout_ms_);
+            if (ec == boost::asio::error::operation_aborted)
+                return;
+            LOG(ERROR).tag(LOG_TAG) << "Watchdog async wait failed: " << ec.message() << "\n";
+            return;
+        }
+
+        LOG(INFO).tag(LOG_TAG) << "Timed out: " << std::chrono::duration_cast<std::chrono::seconds>(timeout).count() << "s\n";
+        if (handler_)
+        {
+            handler_(timeout);
         }
     });
 }

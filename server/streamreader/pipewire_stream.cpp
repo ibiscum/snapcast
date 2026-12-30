@@ -20,6 +20,8 @@
 // prototype/interface header file
 #include "pipewire_stream.hpp"
 
+#if defined(HAS_PIPEWIRE)
+
 // local headers
 #include "common/logging.hpp"
 #include "common/snap_exception.hpp"
@@ -181,51 +183,73 @@ void PipeWireStream::processAudio()
     auto* data = static_cast<uint8_t*>(d->data) + offset;
 
     // Process data in chunks
+    std::vector<std::shared_ptr<msg::PcmChunk>> chunks;
     {
         std::lock_guard<std::mutex> lock(buffer_mutex_);
         temp_buffer_.insert(temp_buffer_.end(), data, data + size);
 
-        // Process complete chunks
-        while (temp_buffer_.size() >= chunk_->payloadSize)
+        const auto available_data = temp_buffer_.size() - temp_buffer_offset_;
+        const size_t chunk_count = available_data / chunk_->payloadSize;
+        chunks.reserve(chunk_count);
+
+        for (size_t idx = 0; idx < chunk_count; ++idx)
         {
-            // Copy data to chunk
-            memcpy(chunk_->payload, temp_buffer_.data(), chunk_->payloadSize);
-            temp_buffer_.erase(temp_buffer_.begin(), temp_buffer_.begin() + chunk_->payloadSize);
+            auto chunk = std::make_shared<msg::PcmChunk>(*chunk_);
+            std::memcpy(chunk->payload, temp_buffer_.data() + temp_buffer_offset_, chunk_->payloadSize);
+            temp_buffer_offset_ += chunk_->payloadSize;
+            chunks.emplace_back(std::move(chunk));
+        }
 
-            // Check for silence
-            if (isSilent(*chunk_))
+        if (temp_buffer_offset_ > 0)
+        {
+            if (temp_buffer_offset_ == temp_buffer_.size())
             {
-                silence_ += chunk_->duration<std::chrono::microseconds>();
-                if (silence_ > idle_threshold_)
-                {
-                    setState(ReaderState::kIdle);
-                }
+                temp_buffer_.clear();
+                temp_buffer_offset_ = 0;
             }
-            else
+            else if (temp_buffer_offset_ > chunk_->payloadSize)
             {
-                silence_ = 0ms;
-                if ((state_ == ReaderState::kIdle) && !send_silence_)
-                    first_ = true;
-                setState(ReaderState::kPlaying);
+                temp_buffer_.erase(temp_buffer_.begin(), temp_buffer_.begin() + static_cast<std::ptrdiff_t>(temp_buffer_offset_));
+                temp_buffer_offset_ = 0;
+            }
+        }
+    }
+
+    for (const auto& chunk : chunks)
+    {
+        // Check for silence
+        if (isSilent(*chunk))
+        {
+            silence_ += chunk->duration<std::chrono::microseconds>();
+            if (silence_ > idle_threshold_)
+            {
+                setState(ReaderState::kIdle);
+            }
+        }
+        else
+        {
+            silence_ = 0ms;
+            if ((state_ == ReaderState::kIdle) && !send_silence_)
+                first_ = true;
+            setState(ReaderState::kPlaying);
+        }
+
+        // Send chunk if playing or sending silence
+        if ((state_ == ReaderState::kPlaying) || ((state_ == ReaderState::kIdle) && send_silence_))
+        {
+            if (first_)
+            {
+                first_ = false;
+                tvEncodedChunk_ = std::chrono::steady_clock::now() - chunk->duration<std::chrono::nanoseconds>();
             }
 
-            // Send chunk if playing or sending silence
-            if ((state_ == ReaderState::kPlaying) || ((state_ == ReaderState::kIdle) && send_silence_))
+            // Post to the strand to ensure thread safety
+            auto me = weak_from_this();
+            boost::asio::post(strand_, [me, chunk]()
             {
-                if (first_)
-                {
-                    first_ = false;
-                    tvEncodedChunk_ = std::chrono::steady_clock::now() - chunk_->duration<std::chrono::nanoseconds>();
-                }
-
-                // Post to the strand to ensure thread safety
-                auto me = weak_from_this();
-                boost::asio::post(strand_, [me, chunk = *chunk_]() mutable
-                {
-                    if (auto self = me.lock())
-                        static_cast<PipeWireStream&>(*self).chunkRead(chunk);
-                });
-            }
+                if (auto self = me.lock())
+                    static_cast<PipeWireStream&>(*self).chunkRead(*chunk);
+            });
         }
     }
 
@@ -425,6 +449,7 @@ void PipeWireStream::initPipeWire()
 
     // Clear temporary buffer
     temp_buffer_.clear();
+    temp_buffer_offset_ = 0;
     temp_buffer_.reserve(chunk_->payloadSize * 2);
 
     LOG(INFO).tag(LOG_TAG) << "PipeWire stream initialized successfully\n";
@@ -466,3 +491,5 @@ void PipeWireStream::uninitPipeWire()
 
 
 } // namespace streamreader
+
+#endif

@@ -23,7 +23,9 @@
 #include "common/logging.hpp"
 
 // standard headers
-#include <set>
+#include <nlohmann/json.hpp>
+#include <string_view>
+#include <unordered_set>
 
 
 static constexpr auto LOG_TAG = "Metadata";
@@ -32,14 +34,15 @@ static constexpr auto LOG_TAG = "Metadata";
 namespace
 {
 template <typename T>
-void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
+void readTag(const json& j, std::string_view tag, std::optional<T>& dest)
 {
     try
     {
-        if (!j.contains(tag))
+        const auto iter = j.find(tag);
+        if (iter == j.end())
             dest = std::nullopt;
         else
-            dest = j[tag].get<T>();
+            dest = iter->get<T>();
     }
     catch (const std::exception& e)
     {
@@ -49,16 +52,11 @@ void readTag(const json& j, const std::string& tag, std::optional<T>& dest)
 }
 
 template <typename T>
-void addTag(json& j, const std::string& tag, const std::optional<T>& source)
+void addTag(json& j, std::string_view tag, const std::optional<T>& source)
 {
     try
     {
-        if (!source.has_value())
-        {
-            if (j.contains(tag))
-                j.erase(tag);
-        }
-        else
+        if (source.has_value())
             j[tag] = source.value();
     }
     catch (const std::exception& e)
@@ -129,48 +127,48 @@ json Metadata::toJson() const
 
 void Metadata::fromJson(const json& j)
 {
-    static std::set<std::string> supported_tags = {"trackId",
-                                                   "duration",
-                                                   "artist",
-                                                   "artistSort",
-                                                   "album",
-                                                   "albumSort",
-                                                   "albumArtist",
-                                                   "albumArtistSort",
-                                                   "name",
-                                                   "date",
-                                                   "originalDate",
-                                                   "performer",
-                                                   "conductor",
-                                                   "work",
-                                                   "grouping",
-                                                   "label",
-                                                   "musicbrainzArtistId",
-                                                   "musicbrainzAlbumId",
-                                                   "musicbrainzAlbumArtistId",
-                                                   "musicbrainzTrackId",
-                                                   "musicbrainzReleaseTrackId",
-                                                   "musicbrainzWorkId",
-                                                   "lyrics",
-                                                   "bpm",
-                                                   "autoRating",
-                                                   "comment",
-                                                   "composer",
-                                                   "contentCreated",
-                                                   "discNumber",
-                                                   "firstUsed",
-                                                   "genre",
-                                                   "lastUsed",
-                                                   "lyricist",
-                                                   "title",
-                                                   "trackNumber",
-                                                   "url",
-                                                   "artUrl",
-                                                   "artData",
-                                                   "useCount",
-                                                   "userRating",
-                                                   "spotifyArtistId",
-                                                   "spotifyTrackId"};
+    static const std::unordered_set<std::string_view> supported_tags = {"trackId",
+                                                                         "duration",
+                                                                         "artist",
+                                                                         "artistSort",
+                                                                         "album",
+                                                                         "albumSort",
+                                                                         "albumArtist",
+                                                                         "albumArtistSort",
+                                                                         "name",
+                                                                         "date",
+                                                                         "originalDate",
+                                                                         "performer",
+                                                                         "conductor",
+                                                                         "work",
+                                                                         "grouping",
+                                                                         "label",
+                                                                         "musicbrainzArtistId",
+                                                                         "musicbrainzAlbumId",
+                                                                         "musicbrainzAlbumArtistId",
+                                                                         "musicbrainzTrackId",
+                                                                         "musicbrainzReleaseTrackId",
+                                                                         "musicbrainzWorkId",
+                                                                         "lyrics",
+                                                                         "bpm",
+                                                                         "autoRating",
+                                                                         "comment",
+                                                                         "composer",
+                                                                         "contentCreated",
+                                                                         "discNumber",
+                                                                         "firstUsed",
+                                                                         "genre",
+                                                                         "lastUsed",
+                                                                         "lyricist",
+                                                                         "title",
+                                                                         "trackNumber",
+                                                                         "url",
+                                                                         "artUrl",
+                                                                         "artData",
+                                                                         "useCount",
+                                                                         "userRating",
+                                                                         "spotifyArtistId",
+                                                                         "spotifyTrackId"};
     for (const auto& element : j.items())
     {
         if (supported_tags.find(element.key()) == supported_tags.end())
@@ -217,9 +215,11 @@ void Metadata::fromJson(const json& j)
     art_data = std::nullopt;
     try
     {
-        if (j.contains("artData") && j["artData"].contains("data") && j["artData"].contains("extension"))
+        const auto art_it = j.find("artData");
+        if ((art_it != j.end()) && art_it->contains("data") && art_it->contains("extension"))
         {
-            art_data = ArtData{j["artData"]["data"].get<std::string>(), j["artData"]["extension"].get<std::string>()};
+            const auto& art = *art_it;
+            art_data = ArtData{art["data"].get<std::string>(), art["extension"].get<std::string>()};
         }
     }
     catch (const std::exception& e)
@@ -234,8 +234,19 @@ void Metadata::fromJson(const json& j)
 }
 
 
-bool Metadata::operator==(const Metadata& other) const
+bool Metadata::operator==(const Metadata& other) const noexcept
 {
-    // expensive, but not called often and less typing
-    return (toJson() == other.toJson());
+    return (duration == other.duration) && (artist == other.artist) && (artist_sort == other.artist_sort) && (album == other.album) &&
+           (album_sort == other.album_sort) && (album_artist == other.album_artist) && (album_artist_sort == other.album_artist_sort) &&
+           (name == other.name) && (date == other.date) && (original_date == other.original_date) && (performer == other.performer) &&
+           (conductor == other.conductor) && (work == other.work) && (grouping == other.grouping) && (label == other.label) &&
+           (musicbrainz_artist_id == other.musicbrainz_artist_id) && (musicbrainz_album_id == other.musicbrainz_album_id) &&
+           (musicbrainz_album_artist_id == other.musicbrainz_album_artist_id) && (musicbrainz_track_id == other.musicbrainz_track_id) &&
+           (musicbrainz_release_track_id == other.musicbrainz_release_track_id) && (musicbrainz_work_id == other.musicbrainz_work_id) &&
+           (track_id == other.track_id) && (art_url == other.art_url) && (art_data == other.art_data) && (lyrics == other.lyrics) && (bpm == other.bpm) &&
+           (auto_rating == other.auto_rating) && (comment == other.comment) && (composer == other.composer) &&
+           (content_created == other.content_created) && (disc_number == other.disc_number) && (first_used == other.first_used) &&
+           (genre == other.genre) && (last_used == other.last_used) && (lyricist == other.lyricist) && (title == other.title) &&
+           (track_number == other.track_number) && (url == other.url) && (use_count == other.use_count) && (user_rating == other.user_rating) &&
+           (spotify_artist_id == other.spotify_artist_id) && (spotify_track_id == other.spotify_track_id);
 }

@@ -24,7 +24,10 @@
 #include "pcm_stream.hpp"
 
 // standard headers
+#include <chrono>
+#include <mutex>
 #include <memory>
+#include <vector>
 
 namespace streamreader
 {
@@ -44,6 +47,10 @@ public:
     /// c'tor. Encoded PCM data is passed to the PcmStream::Listener
     MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::shared_ptr<PcmStream>>& streams, boost::asio::io_context& ioc,
                const ServerSettings& server_settings, const StreamUri& uri, PcmStream::Source source);
+    MetaStream(const MetaStream&) = delete;
+    MetaStream& operator=(const MetaStream&) = delete;
+    MetaStream(MetaStream&&) = delete;
+    MetaStream& operator=(MetaStream&&) = delete;
     /// d'tor
     ~MetaStream() override;
 
@@ -77,7 +84,7 @@ protected:
 
 private:
     std::vector<std::shared_ptr<PcmStream>> streams_;
-    std::recursive_mutex active_mutex_;
+    std::mutex active_mutex_;
     std::shared_ptr<PcmStream> active_stream_;
     std::unique_ptr<Resampler> resampler_;
     bool first_read_{false};

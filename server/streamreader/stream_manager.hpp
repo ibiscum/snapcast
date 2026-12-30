@@ -43,6 +43,10 @@ class StreamManager
 public:
     /// C'tor
     StreamManager(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, ServerSettings settings);
+    StreamManager(const StreamManager&) = delete;
+    StreamManager& operator=(const StreamManager&) = delete;
+    StreamManager(StreamManager&&) = delete;
+    StreamManager& operator=(StreamManager&&) = delete;
 
     /// Construct and add a stream from @p uri, added from @p source
     /// @return the created stream
@@ -59,13 +63,13 @@ public:
     void stop();
 
     /// @return list of all available streams
-    const std::vector<PcmStreamPtr>& getStreams() const;
+    [[nodiscard]] const std::vector<PcmStreamPtr>& getStreams() const;
     /// @return default stream for groups that don't have a stream source configured
-    const PcmStreamPtr getDefaultStream() const;
+    [[nodiscard]] PcmStreamPtr getDefaultStream() const;
     /// @return stream by id (id is an alias for name)
-    const PcmStreamPtr getStream(const std::string& id) const;
+    [[nodiscard]] PcmStreamPtr getStream(const std::string& id) const;
     /// @return all streams with details as json
-    json toJson() const;
+    [[nodiscard]] json toJson() const;
 
 private:
     std::vector<PcmStreamPtr> streams_;

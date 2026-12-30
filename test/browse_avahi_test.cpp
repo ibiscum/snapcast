@@ -21,14 +21,20 @@
 // local headers
 #include "client/browseZeroConf/browse_avahi.hpp"
 #include "common/snap_exception.hpp"
+#include "server/publishZeroConf/publish_avahi.hpp"
 
 // 3rd party headers
+#include <avahi-common/error.h>
 #include <catch2/catch_test_macros.hpp>
 #include "throw_expectation.hpp"
 
 // standard headers
+#include <boost/asio/io_context.hpp>
+#include <chrono>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <set>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -40,6 +46,10 @@ static_assert(!std::is_copy_constructible_v<BrowseAvahi>);
 static_assert(!std::is_copy_assignable_v<BrowseAvahi>);
 static_assert(!std::is_move_constructible_v<BrowseAvahi>);
 static_assert(!std::is_move_assignable_v<BrowseAvahi>);
+static_assert(!std::is_copy_constructible_v<PublishAvahi>);
+static_assert(!std::is_copy_assignable_v<PublishAvahi>);
+static_assert(!std::is_move_constructible_v<PublishAvahi>);
+static_assert(!std::is_move_assignable_v<PublishAvahi>);
 
 struct AvahiSimplePoll
 {
@@ -63,6 +73,13 @@ struct AvahiServiceResolver
     AvahiClient* client{nullptr};
 };
 
+struct AvahiEntryGroup
+{
+    AvahiClient* client{nullptr};
+    AvahiEntryGroupCallback callback{nullptr};
+    void* userdata{nullptr};
+};
+
 namespace avahi_mock
 {
 
@@ -72,7 +89,8 @@ enum class Scenario : uint8_t
     resolver_found,
     resolver_failure,
     browser_failure,
-    client_failure
+    client_failure,
+    publish_running
 };
 
 struct State
@@ -82,11 +100,16 @@ struct State
     bool fail_simple_poll_new{false};
     bool fail_client_new{false};
     bool fail_browser_new{false};
+    bool fail_entry_group_new{false};
     int client_new_error{17};
     int poll_iterate_return{0};
+    bool add_service_collision_once{false};
+    bool add_service_collision_reported{false};
+    bool publish_running_event_fired{false};
 
     AvahiClient* client{nullptr};
     AvahiServiceBrowser* browser{nullptr};
+    AvahiEntryGroup* group{nullptr};
     AvahiSimplePoll* poll{nullptr};
     AvahiClientCallback client_callback{nullptr};
     void* client_userdata{nullptr};
@@ -111,6 +134,17 @@ struct State
     int poll_free_calls{0};
     int string_list_to_string_calls{0};
     int service_cookie_calls{0};
+    int entry_group_new_calls{0};
+    int entry_group_add_service_calls{0};
+    int entry_group_commit_calls{0};
+    int entry_group_reset_calls{0};
+    int alternative_service_name_calls{0};
+    int strdup_calls{0};
+    int duplicate_free_calls{0};
+    int simple_poll_new_calls{0};
+    int client_new_calls{0};
+    std::set<void*> freed_ptrs{};
+    vector<string> add_service_names{};
 };
 
 State& state()
@@ -131,6 +165,7 @@ extern "C" {
 
 AvahiSimplePoll* avahi_simple_poll_new(void)
 {
+    ++avahi_mock::state().simple_poll_new_calls;
     if (avahi_mock::state().fail_simple_poll_new)
         return nullptr;
     auto* poll = new AvahiSimplePoll();
@@ -177,6 +212,13 @@ int avahi_simple_poll_iterate(AvahiSimplePoll* s, int timeout)
                 if (mock.client_callback != nullptr && mock.client != nullptr)
                     mock.client_callback(mock.client, AVAHI_CLIENT_FAILURE, mock.client_userdata);
                 break;
+            case avahi_mock::Scenario::publish_running:
+                if (!mock.publish_running_event_fired && mock.client_callback != nullptr && mock.client != nullptr)
+                {
+                    mock.client_callback(mock.client, AVAHI_CLIENT_S_RUNNING, mock.client_userdata);
+                    mock.publish_running_event_fired = true;
+                }
+                break;
             case avahi_mock::Scenario::none:
                 break;
         }
@@ -195,6 +237,7 @@ void avahi_simple_poll_quit(AvahiSimplePoll* s)
 
 AvahiClient* avahi_client_new(const AvahiPoll*, AvahiClientFlags, AvahiClientCallback callback, void* userdata, int* error)
 {
+    ++avahi_mock::state().client_new_calls;
     if (avahi_mock::state().fail_client_new)
     {
         if (error != nullptr)
@@ -315,8 +358,88 @@ uint32_t avahi_string_list_get_service_cookie(AvahiStringList*)
     return 0;
 }
 
+AvahiEntryGroup* avahi_entry_group_new(AvahiClient* c, AvahiEntryGroupCallback callback, void* userdata)
+{
+    auto& mock = avahi_mock::state();
+    ++mock.entry_group_new_calls;
+    if (mock.fail_entry_group_new)
+        return nullptr;
+
+    auto* group = new AvahiEntryGroup();
+    group->client = c;
+    group->callback = callback;
+    group->userdata = userdata;
+    mock.group = group;
+    return group;
+}
+
+AvahiClient* avahi_entry_group_get_client(AvahiEntryGroup* g)
+{
+    return (g != nullptr) ? g->client : nullptr;
+}
+
+int avahi_entry_group_is_empty(AvahiEntryGroup*)
+{
+    return 1;
+}
+
+int avahi_entry_group_add_service(AvahiEntryGroup*, AvahiIfIndex, AvahiProtocol, AvahiPublishFlags, const char* name, const char*, const char*, const char*,
+                                  uint16_t, ...)
+{
+    auto& mock = avahi_mock::state();
+    ++mock.entry_group_add_service_calls;
+    mock.add_service_names.emplace_back(name);
+    if (mock.add_service_collision_once && !mock.add_service_collision_reported)
+    {
+        mock.add_service_collision_reported = true;
+        return AVAHI_ERR_COLLISION;
+    }
+
+    return 0;
+}
+
+int avahi_entry_group_commit(AvahiEntryGroup*)
+{
+    ++avahi_mock::state().entry_group_commit_calls;
+    return 0;
+}
+
+int avahi_entry_group_reset(AvahiEntryGroup*)
+{
+    ++avahi_mock::state().entry_group_reset_calls;
+    return 0;
+}
+
+char* avahi_alternative_service_name(const char* name)
+{
+    ++avahi_mock::state().alternative_service_name_calls;
+    const auto value = string(name) + " (2)";
+    auto* out = static_cast<char*>(malloc(value.size() + 1));
+    memcpy(out, value.c_str(), value.size() + 1);
+    return out;
+}
+
+char* avahi_strdup(const char* str)
+{
+    ++avahi_mock::state().strdup_calls;
+    const auto len = strlen(str);
+    auto* out = static_cast<char*>(malloc(len + 1));
+    memcpy(out, str, len + 1);
+    return out;
+}
+
 void avahi_free(void* p)
 {
+    if (p == nullptr)
+        return;
+
+    auto& mock = avahi_mock::state();
+    if (mock.freed_ptrs.find(p) != mock.freed_ptrs.end())
+    {
+        ++mock.duplicate_free_calls;
+        return;
+    }
+    mock.freed_ptrs.insert(p);
     free(p);
 }
 
@@ -546,6 +669,108 @@ TEST_CASE("BrowseAvahi caps poll iteration timeout to remaining budget")
 
     CHECK(mock.iterate_calls == 1);
     CHECK(mock.iterate_timeouts == vector<int>{50});
+}
+
+
+TEST_CASE("PublishAvahi returns early when simple poll creation fails")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.fail_simple_poll_new = true;
+
+    boost::asio::io_context ioc;
+    PublishAvahi publisher("Snapcast", ioc);
+    publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+
+    CHECK(mock.client == nullptr);
+    CHECK(mock.poll == nullptr);
+    CHECK(mock.iterate_calls == 0);
+    CHECK(mock.poll_free_calls == 0);
+}
+
+
+TEST_CASE("PublishAvahi releases poll when client creation fails")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.fail_client_new = true;
+
+    boost::asio::io_context ioc;
+    PublishAvahi publisher("Snapcast", ioc);
+    publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+
+    CHECK(mock.client == nullptr);
+    CHECK(mock.poll_free_calls == 1);
+    CHECK(mock.iterate_calls == 0);
+}
+
+
+TEST_CASE("PublishAvahi retries local name collision with alternative service name")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.scenario = avahi_mock::Scenario::publish_running;
+    mock.add_service_collision_once = true;
+
+    boost::asio::io_context ioc;
+    PublishAvahi publisher("Snapcast", ioc);
+    publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+    ioc.run_for(std::chrono::milliseconds(130));
+
+    CHECK(mock.iterate_calls == 1);
+    CHECK(mock.entry_group_new_calls == 1);
+    CHECK(mock.entry_group_add_service_calls == 2);
+    CHECK(mock.alternative_service_name_calls == 1);
+    CHECK(mock.entry_group_reset_calls == 1);
+    CHECK(mock.entry_group_commit_calls == 1);
+    REQUIRE(mock.add_service_names.size() == 2);
+    CHECK(mock.add_service_names[0] == "Snapcast");
+    CHECK(mock.add_service_names[1] == "Snapcast (2)");
+}
+
+
+TEST_CASE("PublishAvahi keeps per-instance name ownership")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+
+    {
+        boost::asio::io_context ioc_1;
+        boost::asio::io_context ioc_2;
+        PublishAvahi first("Snapcast-1", ioc_1);
+        PublishAvahi second("Snapcast-2", ioc_2);
+    }
+
+    CHECK(mock.strdup_calls == 2);
+    CHECK(mock.duplicate_free_calls == 0);
+}
+
+
+TEST_CASE("PublishAvahi resets old Avahi state before re-publish")
+{
+    avahi_mock::reset();
+    auto& mock = avahi_mock::state();
+    mock.scenario = avahi_mock::Scenario::publish_running;
+
+    boost::asio::io_context ioc;
+    PublishAvahi publisher("Snapcast", ioc);
+    publisher.publish({mDNSService("_snapcast._tcp", 1704)});
+    ioc.run_for(std::chrono::milliseconds(130));
+
+    CHECK(mock.simple_poll_new_calls == 1);
+    CHECK(mock.client_new_calls == 1);
+    CHECK(mock.client_free_calls == 0);
+    CHECK(mock.poll_free_calls == 0);
+
+    mock.event_fired = false;
+    mock.publish_running_event_fired = false;
+    publisher.publish({mDNSService("_snapcast-jsonrpc._tcp", 1705)});
+    ioc.run_for(std::chrono::milliseconds(130));
+
+    CHECK(mock.simple_poll_new_calls == 2);
+    CHECK(mock.client_new_calls == 2);
+    CHECK(mock.client_free_calls == 1);
+    CHECK(mock.poll_free_calls == 1);
 }
 
 #endif

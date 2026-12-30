@@ -27,7 +27,7 @@
 #include <boost/asio/steady_timer.hpp>
 
 // standard headers
-#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -48,14 +48,16 @@ public:
     /// c'tor. Encoded PCM data is passed to the PipeListener
     TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
               PcmStream::Source source);
+    TcpStream(const TcpStream&) = delete;
+    TcpStream& operator=(const TcpStream&) = delete;
+    TcpStream(TcpStream&&) = delete;
+    TcpStream& operator=(TcpStream&&) = delete;
 
 private:
     void connect() override;
     void disconnect() override;
     std::unique_ptr<tcp::acceptor> acceptor_;
     tcp::endpoint endpoint_;
-    std::string host_;
-    size_t port_{0};
     bool is_server_{false};
     boost::asio::steady_timer reconnect_timer_;
 };

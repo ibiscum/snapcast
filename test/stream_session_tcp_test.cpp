@@ -22,6 +22,7 @@
 
 // 3rd party headers
 #include <boost/asio/ip/address_v4.hpp>
+#include <boost/asio/write.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 // standard headers

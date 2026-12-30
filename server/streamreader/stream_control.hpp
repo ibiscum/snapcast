@@ -24,26 +24,16 @@
 
 // 3rd party headers
 #include <boost/asio/any_io_executor.hpp>
-#include <boost/asio/posix/stream_descriptor.hpp>
-#include <boost/asio/streambuf.hpp>
-#if BOOST_VERSION >= 108800
-#include <boost/process/v1/child.hpp>
-#include <boost/process/v1/io.hpp>
-#include <boost/process/v1/start_dir.hpp>
-#include <boost/process/v1/system.hpp>
-#else
-#include <boost/process.hpp>
-#endif
+#include <boost/asio/steady_timer.hpp>
 
 // standard headers
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
 
-
-namespace bp = boost::process;
 
 using json = nlohmann::json;
 
@@ -71,6 +61,10 @@ public:
     explicit StreamControl(const boost::asio::any_io_executor& executor);
     /// d'tor
     virtual ~StreamControl() = default;
+    StreamControl(const StreamControl&) = delete;
+    StreamControl& operator=(const StreamControl&) = delete;
+    StreamControl(StreamControl&&) = delete;
+    StreamControl& operator=(StreamControl&&) = delete;
 
     /// Start the stream control, calls abstract "doStart"
     void start(const std::string& stream_id, const ServerSettings& server_setttings, OnNotification&& notification_handler, OnRequest&& request_handler,
@@ -89,16 +83,34 @@ protected:
     void onReceive(const std::string& json);
     /// a @p message log request has been received from the plugin
     void onLog(std::string message);
+    /// timeout for pending request callbacks
+    virtual std::chrono::milliseconds requestTimeout() const;
 
     /// asio executor
     boost::asio::any_io_executor executor_;
 
 private:
+    struct PendingRequest
+    {
+        PendingRequest(const boost::asio::any_io_executor& executor, OnResponse&& cb)
+            : callback(std::move(cb)), timeout_timer(executor)
+        {
+        }
+
+        PendingRequest(const PendingRequest&) = delete;
+        PendingRequest& operator=(const PendingRequest&) = delete;
+        PendingRequest(PendingRequest&&) = default;
+        PendingRequest& operator=(PendingRequest&&) = default;
+
+        OnResponse callback;
+        boost::asio::steady_timer timeout_timer;
+    };
+
     OnRequest request_handler_;
     OnNotification notification_handler_;
     OnLog log_handler_;
 
-    std::map<jsonrpcpp::Id, OnResponse> request_callbacks_;
+    std::map<jsonrpcpp::Id, PendingRequest> request_callbacks_;
 };
 
 
@@ -111,8 +123,14 @@ public:
     ScriptStreamControl(const boost::asio::any_io_executor& executor, const std::filesystem::path& plugin_dir, std::string script, std::string params);
     /// d'tor
     ~ScriptStreamControl() override;
+    ScriptStreamControl(const ScriptStreamControl&) = delete;
+    ScriptStreamControl& operator=(const ScriptStreamControl&) = delete;
+    ScriptStreamControl(ScriptStreamControl&&) = delete;
+    ScriptStreamControl& operator=(ScriptStreamControl&&) = delete;
 
 private:
+    struct Impl;
+
     /// Send a message to stdin of the process
     void doCommand(const jsonrpcpp::Request& request) override;
     void doStart(const std::string& stream_id, const ServerSettings& server_setttings) override;
@@ -120,18 +138,7 @@ private:
     void stderrReadLine();
     void stdoutReadLine();
 
-    bp::child process_;
-    bp::pipe pipe_stdout_;
-    bp::pipe pipe_stderr_;
-    std::unique_ptr<boost::asio::posix::stream_descriptor> stream_stdout_;
-    std::unique_ptr<boost::asio::posix::stream_descriptor> stream_stderr_;
-    boost::asio::streambuf streambuf_stdout_;
-    boost::asio::streambuf streambuf_stderr_;
-
-    std::string script_;
-    std::string params_;
-    bp::opstream in_;
-    std::shared_ptr<void> lifetime_{std::make_shared<int>(0)};
+    std::unique_ptr<Impl> impl_;
 };
 
 } // namespace streamreader

@@ -381,7 +381,9 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DBUILD_WITH_OPUS=OFF \
     -DBUILD_WITH_SOXR=ON \
     -DBUILD_CLIENT=ON
-cmake --build build -j1
+cmake --build build --clean-first --target snapclient -j2
+cmake --build build --clean-first --target snapserver -j2
+cmake --build build --clean-first -j2
 ```
 
 `libsoxr-dev` is auto-detected by CMake and enables the soxr resampler, which the

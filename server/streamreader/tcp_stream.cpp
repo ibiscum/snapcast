@@ -28,6 +28,7 @@
 
 // standard headers
 #include <cstdint>
+#include <limits>
 #include <memory>
 
 
@@ -43,8 +44,11 @@ TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     : AsioStream<tcp::socket>(pcmListener, ioc, server_settings, uri, source), reconnect_timer_(strand_)
 {
     static constexpr uint16_t DEFAULT_PORT = 4953;
-    host_ = uri_.host;
-    port_ = uri_.port.value_or(DEFAULT_PORT);
+    const auto host = uri_.host;
+    const auto uri_port = uri_.port.value_or(DEFAULT_PORT);
+    if (uri_port > std::numeric_limits<uint16_t>::max())
+        throw SnapException("TCP port out of range: " + cpt::to_string(uri_port));
+    auto port = static_cast<uint16_t>(uri_port);
 
     auto mode = uri_.getQuery("mode", "server");
     if (mode == "server")
@@ -54,15 +58,18 @@ TcpStream::TcpStream(PcmStream::Listener* pcmListener, boost::asio::io_context& 
     else
         throw SnapException("mode must be 'client' or 'server'");
 
-    port_ = cpt::stoi(uri_.getQuery("port", cpt::to_string(port_)), port_);
+    const int query_port = cpt::stoi(uri_.getQuery("port", cpt::to_string(port)), static_cast<int>(port));
+    if (query_port < 0 || query_port > std::numeric_limits<uint16_t>::max())
+        throw SnapException("TCP port out of range: " + cpt::to_string(query_port));
+    port = static_cast<uint16_t>(query_port);
 
     boost::system::error_code ec;
-    auto address = boost::asio::ip::make_address(host_, ec);
+    auto address = boost::asio::ip::make_address(host, ec);
     if (ec)
-        throw SnapException("Invalid host address '" + host_ + "': " + ec.message());
-    endpoint_ = tcp::endpoint(address, static_cast<unsigned short>(port_));
+        throw SnapException("Invalid host address '" + host + "': " + ec.message());
+    endpoint_ = tcp::endpoint(address, port);
 
-    LOG(INFO).tag(LOG_TAG) << "TcpStream host: " << host_ << ", port: " << port_ << ", is server: " << is_server_ << "\n";
+    LOG(INFO).tag(LOG_TAG) << "TcpStream host: " << host << ", port: " << port << ", is server: " << is_server_ << "\n";
     if (is_server_)
         acceptor_ = make_unique<tcp::acceptor>(strand_, endpoint_);
 }
@@ -75,7 +82,7 @@ void TcpStream::connect()
 
     if (is_server_)
     {
-        acceptor_->async_accept([this, self = shared_from_this()](boost::system::error_code ec, tcp::socket socket)
+        acceptor_->async_accept([this, self = shared_from_this()](const boost::system::error_code& ec, tcp::socket socket)
         {
             if (!active_)
                 return;
@@ -123,7 +130,11 @@ void TcpStream::disconnect()
 {
     reconnect_timer_.cancel();
     if (acceptor_)
+    {
         acceptor_->cancel();
+        boost::system::error_code ec;
+        acceptor_->close(ec);
+    }
     AsioStream<tcp::socket>::disconnect();
 }
 

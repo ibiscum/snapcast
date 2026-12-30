@@ -137,7 +137,8 @@ if(AVAHI_FOUND)
     APPEND
     TEST_SOURCES
     ${CMAKE_SOURCE_DIR}/client/browseZeroConf/browse_avahi.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/browse_avahi_test.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/browse_avahi_test.cpp
+    ${CMAKE_SOURCE_DIR}/server/publishZeroConf/publish_avahi.cpp)
   include_directories(${AVAHI_INCLUDE_DIRS})
 endif()
 

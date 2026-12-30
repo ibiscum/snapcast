@@ -27,8 +27,10 @@
 #include "common/utils/file_utils.hpp"
 
 // standard headers
+#include <cerrno>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <limits>
 #include <stdexcept>
@@ -60,6 +62,17 @@ size_t parseWatchdogTimeoutSec(const std::string& value)
     if (parsedChars != value.size() || timeout > std::numeric_limits<size_t>::max())
         throw SnapException("Invalid wd_timeout value: \"" + value + "\"");
     return static_cast<size_t>(timeout);
+}
+
+void interruptProcess(bp::child& process)
+{
+    if (!process.running())
+        return;
+
+    if (::kill(process.native_handle(), SIGINT) != 0)
+    {
+        LOG(WARNING).tag(LOG_TAG) << "Failed to send SIGINT to process: " << std::strerror(errno) << "\n";
+    }
 }
 
 } // namespace
@@ -103,7 +116,9 @@ std::string ProcessStream::findExe(const std::string& filename) const
     /// check in the same path as this binary
     std::array<char, PATH_MAX> buff;
     std::array<char, 32> szTmp;
-    sprintf(szTmp.data(), "/proc/%d/exe", getpid());
+    const int written = std::snprintf(szTmp.data(), szTmp.size(), "/proc/%d/exe", getpid());
+    if (written <= 0 || static_cast<size_t>(written) >= szTmp.size())
+        return "";
     ssize_t len = readlink(szTmp.data(), buff.data(), buff.size() - 1);
     if (len != -1)
     {
@@ -120,10 +135,11 @@ void ProcessStream::initExeAndPath(const std::string& filename)
 {
     path_ = "";
     exe_ = findExe(filename);
-    if (exe_.find('/') != string::npos)
+    const auto separator = exe_.find_last_of('/');
+    if (separator != string::npos)
     {
-        path_ = exe_.substr(0, exe_.find_last_of('/') + 1);
-        exe_ = exe_.substr(exe_.find_last_of('/') + 1);
+        path_ = exe_.substr(0, separator + 1);
+        exe_ = exe_.substr(separator + 1);
     }
 
     if (!utils::file::exists(path_ + exe_))
@@ -162,7 +178,10 @@ void ProcessStream::connect()
     pipe_stderr_ = bp::pipe();
     // stdout pipe should not block
     int flags = fcntl(pipe_stdout_.native_source(), F_GETFL, 0);
-    fcntl(pipe_stdout_.native_source(), F_SETFL, flags | O_NONBLOCK);
+    if (flags == -1)
+        throw SnapException(std::string("Failed to read process stdout pipe flags: ") + std::strerror(errno));
+    if (fcntl(pipe_stdout_.native_source(), F_SETFL, flags | O_NONBLOCK) == -1)
+        throw SnapException(std::string("Failed to set process stdout pipe non-blocking: ") + std::strerror(errno));
 
     process_ = bp::child(path_ + exe_, bp::args(args_), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::start_dir = path_);
     stream_ = make_unique<stream_descriptor>(strand_, pipe_stdout_.native_source());
@@ -195,8 +214,7 @@ void ProcessStream::disconnect()
         stream_stderr_->close(ec);
     }
 
-    if (process_.running())
-        ::kill(process_.native_handle(), SIGINT);
+    interruptProcess(process_);
     AsioStream<stream_descriptor>::disconnect();
 }
 
@@ -212,9 +230,9 @@ void ProcessStream::onStderrMsg(const std::string& line)
 
 void ProcessStream::stderrReadLine()
 {
-    const std::string delimiter = "\n";
+    static constexpr char delimiter = '\n';
     boost::asio::async_read_until(*stream_stderr_, streambuf_stderr_, delimiter,
-                                  [this, self = shared_from_this(), delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
+                                  [this, self = shared_from_this()](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
         if (ec)
         {
@@ -231,7 +249,8 @@ void ProcessStream::stderrReadLine()
             watchdog_->trigger();
 
         // Extract up to the first delimiter.
-        std::string line{buffers_begin(streambuf_stderr_.data()), buffers_begin(streambuf_stderr_.data()) + bytes_transferred - delimiter.length()};
+        const auto begin = buffers_begin(streambuf_stderr_.data());
+        std::string line{begin, begin + bytes_transferred - 1};
         if (!line.empty())
         {
             if (line.back() == '\r')
@@ -247,8 +266,7 @@ void ProcessStream::stderrReadLine()
 void ProcessStream::onTimeout(std::chrono::milliseconds ms)
 {
     LOG(ERROR).tag(LOG_TAG) << "Watchdog timeout: " << ms.count() / 1000 << "s\n";
-    if (process_.running())
-        ::kill(process_.native_handle(), SIGINT);
+    interruptProcess(process_);
 }
 
 } // namespace streamreader

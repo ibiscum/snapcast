@@ -31,9 +31,6 @@
 namespace streamreader
 {
 
-class Watchdog;
-
-
 /// Watchdog
 class Watchdog
 {
@@ -44,7 +41,11 @@ public:
     /// c'tor
     explicit Watchdog(const boost::asio::any_io_executor& executor);
     /// d'tor
-    virtual ~Watchdog();
+    ~Watchdog();
+    Watchdog(const Watchdog&) = delete;
+    Watchdog& operator=(const Watchdog&) = delete;
+    Watchdog(Watchdog&&) = delete;
+    Watchdog& operator=(Watchdog&&) = delete;
 
     /// start the watchdog, call @p handler on @p timeout
     void start(const std::chrono::milliseconds& timeout, TimeoutHandler&& handler);

@@ -82,3 +82,14 @@ TEST_CASE("TcpStream tolerates invalid query port by keeping parsed endpoint por
 
     REQUIRE_NOTHROW(std::make_shared<streamreader::TcpStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config));
 }
+
+TEST_CASE("TcpStream rejects out-of-range query port")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("tcp://127.0.0.1?name=test&codec=pcm&sampleformat=48000:16:2&mode=client&port=70000");
+
+    SNAPCAST_CHECK_THROWS_AS(
+        std::make_shared<streamreader::TcpStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config), SnapException);
+}

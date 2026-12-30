@@ -195,6 +195,8 @@ public:
 
     /// Add a pcm listener
     void addListener(PcmStream::Listener* pcmListener);
+    /// Remove a pcm listener
+    void removeListener(PcmStream::Listener* pcmListener);
 
 protected:
     /// Stream is active (started?
