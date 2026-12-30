@@ -37,6 +37,55 @@ static constexpr auto LOG_TAG = "FlacDecoder";
 namespace decoder
 {
 
+namespace
+{
+
+const char* initStatusToString(FLAC__StreamDecoderInitStatus status)
+{
+    switch (status)
+    {
+        case FLAC__STREAM_DECODER_INIT_STATUS_OK:
+            return "OK";
+        case FLAC__STREAM_DECODER_INIT_STATUS_UNSUPPORTED_CONTAINER:
+            return "UNSUPPORTED_CONTAINER";
+        case FLAC__STREAM_DECODER_INIT_STATUS_INVALID_CALLBACKS:
+            return "INVALID_CALLBACKS";
+        case FLAC__STREAM_DECODER_INIT_STATUS_MEMORY_ALLOCATION_ERROR:
+            return "MEMORY_ALLOCATION_ERROR";
+        case FLAC__STREAM_DECODER_INIT_STATUS_ERROR_OPENING_FILE:
+            return "ERROR_OPENING_FILE";
+        case FLAC__STREAM_DECODER_INIT_STATUS_ALREADY_INITIALIZED:
+            return "ALREADY_INITIALIZED";
+    }
+
+    return "UNKNOWN_INIT_STATUS";
+}
+
+const char* errorStatusToString(FLAC__StreamDecoderErrorStatus status)
+{
+    switch (status)
+    {
+        case FLAC__STREAM_DECODER_ERROR_STATUS_LOST_SYNC:
+            return "LOST_SYNC";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_BAD_HEADER:
+            return "BAD_HEADER";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_FRAME_CRC_MISMATCH:
+            return "FRAME_CRC_MISMATCH";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_UNPARSEABLE_STREAM:
+            return "UNPARSEABLE_STREAM";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_BAD_METADATA:
+            return "BAD_METADATA";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_OUT_OF_BOUNDS:
+            return "OUT_OF_BOUNDS";
+        case FLAC__STREAM_DECODER_ERROR_STATUS_MISSING_FRAME:
+            return "MISSING_FRAME";
+    }
+
+    return "UNKNOWN_ERROR_STATUS";
+}
+
+} // namespace
+
 namespace callback
 {
 // NOLINTBEGIN
@@ -108,7 +157,7 @@ bool FlacDecoder::decode(msg::PcmChunk* chunk)
 
         if (lastError_)
         {
-            LOG(ERROR).tag(LOG_TAG) << "FLAC decode error: " << FLAC__StreamDecoderErrorStatusString[*lastError_] << "\n";
+            LOG(ERROR).tag(LOG_TAG) << "FLAC decode error: " << errorStatusToString(*lastError_) << "\n";
             lastError_.reset();
             pcmChunk_ = nullptr;
             flacInput_ = nullptr;
@@ -164,7 +213,7 @@ SampleFormat FlacDecoder::setHeader(msg::CodecHeader* chunk)
     {
         FLAC__stream_decoder_delete(decoder_);
         decoder_ = nullptr;
-        throw SnapException("ERROR: initializing decoder: " + string(FLAC__StreamDecoderInitStatusString[init_status]));
+        throw SnapException("ERROR: initializing decoder: " + string(initStatusToString(init_status)));
     }
 
     if (!FLAC__stream_decoder_process_until_end_of_metadata(decoder_))
@@ -289,7 +338,7 @@ void FlacDecoder::metadataCallback(const FLAC__StreamMetadata* metadata)
 
 void FlacDecoder::errorCallback(FLAC__StreamDecoderErrorStatus status)
 {
-    LOG(ERROR).tag(LOG_TAG) << "Got error callback: " << FLAC__StreamDecoderErrorStatusString[status] << "\n";
+    LOG(ERROR).tag(LOG_TAG) << "Got error callback: " << errorStatusToString(status) << "\n";
     lastError_ = status;
 }
 

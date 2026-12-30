@@ -95,22 +95,6 @@ void reset()
 
 extern "C" {
 
-const char* const FLAC__StreamDecoderInitStatusString[] = {
-    "OK",
-    "UNSUPPORTED_CONTAINER",
-    "INVALID_CALLBACKS",
-    "MEMORY_ALLOCATION_ERROR",
-    "ERROR_OPENING_FILE",
-    "ALREADY_INITIALIZED",
-};
-
-const char* const FLAC__StreamDecoderErrorStatusString[] = {
-    "LOST_SYNC",
-    "BAD_HEADER",
-    "FRAME_CRC_MISMATCH",
-    "UNPARSEABLE_STREAM",
-};
-
 FLAC__StreamDecoder* FLAC__stream_decoder_new(void)
 {
     ++flac_mock::state().new_calls;
