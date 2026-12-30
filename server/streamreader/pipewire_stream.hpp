@@ -19,6 +19,8 @@
 
 #pragma once
 
+#if defined(HAS_PIPEWIRE)
+
 // local headers
 #include "pcm_stream.hpp"
 
@@ -49,6 +51,10 @@ public:
     /// ctor. Encoded PCM data is passed to the PipeListener
     PipeWireStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                    PcmStream::Source source);
+    PipeWireStream(const PipeWireStream&) = delete;
+    PipeWireStream& operator=(const PipeWireStream&) = delete;
+    PipeWireStream(PipeWireStream&&) = delete;
+    PipeWireStream& operator=(PipeWireStream&&) = delete;
     ~PipeWireStream() override;
 
     void start() override;
@@ -94,6 +100,8 @@ private:
     // Audio buffer management
     std::mutex buffer_mutex_;
     std::vector<uint8_t> temp_buffer_;
+    /// Read offset inside @ref temp_buffer_ to avoid expensive front erases.
+    size_t temp_buffer_offset_{0};
 
     // Timing and state
     bool first_{true};
@@ -105,6 +113,7 @@ private:
 
     // Stream state
     pw_stream_state stream_state_{PW_STREAM_STATE_UNCONNECTED};
+    /// True while the PipeWire loop should continue processing.
     std::atomic<bool> running_{false};
 
     // PipeWire thread
@@ -112,3 +121,5 @@ private:
 };
 
 } // namespace streamreader
+
+#endif

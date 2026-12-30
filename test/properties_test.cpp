@@ -21,6 +21,7 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
 
 // standard headers
 #include <sstream>
@@ -108,4 +109,33 @@ TEST_CASE("Properties toJson serializes status strings and metadata")
     CHECK(j["loopStatus"] == "track");
     REQUIRE(j.contains("metadata"));
     CHECK(j["metadata"]["title"] == "Title");
+}
+
+
+TEST_CASE("Properties equality compares fields directly")
+{
+    Properties first;
+    first.playback_status = PlaybackStatus::kPlaying;
+    first.loop_status = LoopStatus::kPlaylist;
+    first.rate = 1.0f;
+    first.shuffle = true;
+    first.volume = 55;
+    first.mute = false;
+    first.position = 10.0f;
+    first.minimum_rate = 0.5f;
+    first.maximum_rate = 2.0f;
+    first.can_go_next = true;
+    first.can_go_previous = false;
+    first.can_play = true;
+    first.can_pause = true;
+    first.can_seek = true;
+    first.can_control = true;
+    first.metadata = Metadata{};
+    first.metadata->title = "Title";
+
+    Properties second = first;
+    CHECK(first == second);
+
+    second.metadata->title = "Other";
+    CHECK_FALSE(first == second);
 }

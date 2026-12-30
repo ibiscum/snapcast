@@ -191,12 +191,14 @@ const std::vector<PcmStreamPtr>& StreamManager::getStreams() const
 }
 
 
-const PcmStreamPtr StreamManager::getDefaultStream() const
+PcmStreamPtr StreamManager::getDefaultStream() const
 {
     if (streams_.empty())
         return nullptr;
 
     auto& default_source = settings_.stream.default_source;
+    const bool has_default_source = default_source.has_value();
+    const std::string* default_source_name = has_default_source ? &default_source.value() : nullptr;
     PcmStreamPtr firstValidStream = nullptr;
     for (const auto& stream : streams_)
     {
@@ -205,7 +207,7 @@ const PcmStreamPtr StreamManager::getDefaultStream() const
             if (firstValidStream == nullptr)
                 firstValidStream = stream;
 
-            if (!default_source.has_value() || (default_source.value() == stream->getName()))
+            if (!has_default_source || (*default_source_name == stream->getName()))
                 return stream;
         }
     }
@@ -213,9 +215,9 @@ const PcmStreamPtr StreamManager::getDefaultStream() const
 }
 
 
-const PcmStreamPtr StreamManager::getStream(const std::string& id) const
+PcmStreamPtr StreamManager::getStream(const std::string& id) const
 {
-    for (auto stream : streams_)
+    for (const auto& stream : streams_)
     {
         if (stream->getId() == id)
             return stream;
@@ -228,12 +230,18 @@ void StreamManager::start()
 {
     // Start meta streams first
     for (const auto& stream : streams_)
-        if (stream->getUri().scheme == "meta")
+    {
+        const auto& scheme = stream->getUri().scheme;
+        if (scheme == "meta")
             stream->start();
+    }
     // Start normal streams second
     for (const auto& stream : streams_)
-        if (stream->getUri().scheme != "meta")
+    {
+        const auto& scheme = stream->getUri().scheme;
+        if (scheme != "meta")
             stream->start();
+    }
 }
 
 
@@ -241,12 +249,22 @@ void StreamManager::stop()
 {
     // Stop normal streams first
     for (const auto& stream : streams_)
-        if (stream && (stream->getUri().scheme != "meta"))
+    {
+        if (!stream)
+            continue;
+        const auto& scheme = stream->getUri().scheme;
+        if (scheme != "meta")
             stream->stop();
+    }
     // Stop meta streams second
     for (const auto& stream : streams_)
-        if (stream && (stream->getUri().scheme == "meta"))
+    {
+        if (!stream)
+            continue;
+        const auto& scheme = stream->getUri().scheme;
+        if (scheme == "meta")
             stream->stop();
+    }
 }
 
 

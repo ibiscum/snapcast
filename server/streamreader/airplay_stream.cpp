@@ -26,6 +26,7 @@
 #include "common/utils/file_utils.hpp"
 
 // standard headers
+#include <array>
 #include <cerrno>
 #include <memory>
 
@@ -39,13 +40,33 @@ static constexpr auto LOG_TAG = "AirplayStream";
 
 namespace
 {
+int hex_nibble(char c)
+{
+    if ((c >= '0') && (c <= '9'))
+        return c - '0';
+    if ((c >= 'a') && (c <= 'f'))
+        return 10 + (c - 'a');
+    if ((c >= 'A') && (c <= 'F'))
+        return 10 + (c - 'A');
+    return -1;
+}
+
 string hex2str(const string& input)
 {
-    using byte = unsigned char;
-    unsigned long x = strtoul(input.c_str(), nullptr, 16);
-    // NOLINTNEXTLINE
-    byte a[] = {byte(x >> 24), byte(x >> 16), byte(x >> 8), byte(x), 0};
-    return reinterpret_cast<char*>(a);
+    if (input.size() != 8)
+        return {};
+
+    std::array<char, 4> output{};
+    for (size_t idx = 0; idx < output.size(); ++idx)
+    {
+        const auto high = hex_nibble(input[idx * 2]);
+        const auto low = hex_nibble(input[idx * 2 + 1]);
+        if ((high < 0) || (low < 0))
+            return {};
+        output[idx] = static_cast<char>((high << 4) | low);
+    }
+
+    return {output.data(), output.size()};
 }
 } // namespace
 
@@ -267,8 +288,8 @@ void AirplayStream::pipeReadLine()
         }
     }
 
-    const std::string delimiter = "\n";
-    boost::asio::async_read_until(*pipe_fd_, streambuf_pipe_, delimiter, [this, self = shared_from_this(), delimiter](const std::error_code& ec, std::size_t bytes_transferred)
+    static constexpr char delimiter = '\n';
+    boost::asio::async_read_until(*pipe_fd_, streambuf_pipe_, delimiter, [this, self = shared_from_this()](const std::error_code& ec, std::size_t bytes_transferred)
     {
         if (ec)
         {
@@ -290,7 +311,9 @@ void AirplayStream::pipeReadLine()
         read_logseverity_ = snapcast::logging::Severity::info;
 
         // Extract up to the first delimiter.
-        std::string line{buffers_begin(streambuf_pipe_.data()), buffers_begin(streambuf_pipe_.data()) + bytes_transferred - delimiter.length()};
+        const auto stream_data = streambuf_pipe_.data();
+        const auto stream_begin = buffers_begin(stream_data);
+        std::string line{stream_begin, stream_begin + bytes_transferred - 1};
         if (!line.empty())
         {
             if (line.back() == '\r')
@@ -383,14 +406,13 @@ void XMLCALL AirplayStream::element_end(void* userdata, const char* element_name
     else if (name == "metatags")
         ;
     else
-        cout << "Unknown tag <" << name << ">\n";
+        LOG(DEBUG).tag(LOG_TAG) << "Unknown metadata tag <" << name << ">\n";
 }
 
 void XMLCALL AirplayStream::data(void* userdata, const char* content, int length)
 {
     auto* self = static_cast<AirplayStream*>(userdata);
-    string value(content, static_cast<size_t>(length));
-    self->buf_.append(value);
+    self->buf_.append(content, static_cast<size_t>(length));
 }
 
 #endif

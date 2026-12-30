@@ -25,16 +25,14 @@
 // 3rd party headers
 #include <avahi-client/client.h>
 #include <avahi-client/publish.h>
-#include <avahi-common/alternative.h>
-#include <avahi-common/error.h>
-#include <avahi-common/malloc.h>
-#include <avahi-common/simple-watch.h>
-#include <avahi-common/timeval.h>
 #include <boost/asio/steady_timer.hpp>
+#include <memory>
 
 // standard headers
 #include <string>
 #include <vector>
+
+struct AvahiSimplePoll;
 
 
 /// Avahi based mDNS publisher
@@ -43,15 +41,28 @@ class PublishAvahi : public PublishmDNS
 public:
     /// c'tor
     PublishAvahi(std::string serviceName, boost::asio::io_context& ioc);
+    PublishAvahi(const PublishAvahi&) = delete;
+    PublishAvahi& operator=(const PublishAvahi&) = delete;
+    PublishAvahi(PublishAvahi&&) = delete;
+    PublishAvahi& operator=(PublishAvahi&&) = delete;
     ~PublishAvahi() override;
     void publish(const std::vector<mDNSService>& services) override;
 
 private:
-    static void entry_group_callback(AvahiEntryGroup* g, AvahiEntryGroupState state, AVAHI_GCC_UNUSED void* userdata);
-    static void client_callback(AvahiClient* c, AvahiClientState state, AVAHI_GCC_UNUSED void* userdata);
+    struct AvahiFreeDeleter
+    {
+        void operator()(char* ptr) const noexcept;
+    };
+
+    static void entry_group_callback(AvahiEntryGroup* g, AvahiEntryGroupState state, void* userdata);
+    static void client_callback(AvahiClient* c, AvahiClientState state, void* userdata);
     void create_services(AvahiClient* c);
+    void reset_state();
     void poll();
     AvahiClient* client_{nullptr};
-    std::vector<mDNSService> services_;
+    AvahiEntryGroup* group_{nullptr};
+    AvahiSimplePoll* simple_poll_{nullptr};
     boost::asio::steady_timer timer_;
+    std::unique_ptr<char, AvahiFreeDeleter> name_{nullptr};
+    std::vector<mDNSService> services_;
 };

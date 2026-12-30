@@ -26,6 +26,7 @@
 #include <chrono>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -70,6 +71,13 @@ public:
     {
         stream.onStderrMsg(line);
     }
+
+#ifdef HAS_EXPAT
+    static int parse(AirplayStream& stream, const std::string& line)
+    {
+        return stream.parse(line);
+    }
+#endif
 };
 
 } // namespace streamreader
@@ -80,11 +88,18 @@ namespace
 class TestPcmStreamListener : public streamreader::PcmStream::Listener
 {
 public:
-    void onPropertiesChanged(const streamreader::PcmStream*, const Properties&) override {}
+    void onPropertiesChanged(const streamreader::PcmStream*, const Properties& properties) override
+    {
+        ++property_update_count;
+        last_properties = properties;
+    }
     void onStateChanged(const streamreader::PcmStream*, streamreader::ReaderState) override {}
     void onChunkRead(const streamreader::PcmStream*, const msg::PcmChunk&) override {}
     void onChunkEncoded(const streamreader::PcmStream*, std::shared_ptr<msg::PcmChunk>, double) override {}
     void onResync(const streamreader::PcmStream*, double) override {}
+
+    size_t property_update_count{0};
+    std::optional<Properties> last_properties{};
 };
 
 std::shared_ptr<streamreader::AirplayStream> makeAirplayStream(boost::asio::io_context& ioc, TestPcmStreamListener& listener)
@@ -216,3 +231,51 @@ TEST_CASE("AirplayStream keeps params unchanged for unrelated stderr lines")
     CHECK(streamreader::AirplayStreamTestHarness::pipePath(*stream) == oldPipePath);
     CHECK(streamreader::AirplayStreamTestHarness::params(*stream) == oldParams);
 }
+
+#ifdef HAS_EXPAT
+TEST_CASE("AirplayStream metadata parser appends split character data correctly")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "<item><type>636f7265</type><code>6d696e6d</code><data>Par") == XML_STATUS_OK);
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "tial Title</data></item>") == XML_STATUS_OK);
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "<item><type>73736e63</type><code>6d64656e</code></item>") == XML_STATUS_OK);
+
+    REQUIRE(listener.property_update_count == 1);
+    REQUIRE(listener.last_properties.has_value());
+    REQUIRE(listener.last_properties->metadata.has_value());
+    REQUIRE(listener.last_properties->metadata->title.has_value());
+    CHECK(*listener.last_properties->metadata->title == "Partial Title");
+
+    stream->stop();
+}
+
+TEST_CASE("AirplayStream metadata parser ignores invalid hex tags")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "<item><type>zzzzzzzz</type><code>6d696e6d</code><data>Ignored</data></item>") == XML_STATUS_OK);
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "<item><type>73736e63</type><code>6d64656e</code></item>") == XML_STATUS_OK);
+
+    CHECK(listener.property_update_count == 0);
+    CHECK_FALSE(listener.last_properties.has_value());
+
+    stream->stop();
+}
+
+TEST_CASE("AirplayStream metadata parser tolerates unknown tags")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    auto stream = makeAirplayStream(ioc, listener);
+
+    REQUIRE(streamreader::AirplayStreamTestHarness::parse(*stream, "<unknown>value</unknown>") == XML_STATUS_OK);
+    CHECK(listener.property_update_count == 0);
+
+    stream->stop();
+}
+#endif

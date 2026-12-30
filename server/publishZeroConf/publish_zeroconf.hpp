@@ -18,10 +18,13 @@
 
 #pragma once
 
+// Compile-time mDNS publisher backend selector.
 #if defined(HAS_AVAHI)
 #include "publish_avahi.hpp"
 using PublishZeroConf = PublishAvahi;
 #elif defined(HAS_BONJOUR)
 #include "publish_bonjour.hpp"
 using PublishZeroConf = PublishBonjour;
+#else
+#error "No ZeroConf publisher backend available: enable HAS_AVAHI or HAS_BONJOUR."
 #endif

@@ -34,8 +34,14 @@ public:
 
     int start_calls{0};
     int command_calls{0};
+    std::chrono::milliseconds timeout{std::chrono::seconds(10)};
 
 private:
+    std::chrono::milliseconds requestTimeout() const override
+    {
+        return timeout;
+    }
+
     void doCommand(const jsonrpcpp::Request&) override
     {
         ++command_calls;
@@ -67,7 +73,7 @@ TEST_CASE("StreamControl routes one response per pending request callback")
     const jsonrpcpp::Request request(1, "play");
     int responses = 0;
     control.command(request, [&](const jsonrpcpp::Response&) { ++responses; });
-    ioc.run();
+    ioc.poll();
     REQUIRE(control.command_calls == 1);
 
     const jsonrpcpp::Response response(request, json::object());
@@ -125,4 +131,32 @@ TEST_CASE("StreamControl forwards log messages to configured log handler")
     control.onLog("log-line");
 
     CHECK(received_log == "log-line");
+}
+
+TEST_CASE("StreamControl fails pending callback on timeout with error response")
+{
+    boost::asio::io_context ioc;
+    TestStreamControl control(ioc.get_executor());
+    control.timeout = std::chrono::milliseconds(20);
+    ServerSettings settings;
+
+    control.start("stream-id", settings, [](const jsonrpcpp::Notification&) {}, [](const jsonrpcpp::Request&) {}, [](std::string) {});
+
+    const jsonrpcpp::Request request(1, "play");
+    int callbacks = 0;
+    int error_code = 0;
+    std::string error_message;
+    control.command(request, [&](const jsonrpcpp::Response& response)
+    {
+        ++callbacks;
+        error_code = response.error().code();
+        error_message = response.error().message();
+    });
+
+    ioc.run_for(std::chrono::milliseconds(80));
+
+    CHECK(control.command_calls == 1);
+    CHECK(callbacks == 1);
+    CHECK(error_code == -32000);
+    CHECK(error_message == "Request timed out");
 }

@@ -29,6 +29,7 @@
 #ifdef HAS_EXPAT
 #include <expat.h>
 #endif
+#include <cstdint>
 
 namespace streamreader
 {
@@ -56,6 +57,10 @@ public:
     /// c'tor. Encoded PCM data is passed to the PipeListener
     AirplayStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                   PcmStream::Source source);
+    AirplayStream(const AirplayStream&) = delete;
+    AirplayStream& operator=(const AirplayStream&) = delete;
+    AirplayStream(AirplayStream&&) = delete;
+    AirplayStream& operator=(AirplayStream&&) = delete;
     /// d'tor
     ~AirplayStream() override;
 
@@ -65,7 +70,7 @@ private:
 #endif
 
 #ifdef HAS_EXPAT
-    XML_Parser parser_;
+    XML_Parser parser_{nullptr};
     std::unique_ptr<TagEntry> entry_;
     std::string buf_;
     /// set whenever metadata_ has changed
@@ -90,7 +95,7 @@ private:
     void onStderrMsg(const std::string& line) override;
     void initExeAndPath(const std::string& filename) override;
 
-    size_t port_{0};
+    uint16_t port_{0};
     std::string pipePath_;
     std::string params_wo_port_;
     std::unique_ptr<boost::asio::posix::stream_descriptor> pipe_fd_;
@@ -103,7 +108,6 @@ private:
     static void XMLCALL data(void* userdata, const char* content, int length);
 #endif
 
-private:
     snapcast::logging::Severity read_logseverity_{snapcast::logging::Severity::info};
 };
 

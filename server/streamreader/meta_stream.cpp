@@ -24,6 +24,9 @@
 #include "common/snap_exception.hpp"
 #include "common/utils/string_utils.hpp"
 
+// standard headers
+#include <unordered_map>
+
 
 using namespace std;
 
@@ -38,25 +41,23 @@ MetaStream::MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::
                        const ServerSettings& server_settings, const StreamUri& uri, PcmStream::Source source)
     : PcmStream(pcmListener, ioc, server_settings, uri, source), first_read_(true)
 {
+    std::unordered_map<std::string, std::shared_ptr<PcmStream>> stream_by_name{};
+    stream_by_name.reserve(streams.size());
+    for (const auto& stream : streams)
+        stream_by_name[stream->getName()] = stream;
+
     auto path_components = utils::string::split(uri.path, '/');
     for (const auto& component : path_components)
     {
         if (component.empty())
             continue;
 
-        bool found = false;
-        for (const auto& stream : streams)
-        {
-            if (stream->getName() == component)
-            {
-                streams_.push_back(stream);
-                stream->addListener(this);
-                found = true;
-                break;
-            }
-        }
-        if (!found)
+        const auto stream_it = stream_by_name.find(component);
+        if (stream_it == stream_by_name.end())
             throw SnapException("Unknown stream: \"" + component + "\"");
+
+        streams_.push_back(stream_it->second);
+        stream_it->second->addListener(static_cast<PcmStream::Listener*>(this));
     }
 
     if (streams_.empty())
@@ -69,6 +70,8 @@ MetaStream::MetaStream(PcmStream::Listener* pcmListener, const std::vector<std::
 
 MetaStream::~MetaStream()
 {
+    for (const auto& stream : streams_)
+        stream->removeListener(static_cast<PcmStream::Listener*>(this));
     stop(); // NOLINT
 }
 
@@ -91,7 +94,6 @@ void MetaStream::onPropertiesChanged(const PcmStream* pcmStream, const Propertie
     if (!active_)
         return;
     LOG(DEBUG).tag(LOG_TAG) << "onPropertiesChanged: " << pcmStream->getName() << "\n";
-    // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())
         return;
     setProperties(properties);
@@ -103,7 +105,7 @@ void MetaStream::onStateChanged(const PcmStream* pcmStream, ReaderState state)
     if (!active_)
         return;
     LOG(DEBUG).tag(LOG_TAG) << "onStateChanged: " << pcmStream->getName() << ", state: " << state << "\n";
-    std::lock_guard<std::recursive_mutex> lock(active_mutex_);
+    std::lock_guard<std::mutex> lock(active_mutex_);
 
     // Should a pause keep the stream active? E.g. Spotify can only pause, so it would never get inactive
     // if (active_stream_->getProperties().playback_status == PlaybackStatus::kPaused)
@@ -147,8 +149,7 @@ void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& ch
     if (!active_)
         return;
     // LOG(TRACE).tag(LOG_TAG) << "onChunkRead: " << pcmStream->getName() << ", duration: " << chunk.durationMs() << "\n";
-    // std::lock_guard<std::recursive_mutex> lock(mutex_);
-    std::lock_guard<std::recursive_mutex> lock(active_mutex_);
+    std::lock_guard<std::mutex> lock(active_mutex_);
     if (pcmStream != active_stream_.get())
         return;
     // active_stream_->sampleFormat_
@@ -158,8 +159,9 @@ void MetaStream::onChunkRead(const PcmStream* pcmStream, const msg::PcmChunk& ch
     {
         first_read_ = false;
         LOG(INFO).tag(LOG_TAG) << "first read, updating timestamp\n";
-        tvEncodedChunk_ = std::chrono::steady_clock::now() - chunk.duration<std::chrono::nanoseconds>();
-        next_tick_ = std::chrono::steady_clock::now();
+        const auto now = std::chrono::steady_clock::now();
+        tvEncodedChunk_ = now - chunk.duration<std::chrono::nanoseconds>();
+        next_tick_ = now;
     }
 
 
@@ -208,7 +210,6 @@ void MetaStream::onResync(const PcmStream* pcmStream, double ms)
     if (!active_)
         return;
     LOG(DEBUG).tag(LOG_TAG) << "onResync: " << pcmStream->getName() << ", duration: " << ms << " ms\n";
-    // std::lock_guard<std::recursive_mutex> lock(mutex_);
     if (pcmStream != active_stream_.get())
         return;
     resync(std::chrono::nanoseconds(static_cast<int64_t>(ms * 1000000)));
@@ -219,90 +220,147 @@ void MetaStream::onResync(const PcmStream* pcmStream, double ms)
 // Setter for properties
 void MetaStream::setShuffle(bool shuffle, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setShuffle(shuffle, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setShuffle(shuffle, std::move(handler));
 }
 
 void MetaStream::setLoopStatus(LoopStatus status, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setLoopStatus(status, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setLoopStatus(status, std::move(handler));
 }
 
 void MetaStream::setVolume(uint16_t volume, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setVolume(volume, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setVolume(volume, std::move(handler));
 }
 
 void MetaStream::setMute(bool mute, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setMute(mute, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setMute(mute, std::move(handler));
 }
 
 void MetaStream::setRate(float rate, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setRate(rate, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setRate(rate, std::move(handler));
 }
 
 
 // Control commands
 void MetaStream::setPosition(std::chrono::milliseconds position, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->setPosition(position, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->setPosition(position, std::move(handler));
 }
 
 void MetaStream::seek(std::chrono::milliseconds offset, ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->seek(offset, std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->seek(offset, std::move(handler));
 }
 
 void MetaStream::next(ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->next(std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->next(std::move(handler));
 }
 
 void MetaStream::previous(ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->previous(std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->previous(std::move(handler));
 }
 
 void MetaStream::pause(ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->pause(std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->pause(std::move(handler));
 }
 
 void MetaStream::playPause(ResultHandler&& handler)
 {
     LOG(DEBUG).tag(LOG_TAG) << "PlayPause\n";
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    if (active_stream_->getState() == ReaderState::kIdle)
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+
+    if (stream->getState() == ReaderState::kIdle)
         play(std::move(handler));
     else
-        active_stream_->playPause(std::move(handler));
+        stream->playPause(std::move(handler));
 }
 
 void MetaStream::stop(ResultHandler&& handler)
 {
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    active_stream_->stop(std::move(handler));
+    std::shared_ptr<PcmStream> stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        stream = active_stream_;
+    }
+    stream->stop(std::move(handler));
 }
 
 void MetaStream::play(ResultHandler&& handler)
 {
     LOG(DEBUG).tag(LOG_TAG) << "Play\n";
-    std::lock_guard<std::recursive_mutex> lock(mutex_);
-    if ((active_stream_->getProperties().can_play) && (active_stream_->getProperties().playback_status != PlaybackStatus::kPlaying))
-        return active_stream_->play(std::move(handler));
+    std::vector<std::shared_ptr<PcmStream>> streams;
+    std::shared_ptr<PcmStream> active_stream;
+    {
+        std::lock_guard<std::recursive_mutex> lock(mutex_);
+        streams = streams_;
+        active_stream = active_stream_;
+    }
 
-    for (const auto& stream : streams_)
+    const auto& active_properties = active_stream->getProperties();
+    if (active_properties.can_play && (active_properties.playback_status != PlaybackStatus::kPlaying))
+        return active_stream->play(std::move(handler));
+
+    for (const auto& stream : streams)
     {
         if ((stream->getState() == ReaderState::kIdle) && (stream->getProperties().can_play))
         {
@@ -311,7 +369,7 @@ void MetaStream::play(ResultHandler&& handler)
     }
 
     // call play on the active stream to get the handler called
-    active_stream_->play(std::move(handler));
+    active_stream->play(std::move(handler));
 }
 
 

@@ -26,7 +26,17 @@
 #include "common/utils/file_utils.hpp"
 
 // 3rd party headers
+#include <boost/asio/posix/stream_descriptor.hpp>
 #include <boost/asio/read_until.hpp>
+#include <boost/asio/streambuf.hpp>
+#if BOOST_VERSION >= 108800
+#include <boost/process/v1/child.hpp>
+#include <boost/process/v1/io.hpp>
+#include <boost/process/v1/start_dir.hpp>
+#include <boost/process/v1/system.hpp>
+#else
+#include <boost/process.hpp>
+#endif
 
 // standard headers
 #include <memory>
@@ -40,10 +50,36 @@ namespace streamreader
 {
 
 static constexpr auto LOG_TAG = "Script";
+namespace bp = boost::process;
+
+struct ScriptStreamControl::Impl
+{
+    explicit Impl(std::string script_in, std::string params_in) : script(std::move(script_in)), params(std::move(params_in))
+    {
+    }
+
+    bp::child process;
+    bp::pipe pipe_stdout;
+    bp::pipe pipe_stderr;
+    std::unique_ptr<boost::asio::posix::stream_descriptor> stream_stdout;
+    std::unique_ptr<boost::asio::posix::stream_descriptor> stream_stderr;
+    boost::asio::streambuf streambuf_stdout;
+    boost::asio::streambuf streambuf_stderr;
+
+    std::string script;
+    std::string params;
+    bp::opstream in;
+    std::shared_ptr<void> lifetime{std::make_shared<int>(0)};
+};
 
 
 StreamControl::StreamControl(const boost::asio::any_io_executor& executor) : executor_(executor) // NOLINT
 {
+}
+
+std::chrono::milliseconds StreamControl::requestTimeout() const
+{
+    return std::chrono::seconds(10);
 }
 
 
@@ -51,9 +87,9 @@ StreamControl::StreamControl(const boost::asio::any_io_executor& executor) : exe
 void StreamControl::start(const std::string& stream_id, const ServerSettings& server_setttings, OnNotification&& notification_handler,
                           OnRequest&& request_handler, OnLog&& log_handler)
 {
-    notification_handler_ = notification_handler;
-    request_handler_ = request_handler;
-    log_handler_ = log_handler;
+    notification_handler_ = std::move(notification_handler);
+    request_handler_ = std::move(request_handler);
+    log_handler_ = std::move(log_handler);
 
     doStart(stream_id, server_setttings);
 }
@@ -62,10 +98,42 @@ void StreamControl::start(const std::string& stream_id, const ServerSettings& se
 void StreamControl::command(const jsonrpcpp::Request& request, OnResponse&& response_handler)
 {
     // use strand to serialize commands sent from different threads
-    boost::asio::post(executor_, [this, request, response_handler]()
+    boost::asio::post(executor_, [this, request, response_handler = std::move(response_handler)]() mutable
     {
         if (response_handler)
-            request_callbacks_[request.id()] = response_handler;
+        {
+            const auto request_id = request.id();
+            auto existing = request_callbacks_.find(request_id);
+            if (existing != request_callbacks_.end())
+            {
+                boost::system::error_code timer_ec;
+                existing->second.timeout_timer.cancel(timer_ec);
+                request_callbacks_.erase(existing);
+            }
+
+            auto emplace_result = request_callbacks_.try_emplace(request_id, executor_, std::move(response_handler));
+            auto& pending = emplace_result.first->second;
+            pending.timeout_timer.expires_after(requestTimeout());
+            pending.timeout_timer.async_wait([this, request_id](const boost::system::error_code& ec)
+            {
+                if (ec == boost::asio::error::operation_aborted)
+                    return;
+                if (ec)
+                {
+                    LOG(ERROR).tag(LOG_TAG) << "Request timeout timer error for id: " << request_id << ", message: " << ec.message() << "\n";
+                    return;
+                }
+
+                auto iter = request_callbacks_.find(request_id);
+                if (iter == request_callbacks_.end())
+                    return;
+
+                auto pending = std::move(iter->second);
+                request_callbacks_.erase(iter);
+                LOG(WARNING).tag(LOG_TAG) << "Request timed out for id: " << request_id << "\n";
+                pending.callback(jsonrpcpp::Response(request_id, jsonrpcpp::Error("Request timed out", -32000)));
+            });
+        }
 
         doCommand(request);
     });
@@ -97,12 +165,14 @@ void StreamControl::onReceive(const std::string& json)
         {
             jsonrpcpp::response_ptr response = dynamic_pointer_cast<jsonrpcpp::Response>(entity);
             LOG(INFO).tag(LOG_TAG) << "Response: " << response->to_json() << ", id: " << response->id() << "\n";
-            // TODO: call request_callbacks_ on timeout with error
             auto iter = request_callbacks_.find(response->id());
             if (iter != request_callbacks_.end())
             {
-                iter->second(*response);
+                auto pending = std::move(iter->second);
                 request_callbacks_.erase(iter);
+                boost::system::error_code timer_ec;
+                pending.timeout_timer.cancel(timer_ec);
+                pending.callback(*response);
             }
             else
             {
@@ -134,54 +204,54 @@ void StreamControl::onLog(std::string message)
 
 ScriptStreamControl::ScriptStreamControl(const boost::asio::any_io_executor& executor, const std::filesystem::path& plugin_dir, std::string script,
                                          std::string params)
-    : StreamControl(executor), script_(std::move(script)), params_(std::move(params))
+    : StreamControl(executor), impl_(std::make_unique<Impl>(std::move(script), std::move(params)))
 {
     namespace fs = utils::file;
-    if (!fs::exists(script_))
+    if (!fs::exists(impl_->script))
     {
-        if (fs::exists(plugin_dir / script_))
-            script_ = plugin_dir / script_;
+        if (fs::exists(plugin_dir / impl_->script))
+            impl_->script = plugin_dir / impl_->script;
         else
-            throw SnapException("Control script not found: \"" + script_ + "\"");
+            throw SnapException("Control script not found: \"" + impl_->script + "\"");
     }
 }
 
 
 ScriptStreamControl::~ScriptStreamControl()
 {
-    lifetime_.reset();
+    impl_->lifetime.reset();
 
     boost::system::error_code ec;
-    if (stream_stdout_)
+    if (impl_->stream_stdout)
     {
-        stream_stdout_->cancel(ec);
+        impl_->stream_stdout->cancel(ec);
         ec.clear();
-        stream_stdout_->close(ec);
-        stream_stdout_.reset();
+        impl_->stream_stdout->close(ec);
+        impl_->stream_stdout.reset();
     }
 
-    if (stream_stderr_)
+    if (impl_->stream_stderr)
     {
-        stream_stderr_->cancel(ec);
+        impl_->stream_stderr->cancel(ec);
         ec.clear();
-        stream_stderr_->close(ec);
-        stream_stderr_.reset();
+        impl_->stream_stderr->close(ec);
+        impl_->stream_stderr.reset();
     }
 
-    if (process_.running())
-        process_.terminate();
+    if (impl_->process.running())
+        impl_->process.terminate();
 }
 
 
 
 void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSettings& server_setttings)
 {
-    pipe_stderr_ = bp::pipe();
-    pipe_stdout_ = bp::pipe();
+    impl_->pipe_stderr = bp::pipe();
+    impl_->pipe_stdout = bp::pipe();
     std::vector<std::string> args;
     try
     {
-        args = splitCommandArgs(params_);
+        args = splitCommandArgs(impl_->params);
     }
     catch (const std::invalid_argument& e)
     {
@@ -194,11 +264,11 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
         args.push_back("--snapcast-port=" + std::to_string(server_setttings.http.port));
         args.push_back("--snapcast-host=" + server_setttings.http.host);
     }
-    LOG(DEBUG).tag(LOG_TAG) << "Starting control script: '" << script_ << "', args count: " << args.size() << "\n";
+    LOG(DEBUG).tag(LOG_TAG) << "Starting control script: '" << impl_->script << "', args count: " << args.size() << "\n";
     try
     {
-        process_ = bp::child(script_, bp::args(args), bp::std_out > pipe_stdout_, bp::std_err > pipe_stderr_, bp::std_in < in_,
-                             bp::on_exit = [](int exit, const std::error_code& ec_in)
+        impl_->process = bp::child(impl_->script, bp::args(args), bp::std_out > impl_->pipe_stdout, bp::std_err > impl_->pipe_stderr,
+                                   bp::std_in < impl_->in, bp::on_exit = [](int exit, const std::error_code& ec_in)
         {
             auto severity = snapcast::logging::Severity::debug;
             if (exit != 0)
@@ -208,11 +278,11 @@ void ScriptStreamControl::doStart(const std::string& stream_id, const ServerSett
     }
     catch (const std::exception& e)
     {
-        throw SnapException("Failed to start control script: '" + script_ + "', exception: " + e.what());
+        throw SnapException("Failed to start control script: '" + impl_->script + "', exception: " + e.what());
     }
 
-    stream_stdout_ = make_unique<boost::asio::posix::stream_descriptor>(executor_, pipe_stdout_.native_source());
-    stream_stderr_ = make_unique<boost::asio::posix::stream_descriptor>(executor_, pipe_stderr_.native_source());
+    impl_->stream_stdout = make_unique<boost::asio::posix::stream_descriptor>(executor_, impl_->pipe_stdout.native_source());
+    impl_->stream_stderr = make_unique<boost::asio::posix::stream_descriptor>(executor_, impl_->pipe_stderr.native_source());
     stdoutReadLine();
     stderrReadLine();
 }
@@ -224,8 +294,8 @@ void ScriptStreamControl::doCommand(const jsonrpcpp::Request& request)
     LOG(INFO).tag(LOG_TAG) << "Sending request: " << msg;
     try
     {
-        in_.write(msg.data(), msg.size());
-        in_.flush();
+        impl_->in.write(msg.data(), msg.size());
+        impl_->in.flush();
     }
     catch (const std::exception& e)
     {
@@ -236,10 +306,10 @@ void ScriptStreamControl::doCommand(const jsonrpcpp::Request& request)
 
 void ScriptStreamControl::stderrReadLine()
 {
-    const std::string delimiter = "\n";
-    auto lifetime = std::weak_ptr<void>(lifetime_);
-    boost::asio::async_read_until(*stream_stderr_, streambuf_stderr_, delimiter,
-                                  [this, lifetime, delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
+    static constexpr char delimiter = '\n';
+    auto lifetime = std::weak_ptr<void>(impl_->lifetime);
+    boost::asio::async_read_until(*impl_->stream_stderr, impl_->streambuf_stderr, delimiter,
+                                  [this, lifetime](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
         if (lifetime.expired())
             return;
@@ -253,10 +323,11 @@ void ScriptStreamControl::stderrReadLine()
         }
 
         // Extract up to the first delimiter.
-        std::string line{buffers_begin(streambuf_stderr_.data()), buffers_begin(streambuf_stderr_.data()) + bytes_transferred - delimiter.length()};
+        const auto begin = buffers_begin(impl_->streambuf_stderr.data());
+        std::string line{begin, begin + bytes_transferred - 1};
         onLog(std::move(line));
 
-        streambuf_stderr_.consume(bytes_transferred);
+        impl_->streambuf_stderr.consume(bytes_transferred);
         stderrReadLine();
     });
 }
@@ -264,10 +335,10 @@ void ScriptStreamControl::stderrReadLine()
 
 void ScriptStreamControl::stdoutReadLine()
 {
-    const std::string delimiter = "\n";
-    auto lifetime = std::weak_ptr<void>(lifetime_);
-    boost::asio::async_read_until(*stream_stdout_, streambuf_stdout_, delimiter,
-                                  [this, lifetime, delimiter](const boost::system::error_code& ec, std::size_t bytes_transferred)
+    static constexpr char delimiter = '\n';
+    auto lifetime = std::weak_ptr<void>(impl_->lifetime);
+    boost::asio::async_read_until(*impl_->stream_stdout, impl_->streambuf_stdout, delimiter,
+                                  [this, lifetime](const boost::system::error_code& ec, std::size_t bytes_transferred)
     {
         if (lifetime.expired())
             return;
@@ -281,10 +352,11 @@ void ScriptStreamControl::stdoutReadLine()
         }
 
         // Extract up to the first delimiter.
-        std::string line{buffers_begin(streambuf_stdout_.data()), buffers_begin(streambuf_stdout_.data()) + bytes_transferred - delimiter.length()};
+        const auto begin = buffers_begin(impl_->streambuf_stdout.data());
+        std::string line{begin, begin + bytes_transferred - 1};
         onReceive(line);
 
-        streambuf_stdout_.consume(bytes_transferred);
+        impl_->streambuf_stdout.consume(bytes_transferred);
         stdoutReadLine();
     });
 }

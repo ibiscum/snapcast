@@ -469,5 +469,14 @@ public:
     }
 
 private:
-    std::vector<std::shared_ptr<Request>> requests_;
+    struct CommandInfo
+    {
+        std::shared_ptr<Request> request;
+        std::string method;
+        bool requires_authentication{true};
+        bool requires_authorization{true};
+        Json description;
+    };
+
+    std::vector<CommandInfo> commands_;
 };

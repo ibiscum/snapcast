@@ -21,6 +21,10 @@
 
 // 3rd party headers
 #include <catch2/catch_test_macros.hpp>
+#include <nlohmann/json.hpp>
+
+// standard headers
+#include <vector>
 
 
 TEST_CASE("Metadata clears field on invalid type update")
@@ -74,4 +78,30 @@ TEST_CASE("Metadata toJson serializes and omits artData appropriately")
     metadata.art_data = std::nullopt;
     const auto without_art = metadata.toJson();
     CHECK_FALSE(without_art.contains("artData"));
+}
+
+
+TEST_CASE("Metadata equality compares fields directly")
+{
+    Metadata first;
+    first.title = "track";
+    first.artist = std::vector<std::string>{"artist"};
+    first.art_data = Metadata::ArtData{"YWJj", "jpg"};
+
+    Metadata second = first;
+    CHECK(first == second);
+
+    second.title = "other";
+    CHECK_FALSE(first == second);
+}
+
+
+TEST_CASE("Metadata ignores incomplete artData object")
+{
+    Metadata metadata;
+    metadata.fromJson(json::parse(R"({"artData": {"data": "abc", "extension": "jpg"}})"));
+    REQUIRE(metadata.art_data.has_value());
+
+    REQUIRE_NOTHROW(metadata.fromJson(json::parse(R"({"artData": {"data": "abc"}})")));
+    CHECK_FALSE(metadata.art_data.has_value());
 }

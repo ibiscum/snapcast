@@ -26,6 +26,7 @@
 
 // standard headers
 #include <cerrno>
+#include <fcntl.h>
 #include <memory>
 #include <sys/stat.h>
 #include <system_error>
@@ -51,10 +52,8 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
 
     if (mode == "create")
     {
-        const mode_t previous_umask = umask(0);
         const int mkfifo_result = mkfifo(uri_.path.c_str(), 0666);
         const int mkfifo_errno = errno;
-        umask(previous_umask);
         if ((mkfifo_result != 0) && (mkfifo_errno != EEXIST))
             throw SnapException("failed to make fifo \"" + uri_.path + "\": " + cpt::to_string(mkfifo_errno));
     }
@@ -66,19 +65,34 @@ void PipeStream::connect()
     if (!active_)
         return;
 
-    int fd = open(uri_.path.c_str(), O_RDONLY | O_NONBLOCK);
+#ifdef O_CLOEXEC
+    constexpr int open_flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC;
+#else
+    constexpr int open_flags = O_RDONLY | O_NONBLOCK;
+#endif
+    int fd = open(uri_.path.c_str(), open_flags);
     if (fd < 0)
     {
         const auto missing_file = static_cast<int>(std::errc::no_such_file_or_directory);
         const int error_code = errno;
+        if (error_code == EINTR)
+        {
+            wait(read_timer_, 200ms, [this, self = shared_from_this()] { connect(); });
+            return;
+        }
         if (error_code == missing_file)
         {
-            LOG(ERROR).tag(LOG_TAG) << "failed to open fifo \"" << uri_.path << "\": " << error_code << "\n";
+            if (!this->missing_fifo_logged_)
+            {
+                LOG(ERROR).tag(LOG_TAG) << "failed to open fifo \"" << uri_.path << "\": " << error_code << "\n";
+                this->missing_fifo_logged_ = true;
+            }
             wait(read_timer_, 200ms, [this, self = shared_from_this()] { connect(); });
             return;
         }
         throw SnapException("failed to open fifo \"" + uri_.path + "\": " + cpt::to_string(error_code));
     }
+    this->missing_fifo_logged_ = false;
 
     int pipe_size = -1;
 #if !defined(MACOS) && !defined(FREEBSD) && !defined(OPENBSD)

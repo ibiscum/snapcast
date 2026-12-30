@@ -13,6 +13,46 @@
 - Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
 - Doc: Refine systemd service guide with `/tmp` to `/run` FIFO migration, startup ordering guarantees, and legacy tmpfiles cleanup steps
 - Client/Test: Remove FLAC status-string global symbol collisions in tests to avoid LTO linker size-mismatch warnings
+- Server: Make Avahi publisher state instance-local and stop publish flow cleanly when Avahi poll/client setup fails
+- Server: Refine Avahi publish loop by replacing recursive collision retries with iterative retries, resetting prior Avahi state on re-publish, and reducing idle poll wakeups
+- Server: Clarify PublishAvahi ownership by deleting copy/move operations and applying noexcept Avahi-name deleter semantics
+- Server: Tighten mDNS publisher interface typing (explicit service constructor, uint16_t port type) and make PublishmDNS non-copyable/non-movable with lighter io_context header coupling
+- Server: Make ZeroConf backend selection failures explicit at compile time when neither Avahi nor Bonjour is enabled
+- Server: Optimize AirplayStream metadata/pipe parsing by using fixed-width hex decoding, reducing temporary allocations, and routing unknown-tag diagnostics through project logging
+- Server: Tighten AirplayStream header semantics by using uint16_t port typing, explicit non-copy/non-move ownership, and explicit Expat parser null initialization
+- Server: Optimize MetaStream stream-name resolution and chunk timestamp initialization, and reduce control-path lock hold time by forwarding commands outside MetaStream mutex scope
+- Server: Remove MetaStream listener registrations on destruction to avoid stale callbacks from source-stream teardown
+- Server: Make MetaStream non-copyable/non-movable, add explicit self-contained standard includes, and switch active-stream coordination mutex to non-recursive
+- Server: Optimize Metadata JSON handling by avoiding repeated key lookups, using hash-based supported-tag checks, and replacing JSON-based equality with direct field comparison
+- Server: Reduce Metadata header include weight via nlohmann forward declarations and tighten ArtData comparison contracts with nodiscard/noexcept
+- Server: Apply Metadata micro-optimizations with string_view-based tag handling and noexcept Metadata equality
+- Server: Harden PipeStream FIFO handling by avoiding process-global umask mutation, using close-on-exec open flags where available, retrying on EINTR, and throttling repeated missing-FIFO error logs
+- Server: Clarify PipeStream ownership by deleting copy/move operations and documenting missing-FIFO log-throttling state
+- Server: Optimize PipeWire stream buffering by replacing per-chunk front erases with offset-based extraction, shortening buffer-lock scope, and avoiding chunk-by-value lambda captures during async dispatch
+- Server: Guard PipeWire stream header/implementation behind HAS_PIPEWIRE to avoid missing-header diagnostics when PipeWire support is not configured
+- Server: Clarify PipeWire stream ownership/lifecycle by deleting copy/move operations and documenting key buffer/run-state members
+- Server: Optimize Properties JSON handling by avoiding repeated key lookups, using hash-based supported-property checks, and replacing JSON-based equality with direct field comparison
+- Server: Tighten Properties header contracts by switching status conversion helpers to string_view/noexcept, using inline linkage for header-defined helpers, and reducing JSON include weight with forward declarations
+- Server: Optimize StreamControl callback handling by moving response handlers, reducing async line-read overhead, and adding deterministic timeout error cleanup for pending JSON-RPC requests
+- Server: Reduce StreamControl header compile weight with ScriptStreamControl PIMPL, replace shared timeout-timer ownership with in-place timer state, and delete StreamControl/ScriptStreamControl copy-move operations for explicit ownership
+- Server: Optimize StreamManager hot paths by avoiding shared_ptr loop copies, caching default-source lookup state, and caching per-stream scheme reads during start/stop ordering
+- Server: Clarify StreamManager API ownership/contracts by deleting copy-move operations, marking read accessors nodiscard, and removing redundant const qualifiers from shared_ptr-by-value returns
+- Server: Optimize ProcessStream internals by handling fcntl failures explicitly, deduplicating SIGINT shutdown logic, and reducing stderr line-read overhead
+- Server: Harden TcpStream endpoint setup by enforcing 16-bit TCP port ranges, closing acceptors during disconnect, and reducing async accept handler copies
+- Server: Simplify TcpStream object state by deleting copy-move operations and keeping host/port as constructor-local values instead of persistent members
+- Server: Optimize Watchdog timer arming by skipping cancel/rearm when disabled, snapshotting armed timeout values for deterministic callback behavior, and logging non-abort async wait failures
+- Server: Clarify Watchdog ownership semantics by removing unnecessary polymorphic declaration patterns and explicitly deleting copy-move operations
+- Server: Optimize control-request handling by removing avoidable callback wrappers, reducing repeated JSON parameter lookups in stream control commands, reserving RPC command list capacity, and fixing Stream.SetProperty success logging severity
+- Server: Further optimize control-request internals by sharing server-status JSON construction, caching request-params access in stream handlers, and reserving command-array capacity in General.GetRPCCommands
+- Server: Refactor control request dispatch and group-session updates by using command/property lookup tables and shared group client update helpers to reduce branching duplication
+- Server: Polish control request internals by reusing shared server-status helper in Group.SetClients, fixing Stream.Control description typo, and caching RPC command description JSON in General.GetRPCCommands setup
+- Server: Apply control request micro-optimizations by centralizing result-response creation, reducing parameter-check conversion overhead, and moving cached RPC command ownership into command metadata
+- Server: Further streamline control request execution by caching request params in checkParams, reusing a local stream-server reference in Group.SetClients, and precomputing static command metadata for General.GetRPCCommands
+- Test: Add Properties regression coverage for direct equality semantics with nested metadata
+- Test: Add Metadata regression coverage for direct equality semantics and incomplete artData handling
+- Test: Add AirplayStream metadata parser regression coverage for split character data, invalid hex tags, and unknown-tag tolerance
+- Test: Add Avahi publisher regression coverage for setup-failure handling, collision rename retries, and per-instance name ownership
+- Test: Add StreamControl regression coverage for pending request timeout error callbacks
 
 ## Version 0.35.0-ibiscum.1
 

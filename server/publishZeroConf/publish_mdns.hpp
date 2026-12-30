@@ -20,9 +20,13 @@
 
 
 // 3rd party headers
-#include <boost/asio/io_context.hpp>
+namespace boost::asio
+{
+class io_context;
+}
 
 // standard headers
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,12 +35,12 @@
 struct mDNSService
 {
     /// c'tor
-    mDNSService(std::string name, size_t port) : name_(std::move(name)), port_(port)
+    explicit mDNSService(std::string name, uint16_t port) : name_(std::move(name)), port_(port)
     {
     }
 
     std::string name_; ///< service name
-    size_t port_;      ///< service port
+    uint16_t port_;    ///< service port
 };
 
 
@@ -48,6 +52,10 @@ public:
     PublishmDNS(std::string serviceName, boost::asio::io_context& ioc) : serviceName_(std::move(serviceName)), io_context_(ioc)
     {
     }
+    PublishmDNS(const PublishmDNS&) = delete;
+    PublishmDNS& operator=(const PublishmDNS&) = delete;
+    PublishmDNS(PublishmDNS&&) = delete;
+    PublishmDNS& operator=(PublishmDNS&&) = delete;
 
     /// d'tor
     virtual ~PublishmDNS() = default;

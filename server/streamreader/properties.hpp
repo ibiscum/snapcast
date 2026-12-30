@@ -20,14 +20,16 @@
 
 
 // local headers
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include "metadata.hpp"
 
 // standard headers
 #include <cstdint>
-#include <iosfwd>
+#include <istream>
 #include <optional>
+#include <ostream>
 #include <string>
+#include <string_view>
 
 
 using json = nlohmann::json;
@@ -50,7 +52,7 @@ enum class LoopStatus : uint8_t
 };
 
 
-static std::string to_string(PlaybackStatus playback_status)
+[[nodiscard]] inline std::string_view to_string(PlaybackStatus playback_status) noexcept
 {
     switch (playback_status)
     {
@@ -66,14 +68,14 @@ static std::string to_string(PlaybackStatus playback_status)
 }
 
 
-static std::ostream& operator<<(std::ostream& os, PlaybackStatus playback_status)
+inline std::ostream& operator<<(std::ostream& os, PlaybackStatus playback_status)
 {
     os << to_string(playback_status);
     return os;
 }
 
 
-static PlaybackStatus playback_status_from_string(const std::string& status)
+[[nodiscard]] inline PlaybackStatus playback_status_from_string(std::string_view status) noexcept
 {
     if (status == "playing")
         return PlaybackStatus::kPlaying;
@@ -86,7 +88,7 @@ static PlaybackStatus playback_status_from_string(const std::string& status)
 }
 
 
-static std::istream& operator>>(std::istream& is, PlaybackStatus& playback_status)
+inline std::istream& operator>>(std::istream& is, PlaybackStatus& playback_status)
 {
     std::string status;
     playback_status = PlaybackStatus::kUnknown;
@@ -98,7 +100,7 @@ static std::istream& operator>>(std::istream& is, PlaybackStatus& playback_statu
 }
 
 
-static std::string to_string(LoopStatus loop_status)
+[[nodiscard]] inline std::string_view to_string(LoopStatus loop_status) noexcept
 {
     switch (loop_status)
     {
@@ -114,14 +116,14 @@ static std::string to_string(LoopStatus loop_status)
 }
 
 
-static std::ostream& operator<<(std::ostream& os, LoopStatus loop_status)
+inline std::ostream& operator<<(std::ostream& os, LoopStatus loop_status)
 {
     os << to_string(loop_status);
     return os;
 }
 
 
-static LoopStatus loop_status_from_string(const std::string& status)
+[[nodiscard]] inline LoopStatus loop_status_from_string(std::string_view status) noexcept
 {
     if (status == "none")
         return LoopStatus::kNone;
@@ -134,7 +136,7 @@ static LoopStatus loop_status_from_string(const std::string& status)
 }
 
 
-static std::istream& operator>>(std::istream& is, LoopStatus& loop_status)
+inline std::istream& operator>>(std::istream& is, LoopStatus& loop_status)
 {
     std::string status;
     if (is >> status)
@@ -194,5 +196,5 @@ public:
     /// deserialize from json
     void fromJson(const json& j);
     /// compare for equality
-    bool operator==(const Properties& other) const;
+    [[nodiscard]] bool operator==(const Properties& other) const noexcept;
 };

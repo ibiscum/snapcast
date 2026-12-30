@@ -35,6 +35,7 @@
 #include <boost/asio/ip/host_name.hpp>
 
 // standard headers
+#include <algorithm>
 #include <memory>
 
 
@@ -395,6 +396,11 @@ json PcmStream::toJson() const
 void PcmStream::addListener(PcmStream::Listener* pcmListener)
 {
     pcmListeners_.push_back(pcmListener);
+}
+
+void PcmStream::removeListener(PcmStream::Listener* pcmListener)
+{
+    pcmListeners_.erase(std::remove(pcmListeners_.begin(), pcmListeners_.end(), pcmListener), pcmListeners_.end());
 }
 
 

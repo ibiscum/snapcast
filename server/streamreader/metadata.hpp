@@ -20,11 +20,14 @@
 
 
 // local headers
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 // standard headers
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 
 using json = nlohmann::json;
@@ -42,13 +45,13 @@ public:
         std::string extension;
 
         /// compare for equality
-        bool operator==(const ArtData& other) const
+        [[nodiscard]] bool operator==(const ArtData& other) const noexcept
         {
             return ((other.data == data) && (other.extension == extension));
         }
 
         /// compare for un-equality
-        bool operator!=(const ArtData& other) const
+        [[nodiscard]] bool operator!=(const ArtData& other) const noexcept
         {
             return !(other == *this);
         }
@@ -155,5 +158,5 @@ public:
     /// deserialize from json
     void fromJson(const json& j);
     /// compare for equality
-    bool operator==(const Metadata& other) const;
+    [[nodiscard]] bool operator==(const Metadata& other) const noexcept;
 };

@@ -44,9 +44,17 @@ public:
     /// ctor. Encoded PCM data is passed to the PipeListener
     PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context& ioc, const ServerSettings& server_settings, const StreamUri& uri,
                PcmStream::Source source);
+    PipeStream(const PipeStream&) = delete;
+    PipeStream& operator=(const PipeStream&) = delete;
+    PipeStream(PipeStream&&) = delete;
+    PipeStream& operator=(PipeStream&&) = delete;
 
 protected:
     void connect() override;
+
+private:
+    /// Suppress repeated missing-FIFO error logs while reconnect retries are in progress.
+    bool missing_fifo_logged_{false};
 };
 
 } // namespace streamreader
