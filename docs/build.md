@@ -367,9 +367,9 @@ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_C_FLAGS="-mcpu=native" \
     -DCMAKE_CXX_FLAGS="-mcpu=native" \
     -DBUILD_TESTS=ON \
-    -DTSAN=ON \
-    -DUBSAN=ON \
-    -DTIDY=ON \
+    -DTSAN=OFF \
+    -DUBSAN=OFF \
+    -DTIDY=OFF \
     -DBUILD_WITH_SDL2=OFF \
     -DBUILD_WITH_PULSE=OFF \
     -DBUILD_WITH_ALSA=ON \
