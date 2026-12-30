@@ -8,6 +8,7 @@
 - Test: Add semantic-version parsing regression coverage for compile-time version strings
 - Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
 - Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
+- Doc: Refine systemd service guide with `/tmp` to `/run` FIFO migration, startup ordering guarantees, and legacy tmpfiles cleanup steps
 
 ## Version 0.35.0-ibiscum.1
 
