@@ -314,6 +314,10 @@ int main(int argc, char** argv)
         else
             throw SnapException("Invalid log sink: " + settings.logging.sink);
 
+        // Keep backend logger permissive and let snapcast::logging::Filter
+        // enforce --logfilter semantics (including debug/trace).
+        snapcast::logging::Log::logger()->set_level(spdlog::level::trace);
+
         if (!op.unknown_options().empty())
         {
             throw SnapException("Unknown command line argument: '" + op.unknown_options().front() + "'");

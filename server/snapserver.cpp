@@ -285,6 +285,10 @@ int main(int argc, char* argv[])
         else
             throw SnapException("Invalid log sink: " + settings.logging.sink);
 
+        // Keep backend logger permissive and let snapcast::logging::Filter
+        // enforce --logging.filter semantics (including debug/trace).
+        snapcast::logging::Log::logger()->set_level(spdlog::level::trace);
+
 #ifndef HAS_OPENSSL
         if (settings.http.ssl_enabled)
             throw SnapException("HTTPS enabled ([http] ssl_enabled), but snapserrver is built without ssl support");

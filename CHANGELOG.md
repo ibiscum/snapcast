@@ -5,6 +5,9 @@
 ### General
 
 - Build: Set project base version to `0.35.0` and compile-time Snapcast version string to `0.35.0-ibiscum.1`
+- Client: Honor `--logfilter` debug/trace settings by setting the backend logger level to trace
+- Server: Honor `--logging.filter` debug/trace settings by setting the backend logger level to trace
+- Test: Add client/server logging regression coverage for debug/trace filter behavior with trace-level backend logger
 - Test: Add semantic-version parsing regression coverage for compile-time version strings
 - Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
 - Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
