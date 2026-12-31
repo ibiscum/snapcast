@@ -30,6 +30,8 @@
 #include <boost/asio/steady_timer.hpp>
 
 // standard headers
+#include <stdexcept>
+#include <utility>
 
 
 namespace streamreader
@@ -65,11 +67,12 @@ protected:
     void check_state(const std::chrono::steady_clock::duration& duration);
 
     /// Use Timer \p timer to call \p handler after \p duration
-    template <typename Timer, typename Rep, typename Period>
-    void wait(Timer& timer, const std::chrono::duration<Rep, Period>& duration, std::function<void()> handler);
+    template <typename Timer, typename Rep, typename Period, typename Handler>
+    void wait(Timer& timer, const std::chrono::duration<Rep, Period>& duration, Handler&& handler);
 
-    /// Cache last exception to avoid repeated error logging
-    std::string lastException_;
+    /// Cache last error to avoid repeated error logging
+    boost::system::error_code lastError_;
+    bool hasLastError_{false};
     /// Marker: next chunk is the first chunk
     bool first_{true};
 
@@ -88,15 +91,21 @@ protected:
     std::chrono::microseconds silence_{0ms};
     /// silence duration before switching the stream to idle
     std::chrono::milliseconds idle_threshold_;
+    /// Cached chunk duration in microseconds
+    std::chrono::microseconds chunk_duration_us_{0ms};
+    /// Cached chunk duration in milliseconds
+    std::chrono::milliseconds chunk_duration_ms_{0ms};
+    /// Cached chunk duration in nanoseconds
+    std::chrono::nanoseconds chunk_duration_ns_{0ns};
 };
 
 
 template <typename ReadStream>
-template <typename Timer, typename Rep, typename Period>
-void AsioStream<ReadStream>::wait(Timer& timer, const std::chrono::duration<Rep, Period>& duration, std::function<void()> handler)
+template <typename Timer, typename Rep, typename Period, typename Handler>
+void AsioStream<ReadStream>::wait(Timer& timer, const std::chrono::duration<Rep, Period>& duration, Handler&& handler)
 {
     timer.expires_after(duration);
-    timer.async_wait([handler = std::move(handler)](const boost::system::error_code& ec)
+    timer.async_wait([handler = std::forward<Handler>(handler)](const boost::system::error_code& ec) mutable
     {
         if (ec)
         {
@@ -126,11 +135,20 @@ AsioStream<ReadStream>::AsioStream(PcmStream::Listener* pcmListener, boost::asio
 
     try
     {
-        buffer_ms_ = cpt::stoi(uri_.getQuery("buffer_ms", cpt::to_string(buffer_ms_)));
+        const auto parsed_buffer_ms = cpt::stoi(uri_.getQuery("buffer_ms", cpt::to_string(buffer_ms_)));
+        if (parsed_buffer_ms < 0)
+            throw std::invalid_argument("buffer_ms must not be negative");
+        buffer_ms_ = static_cast<uint32_t>(parsed_buffer_ms);
     }
-    catch (...)
+    catch (const std::exception& e)
     {
+        LOG(WARNING).tag("AsioStream") << "Invalid buffer_ms value '" << uri_.getQuery("buffer_ms", "") << "': " << e.what()
+                                    << ". Falling back to " << buffer_ms_ << "ms\n";
     }
+
+    chunk_duration_us_ = chunk_->duration<std::chrono::microseconds>();
+    chunk_duration_ms_ = std::chrono::duration_cast<std::chrono::milliseconds>(chunk_duration_us_);
+    chunk_duration_ns_ = std::chrono::duration_cast<std::chrono::nanoseconds>(chunk_duration_us_);
 }
 
 
@@ -195,7 +213,7 @@ void AsioStream<ReadStream>::do_read()
         return;
 
     // Reset the silence timer
-    check_state(idle_threshold_ + std::chrono::milliseconds(chunk_ms_));
+    check_state(idle_threshold_ + chunk_duration_ms_);
     boost::asio::async_read(*stream_, boost::asio::buffer(chunk_->payload, chunk_->payloadSize),
                             [this, self = shared_from_this()](boost::system::error_code ec, std::size_t length) mutable
     {
@@ -206,22 +224,23 @@ void AsioStream<ReadStream>::do_read()
 
         if (ec)
         {
-            if (lastException_ != ec.message())
+            if (!hasLastError_ || ec != lastError_)
             {
                 LOG(ERROR).tag("AsioStream") << "Error reading message in stream '" << getName() << "': " << ec.message() << ", length: " << length
                                          << ", ec: " << ec << "\n";
-                lastException_ = ec.message();
+                lastError_ = ec;
+                hasLastError_ = true;
             }
             disconnect();
             wait(read_timer_, 100ms, [this, self = shared_from_this()] { connect(); });
             return;
         }
 
-        lastException_.clear();
+        hasLastError_ = false;
 
         if (isSilent(*chunk_))
         {
-            silence_ += chunk_->duration<std::chrono::microseconds>();
+            silence_ += chunk_duration_us_;
             if (silence_ >= idle_threshold_)
             {
                 setState(ReaderState::kIdle);
@@ -255,12 +274,13 @@ void AsioStream<ReadStream>::do_read()
         if (first_)
         {
             first_ = false;
-            tvEncodedChunk_ = std::chrono::steady_clock::now() - chunk_->duration<std::chrono::nanoseconds>();
-            nextTick_ = std::chrono::steady_clock::now();
+            auto now = std::chrono::steady_clock::now();
+            tvEncodedChunk_ = now - chunk_duration_ns_;
+            nextTick_ = now;
         }
 
         chunkRead(*chunk_);
-        nextTick_ += chunk_->duration<std::chrono::nanoseconds>();
+        nextTick_ += chunk_duration_ns_;
         auto currentTick = std::chrono::steady_clock::now();
 
         // Synchronize read to chunk_ms_
@@ -287,7 +307,8 @@ void AsioStream<ReadStream>::do_read()
         {
             resync(std::chrono::duration_cast<std::chrono::nanoseconds>(currentTick - nextTick_));
             first_ = true;
-            do_read();
+            wait(read_timer_, std::chrono::milliseconds(buffer_ms_), [this, self = shared_from_this()] { do_read(); });
+            return;
         }
     });
 }

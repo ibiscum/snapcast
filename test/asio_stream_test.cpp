@@ -132,3 +132,16 @@ TEST_CASE("AsioStream applies URI timing overrides and validation")
     CHECK(stream->idleThreshold() == 10ms);
     CHECK(stream->bufferMs() == 50);
 }
+
+
+TEST_CASE("AsioStream rejects negative buffer_ms values and keeps default")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+    StreamUri uri("tcp://127.0.0.1:4953?name=test&codec=pcm&sampleformat=48000:16:2&buffer_ms=-1");
+
+    auto stream = std::make_shared<TestAsioStream>(&listener, ioc, settings, uri, streamreader::PcmStream::Source::config);
+
+    CHECK(stream->bufferMs() == 50);
+}
