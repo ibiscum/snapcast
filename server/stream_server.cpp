@@ -150,25 +150,29 @@ void StreamServer::onMessageReceived(const std::shared_ptr<StreamSession>& strea
 
 void StreamServer::onDisconnect(StreamSession* streamSession)
 {
-    std::lock_guard<std::mutex> mlock(sessionsMutex_);
-    session_ptr session = findSessionByPtrNoLock(streamSession);
-
-    if (session == nullptr)
-        return;
-
-    LOG(INFO).tag(LOG_TAG) << "onDisconnect: " << session->clientId << "\n";
-    LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
-    sessions_.erase(std::remove_if(sessions_.begin(), sessions_.end(),
-                                   [streamSession](const std::weak_ptr<StreamSession>& session)
+    session_ptr session;
     {
-        auto s = session.lock();
-        return s.get() == streamSession;
-    }),
-                    sessions_.end());
-    LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
+        std::lock_guard<std::mutex> mlock(sessionsMutex_);
+        session = findSessionByPtrNoLock(streamSession);
+
+        if (session == nullptr)
+            return;
+
+        LOG(INFO).tag(LOG_TAG) << "onDisconnect: " << session->clientId << "\n";
+        LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
+        sessions_.erase(std::remove_if(sessions_.begin(), sessions_.end(),
+                                       [streamSession](const std::weak_ptr<StreamSession>& session)
+        {
+            auto s = session.lock();
+            return s.get() == streamSession;
+        }),
+                        sessions_.end());
+        LOG(DEBUG).tag(LOG_TAG) << "sessions: " << sessions_.size() << "\n";
+        cleanup();
+    }
+
     if (messageReceiver_ != nullptr)
         messageReceiver_->onDisconnect(streamSession);
-    cleanup();
 }
 
 

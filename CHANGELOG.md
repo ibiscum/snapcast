@@ -8,6 +8,7 @@
 - Client: Honor `--logfilter` debug/trace settings by setting the backend logger level to trace
 - Server: Honor `--logging.filter` debug/trace settings by setting the backend logger level to trace
 - Server: Optimize AsioStream timing path with cached chunk durations, typed `buffer_ms` validation, deduplicated error codes, and `buffer_ms`-based resync refill pacing
+- Server: Prevent stream-session disconnect callback lock inversion that could stall session lookups during client disconnect handling
 - Test: Add client/server logging regression coverage for debug/trace filter behavior with trace-level backend logger
 - Test: Add AsioStream regression coverage for negative `buffer_ms` validation fallback
 - Test: Add semantic-version parsing regression coverage for compile-time version strings
