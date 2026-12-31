@@ -45,10 +45,18 @@ PipeStream::PipeStream(PcmStream::Listener* pcmListener, boost::asio::io_context
     : AsioStream<stream_descriptor>(pcmListener, ioc, server_settings, uri, source)
 {
     string mode = uri_.getQuery("mode", "create");
+    const string pipe_size = uri_.getQuery("pipe_size", "");
 
     LOG(DEBUG).tag(LOG_TAG) << "PipeStream mode: " << mode << "\n";
     if ((mode != "read") && (mode != "create"))
         throw SnapException(R"(create mode for fifo must be "read" or "create")");
+    if (!pipe_size.empty())
+    {
+        const int parsed_pipe_size = cpt::stoi(pipe_size);
+        if (parsed_pipe_size <= 0)
+            throw SnapException("pipe_size must be greater than zero");
+        requested_pipe_size_ = parsed_pipe_size;
+    }
 
     if (mode == "create")
     {
@@ -70,16 +78,19 @@ void PipeStream::connect()
 #else
     constexpr int open_flags = O_RDONLY | O_NONBLOCK;
 #endif
-    int fd = open(uri_.path.c_str(), open_flags);
+    int fd = -1;
+    while (true)
+    {
+        fd = open(uri_.path.c_str(), open_flags);
+        if (fd >= 0)
+            break;
+        if (errno != EINTR)
+            break;
+    }
     if (fd < 0)
     {
         const auto missing_file = static_cast<int>(std::errc::no_such_file_or_directory);
         const int error_code = errno;
-        if (error_code == EINTR)
-        {
-            wait(read_timer_, 200ms, [this, self = shared_from_this()] { connect(); });
-            return;
-        }
         if (error_code == missing_file)
         {
             if (!this->missing_fifo_logged_)
@@ -95,7 +106,17 @@ void PipeStream::connect()
     this->missing_fifo_logged_ = false;
 
     int pipe_size = -1;
-#if !defined(MACOS) && !defined(FREEBSD) && !defined(OPENBSD)
+#if defined(F_SETPIPE_SZ)
+    if (requested_pipe_size_.has_value())
+    {
+        if (fcntl(fd, F_SETPIPE_SZ, *requested_pipe_size_) < 0)
+        {
+            LOG(WARNING).tag(LOG_TAG) << "failed to set fifo pipe size to " << *requested_pipe_size_ << " bytes for \"" << uri_.path
+                                      << "\": " << cpt::to_string(errno) << "\n";
+        }
+    }
+#endif
+#if defined(F_GETPIPE_SZ)
     pipe_size = fcntl(fd, F_GETPIPE_SZ);
 #endif
     LOG(TRACE).tag(LOG_TAG) << "Stream: " << name_ << ", connect to pipe: " << uri_.path << ", fd: " << fd << ", pipe size: " << pipe_size << "\n";

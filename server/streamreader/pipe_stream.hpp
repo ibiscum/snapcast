@@ -25,6 +25,9 @@
 // 3rd party headers
 #include <boost/asio/posix/stream_descriptor.hpp>
 
+// standard headers
+#include <optional>
+
 
 namespace streamreader
 {
@@ -55,6 +58,8 @@ protected:
 private:
     /// Suppress repeated missing-FIFO error logs while reconnect retries are in progress.
     bool missing_fifo_logged_{false};
+    /// Optional requested pipe buffer size in bytes.
+    std::optional<int> requested_pipe_size_;
 };
 
 } // namespace streamreader

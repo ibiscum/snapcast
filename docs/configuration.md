@@ -45,10 +45,14 @@ Available audio source types are:
 Captures audio from a named pipe
 
 ```sh
-pipe:///<path/to/pipe>?name=<name>[&mode=create]
+pipe:///<path/to/pipe>?name=<name>[&mode=create][&pipe_size=<bytes>]
 ```
 
 `mode` can be `create` or `read`. Sometimes your audio source might insist on creating the pipe itself. So the pipe creation mode can be changed to "not create, but only read mode", using the `mode` option set to `read`
+
+`pipe_size` is optional and sets the FIFO kernel pipe buffer size in bytes (must be greater than zero). If the platform does not support configuring pipe size, or if the requested size cannot be applied due to kernel limits or permissions, Snapserver keeps running with the system default pipe size.
+
+For implementation details (lifecycle, retry behavior, and diagrams), see [docs/server/pipe-stream.md](server/pipe-stream.md).
 
 **NOTE** With newer kernels using FIFO pipes in a world-writable sticky dir (e.g. `/tmp`) one might also have to turn off `fs.protected_fifos`, as default settings have changed recently: `sudo sysctl fs.protected_fifos=0`.
 

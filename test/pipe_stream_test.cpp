@@ -86,6 +86,29 @@ TEST_CASE("PipeStream constructor rejects invalid mode")
         SnapException);
 }
 
+TEST_CASE("PipeStream constructor rejects non-positive pipe_size")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    CHECK_THROWS_AS(
+        TestPipeStream(&listener, ioc, settings, StreamUri("pipe:///tmp/snapcast-pipe-size-invalid?name=test&codec=pcm&sampleformat=48000:16:2&mode=read&pipe_size=0"),
+                       streamreader::PcmStream::Source::config),
+        SnapException);
+}
+
+TEST_CASE("PipeStream constructor accepts positive pipe_size")
+{
+    boost::asio::io_context ioc;
+    TestPcmStreamListener listener;
+    ServerSettings settings;
+
+    CHECK_NOTHROW(
+        TestPipeStream(&listener, ioc, settings, StreamUri("pipe:///tmp/snapcast-pipe-size-valid?name=test&codec=pcm&sampleformat=48000:16:2&mode=read&pipe_size=65536"),
+                       streamreader::PcmStream::Source::config));
+}
+
 
 TEST_CASE("PipeStream schedules reconnect retry when active and fifo is missing")
 {

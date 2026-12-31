@@ -12,6 +12,7 @@
 - Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
 - Tooling: Replace changelog semver regex parsing with a linear validator to avoid regex backtracking warnings
 - Doc: Refine systemd service guide with `/tmp` to `/run` FIFO migration, startup ordering guarantees, and legacy tmpfiles cleanup steps
+- Doc: Add PipeStream internals documentation with flow explanation and state/sequence diagrams
 - Client/Test: Remove FLAC status-string global symbol collisions in tests to avoid LTO linker size-mismatch warnings
 - Server: Make Avahi publisher state instance-local and stop publish flow cleanly when Avahi poll/client setup fails
 - Server: Refine Avahi publish loop by replacing recursive collision retries with iterative retries, resetting prior Avahi state on re-publish, and reducing idle poll wakeups
@@ -28,6 +29,7 @@
 - Server: Apply Metadata micro-optimizations with string_view-based tag handling and noexcept Metadata equality
 - Server: Harden PipeStream FIFO handling by avoiding process-global umask mutation, using close-on-exec open flags where available, retrying on EINTR, and throttling repeated missing-FIFO error logs
 - Server: Clarify PipeStream ownership by deleting copy/move operations and documenting missing-FIFO log-throttling state
+- Server: Add optional pipe stream `pipe_size` URI tuning with safe fallback when pipe-size configuration is unsupported or rejected
 - Server: Optimize PipeWire stream buffering by replacing per-chunk front erases with offset-based extraction, shortening buffer-lock scope, and avoiding chunk-by-value lambda captures during async dispatch
 - Server: Guard PipeWire stream header/implementation behind HAS_PIPEWIRE to avoid missing-header diagnostics when PipeWire support is not configured
 - Server: Clarify PipeWire stream ownership/lifecycle by deleting copy/move operations and documenting key buffer/run-state members
