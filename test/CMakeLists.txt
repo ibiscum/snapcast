@@ -279,3 +279,12 @@ endif()
 
 add_executable(stream_removal_integration_test ${CMAKE_CURRENT_SOURCE_DIR}/stream_removal_test.cpp)
 target_link_libraries(stream_removal_integration_test Catch2::Catch2WithMain Catch2::Catch2)
+
+add_executable(
+  connection_lifecycle_integration_test
+  ${CMAKE_CURRENT_SOURCE_DIR}/connection_lifecycle_integration_test.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/integration_test_utils.cpp)
+target_link_libraries(connection_lifecycle_integration_test Catch2::Catch2WithMain Catch2::Catch2)
+if(FLAC_FOUND)
+  target_link_libraries(connection_lifecycle_integration_test ${FLAC_LIBRARIES})
+endif()

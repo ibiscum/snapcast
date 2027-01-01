@@ -10,6 +10,7 @@
 - Server: Optimize AsioStream timing path with cached chunk durations, typed `buffer_ms` validation, deduplicated error codes, and `buffer_ms`-based resync refill pacing
 - Server: Prevent stream-session disconnect callback lock inversion that could stall session lookups during client disconnect handling
 - Test: Add client/server logging regression coverage for debug/trace filter behavior with trace-level backend logger
+- Test: Add connection lifecycle integration-test skeleton with reusable process/RPC helpers and on-demand FLAC fixture generation (no binary fixture check-in)
 - Test: Add AsioStream regression coverage for negative `buffer_ms` validation fallback
 - Test: Add semantic-version parsing regression coverage for compile-time version strings
 - Tooling: Validate changelog current version headings as semantic versions in changelog_current_version.py
